@@ -530,29 +530,54 @@ export default function TaskListScreen() {
         accent: themeAccent(theme)?.base ?? palette.accent,
       };
     }
-    if (view.type === "smart") {
-      return { ...SMART_DEFAULT_GRADIENTS[view.id], darkFlat: false };
-    }
+    // 无自定义主题/壁纸时渲染全局毛玻璃画布（palette.gradientColors），浅色模式必须用深色前景与亮色磨砂胶囊
+    const smartAccent =
+      view.type === "smart"
+        ? (SMART_DEFAULT_GRADIENTS[view.id]?.accent ?? palette.accent)
+        : palette.accent;
     return {
-      colors: ["#5b78c7", "#4c69b8"] as [string, string],
-      light: false,
+      colors: [palette.gradientColors[0], palette.gradientColors[2]] as [
+        string,
+        string,
+      ],
+      light: !palette.dark,
       darkFlat: false,
-      accent: "#2564cf",
+      accent: smartAccent,
     };
-  }, [wallpaperSource, palette.dark, palette.accent, theme, view]);
+  }, [
+    wallpaperSource,
+    palette.dark,
+    palette.accent,
+    palette.gradientColors,
+    theme,
+    view,
+  ]);
 
-  const headerFg =
-    visual.light || visual.darkFlat ? visual.accent : "#ffffff";
-  const pillBg = visual.darkFlat
-    ? "#1c1c1e"
-    : visual.light
-      ? "rgba(0,0,0,0.08)"
-      : "rgba(0,0,0,0.28)";
-  const addBarBg = visual.darkFlat
-    ? "#1c1c1e"
-    : visual.light
-      ? "rgba(0,0,0,0.08)"
-      : "rgba(0,0,0,0.34)";
+  const usingGlobalCanvas =
+    !wallpaperSource && !theme?.color && !theme?.preset && !theme?.image;
+  const headerFg = usingGlobalCanvas
+    ? palette.text
+    : visual.light || visual.darkFlat
+      ? visual.accent
+      : "#ffffff";
+  const pillBg = usingGlobalCanvas
+    ? palette.dark
+      ? "rgba(255,255,255,0.12)"
+      : "rgba(255,255,255,0.78)"
+    : visual.darkFlat
+      ? "#1c1c1e"
+      : visual.light
+        ? "rgba(0,0,0,0.08)"
+        : "rgba(0,0,0,0.28)";
+  const addBarBg = usingGlobalCanvas
+    ? palette.dark
+      ? "rgba(30,41,59,0.78)"
+      : "rgba(255,255,255,0.88)"
+    : visual.darkFlat
+      ? "#1c1c1e"
+      : visual.light
+        ? "rgba(0,0,0,0.08)"
+        : "rgba(0,0,0,0.34)";
 
   const listNames = useMemo(
     () =>
@@ -962,7 +987,14 @@ export default function TaskListScreen() {
         return (
           <View style={styles.sectionHeaderWrap}>
             <Pressable
-              style={[styles.sectionPill, { backgroundColor: pillBg }]}
+              style={[
+                styles.sectionPill,
+                { backgroundColor: pillBg },
+                usingGlobalCanvas && {
+                  borderWidth: 1,
+                  borderColor: palette.glassCardBorder,
+                },
+              ]}
               onPress={() => handleToggleSection(item.sectionKey)}
             >
               {item.collapsed ? (

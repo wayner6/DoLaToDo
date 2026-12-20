@@ -5,6 +5,14 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2026-12-20
+
+修复移动端（Android / iOS）浅色模式下列表页文字与边框看不清的问题，以及安卓半透明待办卡片出现双层灰框的渲染瑕疵。
+
+### Fixed
+- **移动端浅色模式可读性修复**：全局毛玻璃画布下，浅色模式顶部返回按钮、标题、菜单图标、分组胶囊与底部「添加待办」栏统一切换为深色清晰文字 + 浅白磨砂底色与柔和边框。
+- **安卓待办卡片渲染修复**：移除半透明卡片容器的 `elevation` 阴影透底问题，并将浅色模式全局卡片边框调优为清晰的柔和细边（`rgba(15, 23, 42, 0.09)`）。
+
 ## [0.7.2] - 2026-12-18
 
 全平台切换至国内可直连的专属更新加速源（`https://update.wayner6.top/`），iOS 26+ 原生适配苹果液态玻璃（Liquid Glass），全面升级 Android 现代圆角弹窗并彻底消除安卓自适应图标白边。

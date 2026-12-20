@@ -171,7 +171,7 @@ export function usePalette(): MobilePalette {
       border: isDark ? "rgba(255, 255, 255, 0.11)" : "rgba(15, 23, 42, 0.08)",
       glassCardBorder: isDark
         ? "rgba(255, 255, 255, 0.12)"
-        : "rgba(255, 255, 255, 0.88)",
+        : "rgba(15, 23, 42, 0.09)",
       text: isDark ? "#f1f5f9" : "#151c27",
       textSecondary: isDark ? "#a8b5c8" : "#4a5568",
       textMuted: isDark ? "#75849a" : "#7b8698",

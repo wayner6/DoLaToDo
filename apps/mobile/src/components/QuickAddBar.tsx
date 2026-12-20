@@ -610,7 +610,12 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               style={
                 supportsLiquidGlass()
                   ? styles.addBarGlassWrap
-                  : { borderRadius: 12, overflow: "hidden" }
+                  : {
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: palette.glassCardBorder,
+                      overflow: "hidden",
+                    }
               }
             >
               <Pressable
