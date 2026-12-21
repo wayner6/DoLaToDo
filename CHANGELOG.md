@@ -5,6 +5,14 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] - 2026-12-21
+
+全平台统一「时间」排序逻辑（截止日期与提醒时间一视同仁），并将桌面悬浮小组件的排序入口移至顶部栏、精简设置面板。
+
+### Changed & Fixed
+- **全平台统一「时间」排序**：将原「截止日期」排序更名为「时间」（英文 `Date & time`），截止日期/时间、日程时间与提醒时间统一参与排序——只设提醒时间不再沉底，同时设置时自动按更早的时间排序（桌面端主界面、悬浮小组件、Android、iOS 同步生效）。
+- **悬浮小组件顶部排序菜单与设置精简**：顶部深浅色按钮替换为「排序依据」按钮，点击弹出宽敞不截断的毛玻璃排序菜单；移除小组件设置面板中冗余的「显示模式」与「排序」行，保留顶部一键切换列表/月历图标。
+
 ## [0.7.4] - 2026-12-21
 
 悬浮小组件新增排序依据、精简显示模式并修复低透明度下文字不清晰的问题；优化 Windows 静默更新不再重建已取消的桌面快捷方式，并加强移动端自动更新的产物就绪校验。

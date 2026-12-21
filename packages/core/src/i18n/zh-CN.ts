@@ -85,7 +85,7 @@ export const zhCN = {
   "sort.label": "排序",
   "sort.by": "排序依据",
   "sort.importance": "重要",
-  "sort.due": "截止日期",
+  "sort.due": "时间",
   "sort.added": "已添加",
   "sort.alpha": "字母顺序",
   "sort.manual": "我的顺序",

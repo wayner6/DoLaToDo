@@ -87,7 +87,7 @@ export const en: MessageDictionary = {
   "sort.label": "Sort",
   "sort.by": "Sort by",
   "sort.importance": "Importance",
-  "sort.due": "Due date",
+  "sort.due": "Date & time",
   "sort.added": "Creation date",
   "sort.alpha": "Alphabetically",
   "sort.manual": "My order",

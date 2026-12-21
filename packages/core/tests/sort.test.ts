@@ -81,6 +81,28 @@ describe("sortTasks", () => {
     ]);
   });
 
+  it("时间排序：只设提醒时间或同时设截止与提醒时，统一按更早时间排序", () => {
+    const remEarly = new Date(2026, 10, 24, 8, 30, 0).getTime();
+    const remLate = new Date(2026, 10, 25, 10, 0, 0).getTime();
+    const tasks = [
+      task({ id: "none" }),
+      task({ id: "rem-only-late", reminderAt: remLate }),
+      task({ id: "due-only", dueDate: "2026-11-24", dueTime: "12:00" }),
+      task({
+        id: "both-rem-earlier",
+        dueDate: "2026-11-26",
+        dueTime: "18:00",
+        reminderAt: remEarly,
+      }),
+    ];
+    expect(sortTasks(tasks, "due").map((t) => t.id)).toEqual([
+      "both-rem-earlier",
+      "due-only",
+      "rem-only-late",
+      "none",
+    ]);
+  });
+
   it("已添加：创建时间早的在前", () => {
     const tasks = [
       task({ id: "new", createdAt: base + 3000 }),

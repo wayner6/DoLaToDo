@@ -52,7 +52,6 @@ import {
   type Task,
   type TaskPriority,
 } from "@macrohard-todo/core";
-import { Moon } from "lucide-react";
 import { api } from "../../adapter/api";
 import {
   CalendarDaysIcon,
@@ -69,9 +68,9 @@ import {
   PinOffIcon,
   PlusIcon,
   SlidersIcon,
+  SortIcon,
   StarFilledIcon,
   StarOutlineIcon,
-  SunIcon,
   UnlockIcon,
   QuickAddIcon,
 } from "../ui/icons";
@@ -87,11 +86,6 @@ import {
 } from "./widgetProtocol";
 
 const PIN_CYCLE: DesktopWidgetPinMode[] = ["normal", "top", "bottom"];
-const ALL_MODES: DesktopWidgetDisplayMode[] = [
-  "list",
-  "calendar",
-  "timeline",
-];
 const SIZE_PRESETS: DesktopWidgetSizePreset[] = [
   "compact",
   "standard",
@@ -128,6 +122,8 @@ export function DesktopWidget() {
   const [draftPriority, setDraftPriority] = useState<TaskPriority>(0);
   const [addExpanded, setAddExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const sortWrapRef = useRef<HTMLDivElement | null>(null);
   const addWrapRef = useRef<HTMLDivElement | null>(null);
   const [calCursorISO, setCalCursorISO] = useState<string>(() => todayISO());
   const [selectedCalDate, setSelectedCalDate] = useState<string>(() =>
@@ -234,9 +230,7 @@ export function DesktopWidget() {
     [db?.settings.desktopWidget],
   );
   const mode = (
-    prefs.displayMode === "calendar" || prefs.displayMode === "timeline"
-      ? prefs.displayMode
-      : "list"
+    prefs.displayMode === "calendar" ? "calendar" : "list"
   ) as DesktopWidgetDisplayMode;
   const appTheme = payload?.resolvedTheme ?? "light";
   const resolvedTheme = resolveDesktopWidgetTheme(
@@ -412,6 +406,24 @@ export function DesktopWidget() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
   }, [draft, mode, addExpanded]);
+
+  useEffect(() => {
+    if (!sortMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (!sortWrapRef.current?.contains(e.target as Node)) {
+        setSortMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSortMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [sortMenuOpen]);
 
   useEffect(() => {
     if (!addExpanded) return;
@@ -755,33 +767,59 @@ export function DesktopWidget() {
               )}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="widget-icon-btn"
-            title={
-              resolvedTheme === "dark"
-                ? t("widget.themeLight", undefined, locale)
-                : t("widget.themeDark", undefined, locale)
-            }
-            aria-label={t("widget.theme", undefined, locale)}
-            onClick={() =>
-              updatePrefs({
-                themeMode: resolvedTheme === "dark" ? "light" : "dark",
-              })
-            }
-          >
-            {resolvedTheme === "dark" ? (
-              <SunIcon size={14} />
-            ) : (
-              <Moon size={14} />
-            )}
-          </button>
+          <div className="widget-sort-wrap" ref={sortWrapRef}>
+            <button
+              type="button"
+              className={`widget-icon-btn ${sortMenuOpen || sortKey !== "manual" ? "active" : ""}`}
+              title={t("sort.label", undefined, locale)}
+              aria-label={t("sort.label", undefined, locale)}
+              aria-expanded={sortMenuOpen}
+              onClick={() => {
+                setSortMenuOpen((v) => !v);
+                setSettingsOpen(false);
+              }}
+            >
+              <SortIcon size={14} />
+            </button>
+            {sortMenuOpen ? (
+              <div className="widget-sort-menu" role="menu">
+                {getSortOptions(locale).map((opt) => {
+                  const active = opt.key === sortKey;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`widget-sort-item ${active ? "active" : ""}`}
+                      onClick={() => {
+                        sendAction({
+                          type: "setSort",
+                          viewKey: effectiveViewKey,
+                          sort: opt.key,
+                        });
+                        setSortMenuOpen(false);
+                      }}
+                    >
+                      <span className="widget-sort-check">
+                        {active ? <CheckIcon size={13} strokeWidth={2.3} /> : null}
+                      </span>
+                      <span className="widget-sort-label">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
           <button
             type="button"
             className={`widget-icon-btn ${settingsOpen ? "active" : ""}`}
             title={t("widget.settings", undefined, locale)}
             aria-label={t("widget.settings", undefined, locale)}
-            onClick={() => setSettingsOpen((v) => !v)}
+            onClick={() => {
+              setSettingsOpen((v) => !v);
+              setSortMenuOpen(false);
+            }}
           >
             <SlidersIcon size={14} />
           </button>
@@ -811,38 +849,6 @@ export function DesktopWidget() {
 
       {settingsOpen ? (
         <div className="widget-settings-panel">
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.mode", undefined, locale)}
-            </span>
-            {renderSegmented(ALL_MODES, mode, modeLabel, (value) =>
-              updatePrefs({ displayMode: value }),
-            )}
-          </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("sort.label", undefined, locale)}
-            </span>
-            <GlassSelect
-              className="widget-add-list-select"
-              ariaLabel={t("sort.label", undefined, locale)}
-              value={sortKey}
-              onChange={(val) =>
-                sendAction({
-                  type: "setSort",
-                  viewKey: effectiveViewKey,
-                  sort: val as SortKey,
-                })
-              }
-              options={[
-                { value: "manual", label: t("sort.manual", undefined, locale) },
-                ...getSortOptions(locale).map((opt) => ({
-                  value: opt.key,
-                  label: opt.label,
-                })),
-              ]}
-            />
-          </div>
           <div className="widget-settings-row">
             <span className="widget-settings-label">
               {t("widget.size", undefined, locale)}

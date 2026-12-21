@@ -60,12 +60,59 @@ export function viewKey(view: View): string {
   return `${view.type}:${view.id}`;
 }
 
-/** 比较排期日期：段状优先按 startDate，否则 dueDate；升序，无日期视为最大值 */
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function reminderDateTime(task: Task): { date: string; time: string } | null {
+  let ts: number | undefined =
+    typeof task.reminderAt === "number" && Number.isFinite(task.reminderAt)
+      ? task.reminderAt
+      : undefined;
+  if (Array.isArray(task.reminders)) {
+    for (const r of task.reminders) {
+      if (r.kind === "absolute" && typeof r.at === "number" && Number.isFinite(r.at)) {
+        if (ts === undefined || r.at < ts) ts = r.at;
+      }
+    }
+  }
+  if (ts === undefined) return null;
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return null;
+  return {
+    date: dateToISO(d),
+    time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
+  };
+}
+
+/** 统一提取用于「按时间排序」的日期与时间：截止/日程日期与提醒日期一视同仁，都设时取更早者 */
+function effectiveSortDateTime(task: Task): { date: string; time: string } {
+  const schedDate = task.startDate ?? task.dueDate;
+  const sched = schedDate
+    ? {
+        date: schedDate,
+        time: isTaskAllDay(task)
+          ? "99:99"
+          : (task.startTime ?? task.dueTime ?? "99:99"),
+      }
+    : null;
+  const rem = reminderDateTime(task);
+
+  if (sched && rem) {
+    if (rem.date < sched.date) return rem;
+    if (rem.date > sched.date) return sched;
+    return rem.time < sched.time ? rem : sched;
+  }
+  return sched ?? rem ?? { date: "9999-99-99", time: "99:99" };
+}
+
+/** 比较排期/提醒日期：升序，无日期视为最大值 */
 function compareDueDate(a: Task, b: Task): number {
-  const dateA = a.startDate ?? a.dueDate ?? "9999-99-99";
-  const dateB = b.startDate ?? b.dueDate ?? "9999-99-99";
-  if (dateA === dateB) return 0;
-  return dateA < dateB ? -1 : 1;
+  const dtA = effectiveSortDateTime(a);
+  const dtB = effectiveSortDateTime(b);
+  if (dtA.date !== dtB.date) return dtA.date < dtB.date ? -1 : 1;
+  if (dtA.time !== dtB.time) return dtA.time < dtB.time ? -1 : 1;
+  return 0;
 }
 
 /** 稳定排序：相同比较结果保持 tasksForView 的原始顺序 */
@@ -85,11 +132,10 @@ function compareBySort(a: Task, b: Task, sort: SortKey): number {
       return taskPriority(b) - taskPriority(a);
     }
     case "due": {
-      const byDate = compareDueDate(a, b);
-      if (byDate !== 0) return byDate;
-      const timeA = isTaskAllDay(a) ? "99:99" : (a.startTime ?? a.dueTime ?? "99:99");
-      const timeB = isTaskAllDay(b) ? "99:99" : (b.startTime ?? b.dueTime ?? "99:99");
-      if (timeA !== timeB) return timeA < timeB ? -1 : 1;
+      const dtA = effectiveSortDateTime(a);
+      const dtB = effectiveSortDateTime(b);
+      if (dtA.date !== dtB.date) return dtA.date < dtB.date ? -1 : 1;
+      if (dtA.time !== dtB.time) return dtA.time < dtB.time ? -1 : 1;
       return 0;
     }
     case "added":
