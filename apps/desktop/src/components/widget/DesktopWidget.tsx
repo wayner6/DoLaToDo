@@ -25,6 +25,7 @@ import {
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
+  getSortOptions,
   groupTasksByCalendarDate,
   isEventTask,
   isoToDate,
@@ -47,6 +48,7 @@ import {
   type DesktopWidgetThemeMode,
   type Locale,
   type MessageKey,
+  type SortKey,
   type Task,
   type TaskPriority,
 } from "@macrohard-todo/core";
@@ -89,8 +91,6 @@ const ALL_MODES: DesktopWidgetDisplayMode[] = [
   "list",
   "calendar",
   "timeline",
-  "stats",
-  "quickadd",
 ];
 const SIZE_PRESETS: DesktopWidgetSizePreset[] = [
   "compact",
@@ -233,7 +233,11 @@ export function DesktopWidget() {
     () => normalizeDesktopWidgetSettings(db?.settings.desktopWidget),
     [db?.settings.desktopWidget],
   );
-  const mode = prefs.displayMode;
+  const mode = (
+    prefs.displayMode === "calendar" || prefs.displayMode === "timeline"
+      ? prefs.displayMode
+      : "list"
+  ) as DesktopWidgetDisplayMode;
   const appTheme = payload?.resolvedTheme ?? "light";
   const resolvedTheme = resolveDesktopWidgetTheme(
     prefs.themeMode,
@@ -814,6 +818,30 @@ export function DesktopWidget() {
             {renderSegmented(ALL_MODES, mode, modeLabel, (value) =>
               updatePrefs({ displayMode: value }),
             )}
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("sort.label", undefined, locale)}
+            </span>
+            <GlassSelect
+              className="widget-add-list-select"
+              ariaLabel={t("sort.label", undefined, locale)}
+              value={sortKey}
+              onChange={(val) =>
+                sendAction({
+                  type: "setSort",
+                  viewKey: effectiveViewKey,
+                  sort: val as SortKey,
+                })
+              }
+              options={[
+                { value: "manual", label: t("sort.manual", undefined, locale) },
+                ...getSortOptions(locale).map((opt) => ({
+                  value: opt.key,
+                  label: opt.label,
+                })),
+              ]}
+            />
           </div>
           <div className="widget-settings-row">
             <span className="widget-settings-label">

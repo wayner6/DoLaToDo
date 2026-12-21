@@ -80,6 +80,7 @@ export default function RootLayout() {
           latestState.updateSettings({ lastUpdateCheckAt: Date.now() });
           if (
             res.hasUpdate &&
+            res.recommendedAsset &&
             !isVersionSkipped(latestState.db.settings, res.release.version)
           ) {
             showMobileUpdateAlert(res, {

@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/wayner6/DoLaToDo/releases/latest";
 
@@ -531,10 +531,28 @@ pub async fn download_update_asset(
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let current_exe = std::env::current_exe().ok();
+        let desktop_shortcut = app
+            .path()
+            .desktop_dir()
+            .ok()
+            .map(|d| d.join("DoLaToDo.lnk"));
+        let had_desktop_shortcut = desktop_shortcut
+            .as_ref()
+            .map(|p| p.exists())
+            .unwrap_or(false);
         let installer_str = dest_path.to_string_lossy();
         let mut script = format!(
             "@echo off\r\nping 127.0.0.1 -n 3 >nul\r\nstart \"\" /wait \"{installer_str}\" /S\r\n"
         );
+        // 若更新前桌面不存在快捷方式（安装时未勾选或已手动删除），静默安装后自动清理 NSIS 默认新建的桌面图标
+        if !had_desktop_shortcut {
+            if let Some(shortcut) = desktop_shortcut {
+                let shortcut_str = shortcut.to_string_lossy();
+                script.push_str(&format!(
+                    "if exist \"{shortcut_str}\" del /f /q \"{shortcut_str}\"\r\n"
+                ));
+            }
+        }
         if let Some(exe) = current_exe {
             let exe_str = exe.to_string_lossy();
             script.push_str(&format!("start \"\" \"{exe_str}\"\r\n"));

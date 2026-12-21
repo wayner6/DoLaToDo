@@ -3,6 +3,7 @@ import type {
   DesktopWidgetSettings,
   Locale,
   SmartViewId,
+  SortKey,
   TaskPriority,
   View,
 } from "@macrohard-todo/core";
@@ -41,6 +42,7 @@ export type WidgetActionPayload =
       dueDate?: string;
       dueTime?: string;
     }
+  | { type: "setSort"; viewKey: string; sort: SortKey }
   | { type: "updatePrefs"; patch: Partial<DesktopWidgetSettings> }
   | { type: "openMain"; viewKey?: string; taskId?: string }
   | { type: "closeWidget" };

@@ -612,6 +612,9 @@ export default function App() {
               case "toggleImportance":
                 st.toggleImportance(action.id);
                 break;
+              case "setSort":
+                st.setSort(action.viewKey, action.sort);
+                break;
               case "addTask":
                 st.addTask({
                   listId: action.listId,

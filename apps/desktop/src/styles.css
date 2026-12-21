@@ -6544,26 +6544,42 @@ html[data-window="widget"] #root {
   background: rgba(128, 128, 128, 0.18);
 }
 
-:root[data-theme="dark"] .widget-shell.ultra-transparent {
+.widget-shell.ultra-transparent {
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.86), 0 0 1px rgba(0, 0, 0, 0.65);
 }
 
-:root[data-theme="dark"] .widget-shell.fully-transparent .widget-task-title,
-:root[data-theme="dark"] .widget-shell.fully-transparent .widget-section-title,
-:root[data-theme="dark"] .widget-shell.fully-transparent .widget-view-select {
+.widget-shell.ultra-transparent .widget-task-title,
+.widget-shell.ultra-transparent .widget-section-title,
+.widget-shell.ultra-transparent .widget-section-count,
+.widget-shell.ultra-transparent .widget-view-select,
+.widget-shell.ultra-transparent .widget-icon-btn,
+.widget-shell.ultra-transparent .widget-add-input,
+.widget-shell.ultra-transparent .widget-cal-title,
+.widget-shell.ultra-transparent .widget-cal-weekday,
+.widget-shell.ultra-transparent .widget-cal-day-num {
   color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.86), 0 0 1px rgba(0, 0, 0, 0.65);
 }
 
-:root[data-theme="light"] .widget-shell.ultra-transparent {
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.95), 0 1px 3px rgba(255, 255, 255, 0.95);
+.widget-shell.ultra-transparent .widget-task-meta,
+.widget-shell.ultra-transparent .widget-add-input::placeholder,
+.widget-shell.ultra-transparent .widget-timeline-time {
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.82);
 }
 
-:root[data-theme="light"] .widget-shell.fully-transparent {
-  text-shadow:
-    0 0 8px rgba(255, 255, 255, 0.98),
-    0 0 3px rgba(255, 255, 255, 0.98),
-    0 1px 2px rgba(255, 255, 255, 0.95);
+.widget-shell.ultra-transparent .widget-check-btn {
+  border-color: rgba(255, 255, 255, 0.82);
+}
+
+.widget-shell.ultra-transparent .widget-star-btn:not(.starred) {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.widget-shell.ultra-transparent .widget-settings-panel,
+.widget-shell.ultra-transparent .widget-settings-panel * {
+  text-shadow: none;
 }
 
 .widget-header {
