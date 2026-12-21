@@ -5,6 +5,13 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.6] - 2026-12-21
+
+修复桌面端设置弹窗遮挡所有二级弹窗（WebDAV 配置、Agent 接入、删除备份确认、更新弹窗等）的层级问题。
+
+### Fixed
+- **修复桌面端二级弹窗被设置遮挡**：将 `.overlay` 弹窗层级由 `z-index: 50` 提升至 `z-index: 200`（高于设置弹窗的 `90` 且低于下拉菜单的 `9999`），确保 Windows / macOS / Linux 端在设置中打开 WebDAV、Agent 接入、备份清理确认、更新详情等所有二级弹窗均正常置顶显示。
+
 ## [0.7.5] - 2026-12-21
 
 全平台统一「时间」排序逻辑（截止日期与提醒时间一视同仁），并将桌面悬浮小组件的排序入口移至顶部栏、精简设置面板。
