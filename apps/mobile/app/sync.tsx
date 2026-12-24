@@ -26,6 +26,7 @@ import {
   createLogger,
   formatLogError,
   formatTimestamp,
+  isInsecureWebdavUrl,
   resolveTestUrl,
   type MessageKey,
 } from "@macrohard-todo/core";
@@ -153,6 +154,23 @@ export default function SyncScreen() {
     }
     setProvider(nextId);
     setTestResult(null);
+  };
+
+  const insecure = isInsecureWebdavUrl(url);
+  /** 测试和保存都会把密码发出去，不加密的公网地址先确认 */
+  const guarded = (run: () => Promise<void>) => {
+    if (!insecure) {
+      void run();
+      return;
+    }
+    Alert.alert(t("sync.insecureTitle"), t("sync.insecureUrl"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("sync.insecureContinue"),
+        style: "destructive",
+        onPress: () => void run(),
+      },
+    ]);
   };
 
   const handleTest = async () => {
@@ -354,6 +372,11 @@ export default function SyncScreen() {
               { color: palette.text, borderColor: palette.border },
             ]}
           />
+          {insecure ? (
+            <Text style={{ color: palette.danger, fontSize: 13, marginTop: 6 }}>
+              {t("sync.insecureUrl")}
+            </Text>
+          ) : null}
 
           <Text style={[styles.label, { color: palette.textSecondary }]}>
             {t("sync.username")}
@@ -551,7 +574,7 @@ export default function SyncScreen() {
               styles.secondaryBtn,
               { borderColor: palette.border, backgroundColor: palette.card },
             ]}
-            onPress={() => void handleTest()}
+            onPress={() => guarded(handleTest)}
             disabled={testing || sync.running}
           >
             {testing ? (
@@ -565,7 +588,7 @@ export default function SyncScreen() {
 
           <Pressable
             style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
-            onPress={() => void handleSaveAndSync()}
+            onPress={() => guarded(handleSaveAndSync)}
             disabled={testing || sync.running}
           >
             {sync.running ? (

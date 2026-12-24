@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { MessageKey } from "@macrohard-todo/core";
 import { api } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
-import { resolveTestUrl } from "../../sync/syncClient";
+import { isInsecureWebdavUrl, resolveTestUrl } from "../../sync/syncClient";
 import { useStore } from "../../store/useStore";
 import { Modal } from "./Modal";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
@@ -62,6 +62,7 @@ export function SyncDialog() {
   const updateSettings = useStore((s) => s.updateSettings);
   const syncWithEncryption = useStore((s) => s.syncWithEncryption);
   const sync = useStore((s) => s.sync);
+  const confirmDelete = useStore((s) => s.confirmDelete);
 
   const [provider, setProvider] = useState<ProviderId>(() =>
     detectProvider(db.settings.webdavUrl),
@@ -113,6 +114,23 @@ export function SyncDialog() {
   };
 
   const close = () => openDialog(null);
+
+  const insecure = isInsecureWebdavUrl(url);
+  /** 测试和保存都会把密码发出去，不加密的公网地址先确认 */
+  const guarded = (run: () => Promise<void>) => {
+    if (!insecure) {
+      void run();
+      return;
+    }
+    confirmDelete({
+      always: true,
+      title: t("sync.insecureTitle"),
+      message: t("sync.insecureUrl"),
+      confirmLabel: t("sync.insecureContinue"),
+      danger: true,
+      onConfirm: () => void run(),
+    });
+  };
 
   const test = async () => {
     if (!url.trim() || !user.trim()) {
@@ -251,7 +269,7 @@ export function SyncDialog() {
           <button
             type="button"
             className="btn"
-            onClick={() => void test()}
+            onClick={() => guarded(test)}
             disabled={testing || sync.running}
           >
             {testing ? <span className="spinner" /> : null}
@@ -264,7 +282,7 @@ export function SyncDialog() {
           <button
             type="button"
             className="btn primary"
-            onClick={() => void saveAndSync()}
+            onClick={() => guarded(saveAndSync)}
             disabled={sync.running}
           >
             {sync.running ? <span className="spinner" /> : <SyncIcon size={14} />}
@@ -297,6 +315,12 @@ export function SyncDialog() {
           placeholder={t(currentProvider.urlPlaceholderKey)}
           onChange={(e) => setUrl(e.target.value)}
         />
+        {insecure ? (
+          <div className="status-line error" role="alert">
+            <WarningIcon size={15} />
+            <span className="status-line-text">{t("sync.insecureUrl")}</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="form-grid-2">

@@ -111,7 +111,7 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
       setResultMessage(
         res.launched
           ? t("updater.installerLaunched")
-          : t("updater.packageRevealed"),
+          : t(res.untrustedSource ? "updater.untrustedSource" : "updater.packageRevealed"),
       );
     } catch (err) {
       setStatus("error");

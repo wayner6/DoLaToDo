@@ -29,6 +29,15 @@ pub(crate) fn msg(zh: &'static str, en: &'static str) -> &'static str {
     }
 }
 
+/// 读写磁盘、派生密钥等耗时操作放到阻塞线程池，不占用界面主线程
+pub(crate) async fn run_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| format!("{}: {e}", msg("后台任务失败", "Background task failed")))?
+}
+
 #[cfg(target_os = "windows")]
 fn detect_windows_locale() -> Option<String> {
     const MUI_LANGUAGE_NAME: u32 = 0x8;
@@ -660,10 +669,10 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
                     let handle = app.clone();
                     std::thread::spawn(move || {
                         std::thread::sleep(QUIT_FLUSH_LIMIT);
-                        handle.exit(0);
+                        exit_after_io(&handle);
                     });
                 } else {
-                    app.exit(0);
+                    exit_after_io(app);
                 }
             }
             _ => {}
@@ -710,6 +719,12 @@ fn hide_main_window(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn confirm_quit(app: tauri::AppHandle) {
+    exit_after_io(&app);
+}
+
+/// 保存在后台线程进行，退出前等正在写的那一次落盘
+fn exit_after_io(app: &tauri::AppHandle) {
+    storage::wait_for_pending_io();
     app.exit(0);
 }
 
@@ -820,7 +835,7 @@ pub fn run() {
                             let handle = app_handle.clone();
                             std::thread::spawn(move || {
                                 std::thread::sleep(QUIT_FLUSH_LIMIT);
-                                handle.exit(0);
+                                exit_after_io(&handle);
                             });
                         }
                     }

@@ -103,6 +103,8 @@ export const api = {
       sha256: string;
       verified: boolean;
       launched: boolean;
+      /** 校验文件只能从加速源取得，又没有签名可验，因此没有自动安装 */
+      untrustedSource: boolean;
     }>("download_update_asset", { req }),
   logWrite: (level: string, scope: string, message: string) =>
     invoke<void>("log_write", { level, scope, message }),

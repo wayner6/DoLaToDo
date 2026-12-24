@@ -380,15 +380,37 @@ jobs:
     if: always() && needs.create-release.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Download assets and upload SHA256SUMS.txt
+      - uses: actions/checkout@v4
+
+      - name: Download assets, sign and upload SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
         run: |
           TAG="${{ needs.create-release.outputs.tag }}"
           mkdir -p release-assets
           gh release download "${TAG}" -R "${{ github.repository }}" --dir release-assets --skip-existing
-          rm -f release-assets/SHA256SUMS.txt
+          rm -f release-assets/SHA256SUMS.txt release-assets/SHA256SUMS.txt.minisig
           (cd release-assets && sha256sum * > ../SHA256SUMS.txt)
           cat SHA256SUMS.txt
+
+          # 客户端内置公钥后只接受带有效签名的校验文件；未配置公钥时跳过签名
+          PUBLIC_KEY=$(grep -v -e '^#' -e 'comment:' apps/desktop/src-tauri/update-public-key.txt | tr -d '[:space:]' || true)
+          if [ -n "${PUBLIC_KEY}" ]; then
+            if [ -z "${MINISIGN_SECRET_KEY}" ]; then
+              echo "update-public-key.txt is set but the MINISIGN_SECRET_KEY secret is missing"
+              exit 1
+            fi
+            sudo apt-get update && sudo apt-get install -y minisign
+            KEY_FILE=$(mktemp)
+            trap 'rm -f "${KEY_FILE}"' EXIT
+            printf '%s\n' "${MINISIGN_SECRET_KEY}" > "${KEY_FILE}"
+            printf '%s\n' "${MINISIGN_PASSWORD}" | minisign -S -s "${KEY_FILE}" -m SHA256SUMS.txt -t "DoLaToDo ${TAG}"
+            # 私钥与内置公钥不配对时在发布前就失败
+            minisign -V -P "${PUBLIC_KEY}" -m SHA256SUMS.txt
+            gh release upload "${TAG}" SHA256SUMS.txt.minisig -R "${{ github.repository }}" --clobber
+          fi
+
           gh release upload "${TAG}" SHA256SUMS.txt -R "${{ github.repository }}" --clobber
           gh release edit "${TAG}" --draft=false -R "${{ github.repository }}"

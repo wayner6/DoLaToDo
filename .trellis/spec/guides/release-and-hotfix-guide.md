@@ -129,7 +129,7 @@ Triggered on `v*` tag push or `workflow_dispatch`:
 1. **`preflight` gate (blocking)**: validates `scripts/check-release.mjs --tag <TAG>`, detects `prerelease` (`-` suffix), runs full TS typechecks (core, desktop, agent-bridge, mobile) and `npm run test:coverage` before any artifact is built.
 2. **`create-release`**: auto-extracts the exact `CHANGELOG.md` section via `scripts/check-release.mjs --extract-notes <TAG>`, composes the Draft GitHub Release body (with accurate `docs/ios-sideload.zh-CN.md` link), and marks `prerelease=true` automatically for pre-release tags.
 3. **Parallel builds**: 4 Desktop targets (running `npm test` + `cargo test --lib` before bundling), Android APK, iOS unsigned IPA, and optional `macrohard-todo-mcp` npm publish (`--provenance`).
-4. **`checksums`**: downloads all uploaded release artifacts and publishes `SHA256SUMS.txt`.
+4. **`checksums`**: downloads all uploaded release artifacts and publishes `SHA256SUMS.txt`. Once `apps/desktop/src-tauri/update-public-key.txt` holds a minisign public key, it also signs the file and publishes `SHA256SUMS.txt.minisig`; see [docs/release-signing.zh-CN.md](../../../docs/release-signing.zh-CN.md).
 
 ---
 

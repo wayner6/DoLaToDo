@@ -1,4 +1,4 @@
-use crate::msg;
+use crate::{msg, run_blocking};
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use argon2::Argon2;
@@ -38,7 +38,16 @@ fn encrypt_with_params(
 }
 
 #[tauri::command]
-pub fn crypto_encrypt(passphrase: String, plaintext: String) -> Result<String, String> {
+pub async fn crypto_encrypt(passphrase: String, plaintext: String) -> Result<String, String> {
+    run_blocking(move || encrypt(passphrase, plaintext)).await
+}
+
+#[tauri::command]
+pub async fn crypto_decrypt(passphrase: String, payload: String) -> Result<String, String> {
+    run_blocking(move || decrypt(passphrase, payload)).await
+}
+
+fn encrypt(passphrase: String, plaintext: String) -> Result<String, String> {
     let mut salt = [0u8; SALT_LEN];
     let mut nonce = [0u8; NONCE_LEN];
     let mut rng = rand::thread_rng();
@@ -48,8 +57,7 @@ pub fn crypto_encrypt(passphrase: String, plaintext: String) -> Result<String, S
     encrypt_with_params(&passphrase, &plaintext, &salt, &nonce)
 }
 
-#[tauri::command]
-pub fn crypto_decrypt(passphrase: String, payload: String) -> Result<String, String> {
+fn decrypt(passphrase: String, payload: String) -> Result<String, String> {
     let raw = STANDARD
         .decode(payload.trim())
         .map_err(|e| format!("{}: {e}", msg("密文格式错误", "Invalid ciphertext format")))?;
@@ -117,41 +125,41 @@ mod tests {
         let plaintext = r#"{"tasks":[{"title":"买牛奶 🥛","done":false}]}"#.to_string();
         let passphrase = "correct-horse-battery-staple".to_string();
 
-        let encrypted = crypto_encrypt(passphrase.clone(), plaintext.clone()).expect("encrypt");
+        let encrypted = encrypt(passphrase.clone(), plaintext.clone()).expect("encrypt");
         assert_ne!(encrypted, plaintext);
 
         // Encrypting the same plaintext twice produces different ciphertexts (fresh salt + nonce)
-        let encrypted2 = crypto_encrypt(passphrase.clone(), plaintext.clone()).expect("encrypt2");
+        let encrypted2 = encrypt(passphrase.clone(), plaintext.clone()).expect("encrypt2");
         assert_ne!(encrypted, encrypted2);
 
-        let decrypted = crypto_decrypt(passphrase, encrypted).expect("decrypt");
+        let decrypted = decrypt(passphrase, encrypted).expect("decrypt");
         assert_eq!(decrypted, plaintext);
     }
 
     #[test]
     fn decrypt_rejects_wrong_passphrase_and_tampered_ciphertext() {
-        let encrypted = crypto_encrypt("right-pass".into(), "secret body".into()).unwrap();
+        let encrypted = encrypt("right-pass".into(), "secret body".into()).unwrap();
 
-        assert!(crypto_decrypt("wrong-pass".into(), encrypted.clone()).is_err());
+        assert!(decrypt("wrong-pass".into(), encrypted.clone()).is_err());
 
         // Flip a byte inside the ciphertext/tag region
         let mut raw = STANDARD.decode(&encrypted).unwrap();
         let last = raw.len() - 1;
         raw[last] ^= 0xff;
         let tampered = STANDARD.encode(raw);
-        assert!(crypto_decrypt("right-pass".into(), tampered).is_err());
+        assert!(decrypt("right-pass".into(), tampered).is_err());
     }
 
     #[test]
     fn decrypt_rejects_invalid_base64_short_payload_and_bad_magic() {
-        assert!(crypto_decrypt("pass".into(), "!!!not-base64!!!".into()).is_err());
+        assert!(decrypt("pass".into(), "!!!not-base64!!!".into()).is_err());
 
         let short = STANDARD.encode(b"MHT1short");
-        assert!(crypto_decrypt("pass".into(), short).is_err());
+        assert!(decrypt("pass".into(), short).is_err());
 
         let mut bad_magic = vec![0u8; 4 + SALT_LEN + NONCE_LEN + 16];
         bad_magic[..4].copy_from_slice(b"MHT2");
-        assert!(crypto_decrypt("pass".into(), STANDARD.encode(bad_magic)).is_err());
+        assert!(decrypt("pass".into(), STANDARD.encode(bad_magic)).is_err());
     }
 
     #[test]
@@ -179,7 +187,7 @@ mod tests {
         assert_eq!(payload, fixture.payload_base64);
 
         let decrypted =
-            crypto_decrypt(fixture.passphrase, fixture.payload_base64).expect("decrypt golden");
+            decrypt(fixture.passphrase, fixture.payload_base64).expect("decrypt golden");
         assert_eq!(decrypted, fixture.plaintext);
     }
 }

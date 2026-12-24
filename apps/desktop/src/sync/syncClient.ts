@@ -7,6 +7,7 @@ import {
 import { tauriAdapter } from "../adapter/tauriAdapter";
 
 export {
+  isInsecureWebdavUrl,
   doSyncWith,
   resolveDataUrl,
   resolveTestUrl,

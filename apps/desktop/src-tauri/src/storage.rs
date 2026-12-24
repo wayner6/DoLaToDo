@@ -1,4 +1,4 @@
-use crate::{is_zh, logging, msg};
+use crate::{is_zh, logging, msg, run_blocking};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -12,6 +12,10 @@ static TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 fn db_io_lock() -> &'static Mutex<()> {
     DB_IO_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+pub fn wait_for_pending_io() {
+    drop(db_io_lock().lock().unwrap_or_else(|e| e.into_inner()));
 }
 
 #[derive(Serialize)]
@@ -124,10 +128,12 @@ fn load_db_from_dir(dir: &Path) -> Result<LoadResult, String> {
 }
 
 #[tauri::command]
-pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
-    let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let dir = data_dir(&app)?;
-    load_db_from_dir(&dir)
+pub async fn load_db(app: AppHandle) -> Result<LoadResult, String> {
+    run_blocking(move || {
+        let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+        load_db_from_dir(&data_dir(&app)?)
+    })
+    .await
 }
 
 /// 原子写入：先写唯一临时文件并 sync_all，再安全替换目标文件（Windows 失败时保留备份，不丢失原数据）。
@@ -316,13 +322,15 @@ pub fn backup_raw_db_file(app: AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn create_pre_restore_snapshot(
+pub async fn create_pre_restore_snapshot(
     app: AppHandle,
     db: serde_json::Value,
 ) -> Result<String, String> {
-    let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let dir = data_dir(&app)?;
-    create_pre_restore_snapshot_in_dir(&dir, &db)
+    run_blocking(move || {
+        let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+        create_pre_restore_snapshot_in_dir(&data_dir(&app)?, &db)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -352,15 +360,20 @@ pub fn open_data_dir(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// 前端逐次等待保存完成再发下一次（store 的 persist 队列），所以换到别的线程也不会乱序；
+/// 锁只保证与读取、快照互斥。
 #[tauri::command]
-pub fn save_db(app: AppHandle, db: serde_json::Value) -> Result<(), String> {
-    let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let dir = data_dir(&app)?;
-    let path = dir.join("todo-data.json");
-    daily_backup(&dir, &path)?;
-    let text = serde_json::to_string(&db)
-        .map_err(|e| format!("{}: {e}", msg("序列化失败", "Serialization failed")))?;
-    write_atomic(&path, &text)
+pub async fn save_db(app: AppHandle, db: serde_json::Value) -> Result<(), String> {
+    run_blocking(move || {
+        let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let dir = data_dir(&app)?;
+        let path = dir.join("todo-data.json");
+        daily_backup(&dir, &path)?;
+        let text = serde_json::to_string(&db)
+            .map_err(|e| format!("{}: {e}", msg("序列化失败", "Serialization failed")))?;
+        write_atomic(&path, &text)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -585,9 +598,17 @@ fn safe_attachment_path(app: &AppHandle, rel_path: &str) -> Result<PathBuf, Stri
 }
 
 #[tauri::command]
-pub fn attachment_save(app: AppHandle, rel_path: String, base64: String) -> Result<(), String> {
+pub async fn attachment_save(
+    app: AppHandle,
+    rel_path: String,
+    base64: String,
+) -> Result<(), String> {
+    run_blocking(move || attachment_save_blocking(&app, &rel_path, &base64)).await
+}
+
+fn attachment_save_blocking(app: &AppHandle, rel_path: &str, base64: &str) -> Result<(), String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
-    let p = safe_attachment_path(&app, &rel_path)?;
+    let p = safe_attachment_path(app, rel_path)?;
     if let Some(parent) = p.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -602,9 +623,13 @@ pub fn attachment_save(app: AppHandle, rel_path: String, base64: String) -> Resu
 }
 
 #[tauri::command]
-pub fn attachment_read(app: AppHandle, rel_path: String) -> Result<String, String> {
+pub async fn attachment_read(app: AppHandle, rel_path: String) -> Result<String, String> {
+    run_blocking(move || attachment_read_blocking(&app, &rel_path)).await
+}
+
+fn attachment_read_blocking(app: &AppHandle, rel_path: &str) -> Result<String, String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
-    let p = safe_attachment_path(&app, &rel_path)?;
+    let p = safe_attachment_path(app, rel_path)?;
     let bytes = fs::read(p)
         .map_err(|e| format!("{}: {e}", msg("读取附件失败", "Failed to read attachment")))?;
     Ok(STANDARD.encode(bytes))

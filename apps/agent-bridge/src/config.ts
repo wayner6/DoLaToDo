@@ -1,5 +1,6 @@
-import type { SyncConfig } from "@macrohard-todo/core";
+import { isInsecureWebdavUrl, type SyncConfig } from "@macrohard-todo/core";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "./errors";
+import { createBridgeLogger } from "./logger";
 import { isValidTimeZone } from "./reminder";
 
 /** Default agent identity written to `updatedBy` when `TODO_AGENT_ID` is unset. */
@@ -61,6 +62,12 @@ export function loadConfig(env: Env = process.env): BridgeConfig {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw missingConfig("TODO_WEBDAV_URL must use http or https");
+  }
+
+  if (isInsecureWebdavUrl(webdavUrl)) {
+    createBridgeLogger("config").warn(
+      "TODO_WEBDAV_URL uses plain http outside the local network: the password and tasks are sent unencrypted. Use https.",
+    );
   }
 
   const timeZone = read(env, "TODO_TIMEZONE") || undefined;

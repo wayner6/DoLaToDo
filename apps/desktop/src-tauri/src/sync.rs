@@ -60,23 +60,18 @@ pub async fn webdav_download(
     password: String,
     if_none_match: Option<String>,
 ) -> Result<Option<Value>, String> {
-    let mut req = client()?
-        .get(&url)
-        .basic_auth(&username, Some(&password));
+    let mut req = client()?.get(&url).basic_auth(&username, Some(&password));
     if let Some(tag) = &if_none_match {
         req = req.header("If-None-Match", tag);
     }
-    let res = req
-        .send()
-        .await
-        .map_err(|e| {
-            logging::warn(
-                None,
-                "rust.sync",
-                &format!("webdav_download failed for {url}: {e}"),
-            );
-            format!("{}: {e}", msg("下载失败", "Download failed"))
-        })?;
+    let res = req.send().await.map_err(|e| {
+        logging::warn(
+            None,
+            "rust.sync",
+            &format!("webdav_download failed for {url}: {e}"),
+        );
+        format!("{}: {e}", msg("下载失败", "Download failed"))
+    })?;
     if res.status().as_u16() == 404 {
         return Ok(None);
     }

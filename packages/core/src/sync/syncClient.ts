@@ -62,6 +62,33 @@ export function resolveDataUrl(folderOrFile: string): string {
   return `${base}MacroHardTodo/data.json`;
 }
 
+/** 本机、局域网、Tailscale 等私有地址 */
+function isPrivateHost(host: string): boolean {
+  if (host.includes(":")) return host === "::1" || /^(f[cd]|fe[89ab])/.test(host);
+  const ip = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (ip) {
+    const [a, b] = [Number(ip[1]), Number(ip[2])];
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  // 不带点的主机名只能在本地网络里解析
+  return !host.includes(".") || /\.(localhost|local|lan|internal|home\.arpa|ts\.net)$/.test(host);
+}
+
+/** 用 http 连接公网地址时，密码和数据会以明文传输 */
+export function isInsecureWebdavUrl(raw: string): boolean {
+  // 不用 URL：React Native 自带的实现不完整
+  const match = /^http:\/\/(?:[^/?#]*@)?(\[[^\]]*\]|[^/?#:]*)/i.exec(raw.trim());
+  if (!match) return false;
+  return !isPrivateHost(match[1].replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase());
+}
+
 /** 测试连接时探测用户填写的目录（或 .json 文件的父目录），避免首次尚未建子目录时坚果云返回 409 */
 export function resolveTestUrl(folderOrFile: string): string {
   const trimmed = folderOrFile.trim();
@@ -70,6 +97,23 @@ export function resolveTestUrl(folderOrFile: string): string {
     return slash >= 0 ? trimmed.slice(0, slash + 1) : trimmed;
   }
   return trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
+}
+
+/** 远端只保留会影响 Agent 桥接行为的开关；账号、界面偏好等只属于本机，不上传 */
+const SHARED_SETTING_KEYS = [
+  "language",
+  "reminderEnabled",
+  "addTasksOnTop",
+  "recurrenceCatchUp",
+  "showDueTodayInMyDay",
+  "showOverdueInMyDay",
+] as const;
+
+function uploadPayload(db: DB): string {
+  const settings = Object.fromEntries(
+    SHARED_SETTING_KEYS.map((key) => [key, db.settings?.[key]]),
+  );
+  return JSON.stringify({ ...db, settings });
 }
 
 /** 本机加密设置与远端数据对不上，需要用户处理；此时不会写远端 */
@@ -263,7 +307,9 @@ export async function doSyncWith(
     ifMatch: string | null | undefined,
     ifNoneMatch = false,
   ) => {
-    const payload = JSON.stringify(merged);
+    const payload = options?.preserveRemoteSettings
+      ? JSON.stringify(merged)
+      : uploadPayload(merged);
     const body = cfg.encrypt
       ? await transport.cryptoEncrypt(cfg.passphrase ?? "", payload)
       : payload;

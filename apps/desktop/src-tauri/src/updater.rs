@@ -9,6 +9,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/wayner6/DoLaToDo/releases/latest";
 
+/// 更新文件必须来自本项目的发布页；版本信息可能经过加速源，不能相信其中的任意 GitHub 地址
+const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/wayner6/dolatodo/releases/download/";
+const DIRECT_FETCH_TIMEOUT: Duration = Duration::from_secs(12);
+
 const ALLOWED_DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
     "api.github.com",
@@ -42,6 +46,8 @@ pub struct DownloadUpdateResult {
     pub sha256: String,
     pub verified: bool,
     pub launched: bool,
+    /// 校验文件只能从加速源取得、又没有签名可验：不自动安装
+    pub untrusted_source: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -164,6 +170,87 @@ fn parse_sha256_for_asset(sums_content: &str, asset_name: &str) -> Option<String
         }
     }
     None
+}
+
+/// 随程序内置的签名公钥；文件里还没有填公钥时返回 None
+fn update_public_key() -> Option<&'static str> {
+    include_str!("../update-public-key.txt")
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#') && !line.contains("comment:"))
+}
+
+fn verify_checksums_signature(public_key: &str, sums: &str, signature: &str) -> Result<(), String> {
+    let key = minisign_verify::PublicKey::from_base64(public_key).map_err(|e| e.to_string())?;
+    let sig = minisign_verify::Signature::decode(signature).map_err(|e| e.to_string())?;
+    key.verify(sums.as_bytes(), &sig, false)
+        .map_err(|e| e.to_string())
+}
+
+/// 去掉加速源前缀后的 GitHub 原始地址，并确认它属于本项目的发布页
+fn official_release_url(raw: &str, mirror_url: Option<&str>) -> Result<String, String> {
+    let direct = strip_mirror_prefix(raw, mirror_url).unwrap_or_else(|| raw.to_string());
+    let url = validate_github_url(&direct)?;
+    if !url
+        .as_str()
+        .to_ascii_lowercase()
+        .starts_with(RELEASE_DOWNLOAD_PREFIX)
+    {
+        return Err(msg(
+            "更新地址不属于 DoLaToDo 的发布页，已拒绝下载",
+            "Update URL is not from the DoLaToDo release page",
+        )
+        .to_string());
+    }
+    Ok(url.to_string())
+}
+
+fn version_triple(raw: &str) -> Option<[u64; 3]> {
+    let core = raw.split(['-', '+']).next()?;
+    let mut parts = core.split('.').map(|p| p.parse::<u64>().ok());
+    let triple = [parts.next()??, parts.next()??, parts.next()??];
+    parts.next().is_none().then_some(triple)
+}
+
+/// 旧版本的安装包同样带有效校验值，须防止被人用来降级
+fn is_downgrade(asset_name: &str, current: &str) -> bool {
+    let asset = asset_name.split('_').find_map(version_triple);
+    match (asset, version_triple(current)) {
+        (Some(asset), Some(current)) => asset < current,
+        _ => true,
+    }
+}
+
+async fn fetch_text(
+    client: &reqwest::Client,
+    url: &str,
+    timeout: Duration,
+) -> Result<String, String> {
+    let resp = client
+        .get(url)
+        .timeout(timeout)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status().as_u16()));
+    }
+    resp.text().await.map_err(|e| e.to_string())
+}
+
+/// 小文件优先直连 GitHub，连不上再用加速源。返回内容和是否直接来自 GitHub
+async fn fetch_release_text(
+    client: &reqwest::Client,
+    direct_url: &str,
+    mirrored_url: &str,
+) -> Result<(String, bool), String> {
+    match fetch_text(client, direct_url, DIRECT_FETCH_TIMEOUT).await {
+        Ok(text) => Ok((text, true)),
+        Err(err) if direct_url == mirrored_url => Err(err),
+        Err(_) => fetch_text(client, mirrored_url, Duration::from_secs(60))
+            .await
+            .map(|text| (text, false)),
+    }
 }
 
 fn encode_hex_lower(bytes: &[u8]) -> String {
@@ -354,13 +441,32 @@ pub async fn download_update_asset(
     let mirror_host = extract_mirror_host(req.mirror_url.as_deref())?;
     let url = validate_github_url_with_mirror(&req.download_url, mirror_host.as_deref())?;
     let safe_name = sanitize_asset_name(&req.file_name)?;
+    official_release_url(&req.download_url, req.mirror_url.as_deref())?;
+    if is_downgrade(&safe_name, env!("CARGO_PKG_VERSION")) {
+        return Err(msg(
+            "安装包版本低于当前版本，已拒绝下载",
+            "Refusing to download an older version",
+        )
+        .to_string());
+    }
     let checksums_url = match req.checksums_url.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => Some(validate_github_url_with_mirror(
-            raw,
-            mirror_host.as_deref(),
-        )?),
+        Some(raw) if !raw.trim().is_empty() => {
+            validate_github_url_with_mirror(raw, mirror_host.as_deref())?;
+            Some((
+                official_release_url(raw, req.mirror_url.as_deref())?,
+                raw.trim().to_string(),
+            ))
+        }
         _ => None,
     };
+    let public_key = update_public_key();
+    if public_key.is_some() && checksums_url.is_none() {
+        return Err(msg(
+            "该版本没有提供签名校验文件，已拒绝下载",
+            "This release has no signed checksums; refusing to download",
+        )
+        .to_string());
+    }
 
     let updates_dir: PathBuf = std::env::temp_dir().join("macrohard-todo-updates");
     fs::create_dir_all(&updates_dir).map_err(|e| {
@@ -451,8 +557,9 @@ pub async fn download_update_asset(
 
     let actual_sha = encode_hex_lower(&hasher.finalize());
     let mut verified = false;
+    let mut untrusted_source = false;
 
-    if let Some(cs_url) = checksums_url {
+    if let Some((direct_url, mirrored_url)) = checksums_url {
         let _ = app.emit(
             "update:download-progress",
             DownloadProgressPayload {
@@ -461,28 +568,47 @@ pub async fn download_update_asset(
                 stage: "verifying",
             },
         );
-        let sums_resp = client.get(cs_url).send().await.map_err(|e| {
+        let discard = |e: String| {
             let _ = fs::remove_file(&tmp_path);
-            format!(
-                "{}: {e}",
-                msg("获取 SHA256SUMS.txt 失败", "Failed to fetch SHA256SUMS.txt")
+            e
+        };
+        let (sums_text, from_github) = fetch_release_text(&client, &direct_url, &mirrored_url)
+            .await
+            .map_err(|e| {
+                discard(format!(
+                    "{}: {e}",
+                    msg("获取 SHA256SUMS.txt 失败", "Failed to fetch SHA256SUMS.txt")
+                ))
+            })?;
+        if let Some(key) = public_key {
+            let (signature, _) = fetch_release_text(
+                &client,
+                &format!("{direct_url}.minisig"),
+                &format!("{mirrored_url}.minisig"),
             )
-        })?;
-        if !sums_resp.status().is_success() {
-            let _ = fs::remove_file(&tmp_path);
-            return Err(format!(
-                "{} (HTTP {})",
-                msg("获取 SHA256SUMS.txt 失败", "Failed to fetch SHA256SUMS.txt"),
-                sums_resp.status().as_u16()
-            ));
+            .await
+            .map_err(|e| {
+                discard(format!(
+                    "{}: {e}",
+                    msg("获取更新签名失败", "Failed to fetch the update signature")
+                ))
+            })?;
+            verify_checksums_signature(key, &sums_text, &signature).map_err(|e| {
+                logging::error(
+                    Some(&app),
+                    "rust.updater",
+                    &format!("Update signature rejected for {safe_name}: {e}"),
+                );
+                discard(
+                    msg(
+                        "更新签名无效，已中止并删除下载文件",
+                        "Invalid update signature; downloaded file was removed",
+                    )
+                    .to_string(),
+                )
+            })?;
         }
-        let sums_text = sums_resp.text().await.map_err(|e| {
-            let _ = fs::remove_file(&tmp_path);
-            format!(
-                "{}: {e}",
-                msg("读取校验文件失败", "Failed to read checksums")
-            )
-        })?;
+        untrusted_source = public_key.is_none() && !from_github;
         let Some(expected_sha) = parse_sha256_for_asset(&sums_text, &safe_name) else {
             let _ = fs::remove_file(&tmp_path);
             return Err(msg(
@@ -527,7 +653,11 @@ pub async fn download_update_asset(
 
     let mut launched = false;
     #[cfg(target_os = "windows")]
-    if req.launch_installer && verified && safe_name.to_ascii_lowercase().ends_with(".exe") {
+    if req.launch_installer
+        && verified
+        && !untrusted_source
+        && safe_name.to_ascii_lowercase().ends_with(".exe")
+    {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let current_exe = std::env::current_exe().ok();
@@ -592,12 +722,69 @@ pub async fn download_update_asset(
         sha256: actual_sha,
         verified,
         launched,
+        untrusted_source,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 一次性密钥生成的测试数据，私钥没有保存，与正式发布用的密钥无关
+    const TEST_PUBLIC_KEY: &str = "RWQDB4xfnTT8q7aTDHvscEHcUaqMdAj4D/XxCL/HQEJ7KSiTdfNCYhdN";
+    const TEST_SIGNATURE: &str = concat!(
+        "untrusted comment: test\n",
+        "RUQDB4xfnTT8qzcsJ4ZCSx4Ygd3ULb63FqD/OxKx0NTVwC0ub+jcsAZ7jR7mFuUIheLeFXus0tgweL3niSLYY9gU9ywSFOxmZQg=\n",
+        "trusted comment: test vector\n",
+        "biylPXjC7thYPfk0dg4It/MPIxqa/ztI5cVByU5o/ihMJw+83Lm9D0/4EZ7MvSWsApCdshqpb9kmxTJrWzu/CQ==\n",
+    );
+
+    #[test]
+    fn signed_checksums_reject_any_change() {
+        let sums = format!("{}  DoLaToDo_9.9.9_x64-setup.exe\n", "a".repeat(64));
+        assert!(verify_checksums_signature(TEST_PUBLIC_KEY, &sums, TEST_SIGNATURE).is_ok());
+        let tampered = sums.replacen('a', "b", 1);
+        assert!(verify_checksums_signature(TEST_PUBLIC_KEY, &tampered, TEST_SIGNATURE).is_err());
+        assert!(verify_checksums_signature(TEST_PUBLIC_KEY, &sums, "").is_err());
+        assert!(verify_checksums_signature("not a key", &sums, TEST_SIGNATURE).is_err());
+    }
+
+    #[test]
+    fn embedded_public_key_is_empty_or_valid() {
+        if let Some(key) = update_public_key() {
+            minisign_verify::PublicKey::from_base64(key).expect("valid minisign public key");
+        }
+    }
+
+    #[test]
+    fn update_urls_must_belong_to_this_project() {
+        let ok = "https://github.com/wayner6/DoLaToDo/releases/download/v9.9.9/SHA256SUMS.txt";
+        assert_eq!(official_release_url(ok, None).unwrap(), ok);
+        let mirror = "https://mirror.example/";
+        assert_eq!(
+            official_release_url(&format!("{mirror}{ok}"), Some(mirror)).unwrap(),
+            ok
+        );
+        for bad in [
+            "https://github.com/someone/DoLaToDo/releases/download/v9.9.9/SHA256SUMS.txt",
+            "https://github.com/wayner6/DoLaToDo/releases/download/../../../../someone/x/a.exe",
+            "https://mirror.example/other/SHA256SUMS.txt",
+        ] {
+            assert!(official_release_url(bad, Some(mirror)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn older_or_unversioned_installers_are_refused() {
+        assert!(!is_downgrade("DoLaToDo_0.8.0_x64-setup.exe", "0.7.6"));
+        assert!(!is_downgrade(
+            "DoLaToDo_0.7.10_windows_x64_portable.zip",
+            "0.7.6"
+        ));
+        assert!(!is_downgrade("DoLaToDo_0.8.0-beta.1_amd64.deb", "0.7.6"));
+        assert!(is_downgrade("DoLaToDo_0.7.5_x64-setup.exe", "0.7.6"));
+        assert!(is_downgrade("setup.exe", "0.7.6"));
+    }
 
     #[test]
     fn validates_github_download_urls_only() {

@@ -4,6 +4,7 @@ import {
   createDB,
   createTask,
   doSyncWith,
+  isInsecureWebdavUrl,
   setActiveLocale,
   t,
   type DB,
@@ -48,6 +49,57 @@ function makeTransport(over: Partial<SyncTransport> = {}): SyncTransport {
   };
 }
 
+describe("4.2 / 4.3 privacy", () => {
+  it("只把公网上的 http 地址当作不安全", () => {
+    for (const url of [
+      "http://dav.example.com/dav/",
+      " HTTP://dav.example.com:8080",
+      "http://8.8.8.8/dav",
+      "http://172.32.0.1/",
+      "http://user:pw@dav.example.com/",
+      "http://192.168.1.2.example.com/",
+      "http://[2001:db8::1]/dav",
+    ]) {
+      expect(isInsecureWebdavUrl(url), url).toBe(true);
+    }
+    for (const url of [
+      "https://dav.example.com/",
+      "http://localhost:5005/",
+      "http://127.0.0.1/",
+      "http://192.168.1.2:5005/dav",
+      "http://172.16.0.9/",
+      "http://100.100.1.1/",
+      "http://nas/dav",
+      "http://nas.local/",
+      "http://[::1]:80/",
+      "http://[fd00::1]/",
+      "",
+    ]) {
+      expect(isInsecureWebdavUrl(url), url).toBe(false);
+    }
+  });
+
+  it("上传时不带账号和界面设置，同步后本机设置不变", async () => {
+    const local = createDB("dev_a");
+    local.settings = {
+      ...local.settings,
+      webdavUrl: "https://dav.example.com/root",
+      webdavUser: "alice",
+      profileName: "Alice",
+      reminderEnabled: false,
+    };
+    const upload = vi.fn(
+      async (..._args: unknown[]): Promise<WebdavUploadResult> => ({ status: 201, precondition: false }),
+    );
+    const outcome = await doSyncWith(local, makeCfg(), makeTransport({ webdavUpload: upload }));
+    const body = String(upload.mock.calls[0][3]);
+    expect(JSON.parse(body).settings).toMatchObject({ reminderEnabled: false });
+    expect(body).not.toContain("alice");
+    expect(body).not.toContain("Alice");
+    expect(outcome.db.settings).toEqual(local.settings);
+  });
+});
+
 describe("doSyncWith", () => {
   it("首次同步（远端不存在）时创建目录并上传本地文档", async () => {
     setActiveLocale("zh-CN");
@@ -83,9 +135,13 @@ describe("doSyncWith", () => {
       "https://dav.example.com/root/MacroHardTodo/data.json",
       "alice",
       "secret",
-      JSON.stringify(local),
+      expect.any(String),
       undefined,
       true,
+    );
+    const body = JSON.parse(vi.mocked(transport.webdavUpload).mock.calls[0][3]);
+    expect({ ...body, settings: null }).toEqual(
+      JSON.parse(JSON.stringify({ ...local, settings: null })),
     );
     expect(outcome.uploaded).toBe(true);
     expect(outcome.message).toBe(t("sync.createdAndUploaded"));
