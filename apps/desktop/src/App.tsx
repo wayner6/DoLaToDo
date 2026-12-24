@@ -6,11 +6,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from "@tauri-apps/plugin-notification";
 import { useStore } from "./store/useStore";
 import { api } from "./adapter/api";
 import { applyDesktopSystemLocale, useI18n } from "./hooks/useI18n";
@@ -18,15 +13,12 @@ import {
   computeAppBadgeCount,
   createLogger,
   DESKTOP_WIDGET_SIZE_PRESETS,
-  displayListName,
   formatLogError,
-  formatTaskScheduleLabel,
   isEventTask,
   isVersionSkipped,
   matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
   resolveStartupView,
-  resolveTaskReminderTimestamps,
   resolveUpdateMirrorUrl,
   shouldAutoCheckUpdate,
   t as coreT,
@@ -52,6 +44,7 @@ import { TaskDetail } from "./components/task/TaskDetail";
 import { SettingsPage } from "./components/settings/SettingsPage";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { UndoToast } from "./components/ui/UndoToast";
+import { ReminderToast } from "./components/ui/ReminderToast";
 import { focusTaskRow } from "./utils/rowFocus";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
 import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
@@ -72,7 +65,6 @@ import {
 const updaterLog = createLogger("desktop.updater");
 const runtimeLog = createLogger("desktop.runtime");
 
-const notified = new Set<string>();
 const NARROW_QUERY = "(max-width: 760px)";
 const SIDEBAR_RAIL_WIDTH = 44;
 
@@ -485,70 +477,6 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [sidebarOpen, narrow]);
-
-  // 提醒
-  useEffect(() => {
-    if (!ready) return;
-    let permissionOk = false;
-    let cancelled = false;
-
-    const check = () => {
-      const st = useStore.getState();
-      if (!st.db.settings.reminderEnabled) return;
-      const now = Date.now();
-      for (const task of st.db.tasks) {
-        if (task.deletedAt || (!isEventTask(task) && task.completed)) continue;
-        const stamps = resolveTaskReminderTimestamps(task);
-        if (stamps.length === 0) continue;
-        for (const stamp of stamps) {
-          const key = `${task.id}@${stamp}`;
-          if (stamp <= now - 10 * 60 * 1000) {
-            notified.add(key);
-            continue;
-          }
-          if (stamp <= now && !notified.has(key)) {
-            notified.add(key);
-            const list = st.db.lists.find(
-              (l) => l.id === task.listId && !l.deletedAt,
-            );
-            const listName = displayListName(
-              list ?? { id: task.listId, name: "" },
-              locale,
-            );
-            const schedule = formatTaskScheduleLabel(task, locale);
-            const body = schedule ? `${listName} · ${schedule}` : listName;
-            try {
-              sendNotification({ title: task.title, body });
-            } catch (err) {
-              runtimeLog.warn("sendNotification failed", {
-                taskId: task.id,
-                error: formatLogError(err),
-              });
-            }
-          }
-        }
-      }
-    };
-
-    (async () => {
-      try {
-        let granted = await isPermissionGranted();
-        if (!granted) granted = (await requestPermission()) === "granted";
-        permissionOk = granted;
-      } catch {
-        permissionOk = false;
-      }
-      if (!cancelled && permissionOk) check();
-    })();
-
-    const timer = setInterval(() => {
-      if (permissionOk) check();
-    }, 30000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [ready, locale]);
 
   // 跨天或窗口恢复可见时检查「我的一天」未完成顺延（不依赖 db，避免写回循环）
   useEffect(() => {
@@ -1203,6 +1131,7 @@ export default function App() {
       ) : null}
       <ConfirmDialog />
       <UndoToast />
+      <ReminderToast ready={ready} />
 
       {availableUpdate && !updateBannerDismissed && !updateDialogOpen ? (
         <div className="update-toast-banner">

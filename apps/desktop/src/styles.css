@@ -7499,7 +7499,7 @@ html[data-window="widget"] #root {
   padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--bg-main);
+  background: var(--bg-input);
   color: var(--text);
   box-shadow: var(--shadow);
   font-size: 13px;
@@ -7517,7 +7517,7 @@ html[data-window="widget"] #root {
   padding: 8px 10px 8px 16px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--bg-main);
+  background: var(--bg-input);
   color: var(--text);
   box-shadow: var(--shadow);
   font-size: 13px;
@@ -7527,6 +7527,56 @@ html[data-window="widget"] #root {
 .undo-toast-action {
   color: var(--accent);
   font-weight: 600;
+}
+
+.reminder-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 84px;
+  z-index: 83;
+  width: min(320px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.reminder-toast header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reminder-toast small {
+  color: var(--text-secondary);
+}
+.reminder-toast-item {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.reminder-toast-open {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+}
+.reminder-toast-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.reminder-toast-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+}
+.reminder-toast-actions button {
+  color: var(--accent);
 }
 
 .update-toast-text {

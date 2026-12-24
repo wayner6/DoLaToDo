@@ -13,6 +13,7 @@ export * from "./domain/schedule";
 export * from "./domain/search";
 export * from "./domain/views";
 export * from "./domain/undo";
+export * from "./domain/reminderQueue";
 export * from "./domain/widgetStats";
 export * from "./i18n";
 export * from "./logging/logger";
