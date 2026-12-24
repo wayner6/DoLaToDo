@@ -197,6 +197,30 @@ export async function listMobileBackups(): Promise<string[]> {
   }
 }
 
+export interface MobileBackupInfo {
+  name: string;
+  /** 每日备份的日期；恢复前另存的快照没有 */
+  date?: string;
+  size: number;
+  modifiedAt?: number;
+}
+
+/** 每日备份（新的在前），随后是恢复前另存的快照 */
+export async function describeMobileBackups(): Promise<MobileBackupInfo[]> {
+  const names = await listMobileBackups();
+  return Promise.all(
+    names.map(async (name) => {
+      const info = await FileSystem.getInfoAsync(`${BACKUPS_DIR}${name}`);
+      return {
+        name,
+        date: /^todo-(\d{4}-\d{2}-\d{2})\.json$/.exec(name)?.[1],
+        size: info.exists ? info.size : 0,
+        modifiedAt: info.exists ? info.modificationTime * 1000 : undefined,
+      };
+    }),
+  );
+}
+
 export async function readMobileBackup(name: string): Promise<string> {
   if (!name || !name.endsWith(".json") || name.includes("/") || name.includes("..")) {
     throw new Error("Invalid backup name");

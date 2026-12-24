@@ -26,7 +26,7 @@ import {
   isTaskOverdueOnDate,
   isRecurringOverdueOnDate,
   isEventTask,
-  nextDateForTask,
+  nextOccurrenceForTask,
   normalizeDb,
   normalizeTaskSchedule,
   plannedBucketKey,
@@ -389,7 +389,7 @@ describe("span-preserving recurrence & completion basis", () => {
       reminders: [{ kind: "dayOffset", days: 0, time: "09:00" }],
       recurrence: { freq: "monthly", interval: 1, anchorDay: 6 },
     });
-    const nextISO = nextDateForTask(trip);
+    const nextISO = nextOccurrenceForTask(trip, "2026-09-07")?.date;
     expect(nextISO).toBe("2026-10-06");
     const next = buildNextTask("dev_1", trip, nextISO!);
     expect(next.startDate).toBe("2026-10-06");
@@ -406,7 +406,7 @@ describe("span-preserving recurrence & completion basis", () => {
       isAllDay: true,
       recurrence: { freq: "daily", interval: 7, basis: "completion" },
     });
-    const nextISO = nextDateForTask(chore, "2026-09-05");
+    const nextISO = nextOccurrenceForTask(chore, "2026-09-05")?.date;
     expect(nextISO).toBe("2026-09-12");
     const next = buildNextTask("dev_1", chore, nextISO!);
     expect(next.startDate).toBe("2026-09-12");

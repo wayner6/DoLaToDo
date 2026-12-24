@@ -102,26 +102,45 @@ export function nextOccurrence(currentISO: string, rule: RecurrenceRule): string
   return nextISO;
 }
 
+export interface NextOccurrence {
+  date: string;
+  /** 是系列中的第几次；跳过的日期也占次数，与 RRULE 的 COUNT 一致 */
+  index: number;
+}
+
+function findOccurrenceOnOrAfter(
+  currentISO: string,
+  rule: RecurrenceRule,
+  minISO: string,
+): NextOccurrence | null {
+  let cursor = currentISO;
+  let occIndex = rule.occurrenceIndex ?? 1;
+  for (let index = 0; index < 10000; index += 1) {
+    const next = nextOccurrence(cursor, { ...rule, occurrenceIndex: occIndex });
+    if (!next) return null;
+    occIndex += 1;
+    if (next >= minISO) return { date: next, index: occIndex };
+    cursor = next;
+  }
+  return null;
+}
+
 /** 从 currentISO 起按规则向后找第一个 >= minISO 的日期；用于逾期任务的「跳转到当前任务」 */
 export function nextOccurrenceOnOrAfter(
   currentISO: string,
   rule: RecurrenceRule,
   minISO: string,
 ): string | null {
-  let cursor = currentISO;
-  let occIndex = rule.occurrenceIndex ?? 1;
-  for (let index = 0; index < 10000; index += 1) {
-    const next = nextOccurrence(cursor, { ...rule, occurrenceIndex: occIndex });
-    if (!next) return null;
-    if (next >= minISO) return next;
-    cursor = next;
-    occIndex += 1;
-  }
-  return null;
+  return findOccurrenceOnOrAfter(currentISO, rule, minISO)?.date ?? null;
 }
 
 /** 完成一个重复任务时，生成下一次实例（不修改原任务）；段状任务自动保留时间跨度 */
-export function buildNextTask(deviceId: string, task: Task, nextISO: string): Task {
+export function buildNextTask(
+  deviceId: string,
+  task: Task,
+  nextISO: string,
+  occurrenceIndex = (task.recurrence?.occurrenceIndex ?? 1) + 1,
+): Task {
   const now = nowMs();
   const seriesId = task.seriesId ?? task.id;
   const steps = task.steps
@@ -171,8 +190,6 @@ export function buildNextTask(deviceId: string, task: Task, nextISO: string): Ta
     reminderAt = d.getTime();
   }
 
-  const occurrenceIndex = (task.recurrence?.occurrenceIndex ?? 1) + 1;
-
   return {
     ...task,
     id: uid("task"),
@@ -200,21 +217,26 @@ export function buildNextTask(deviceId: string, task: Task, nextISO: string): Ta
   };
 }
 
-/** 任务完成时应生成的下一次锚点日期（点状为新 dueDate，段状为新 startDate）；不符合条件返回 null */
-export function nextDateForTask(
+/**
+ * 任务完成时应生成的下一次（点状为新 dueDate，段状为新 startDate）；系列已结束返回 null。
+ * 默认跳过已经过去的日期，落在完成当天或之后；`catchUp` 为真时只前进一次，逐次补做。
+ */
+export function nextOccurrenceForTask(
   task: Task,
-  completedDateISO?: string,
-): string | null {
+  completedDateISO = todayISO(),
+  catchUp = false,
+): NextOccurrence | null {
   if (!task.recurrence) return null;
   const basis = task.recurrence.basis ?? "schedule";
   const anchor =
     basis === "completion"
-      ? (completedDateISO ?? todayISO())
+      ? completedDateISO
       : (task.startDate ?? task.dueDate ?? todayISO());
-  return nextOccurrence(anchor, {
-    ...task.recurrence,
-    occurrenceIndex: task.recurrence.occurrenceIndex ?? 1,
-  });
+  // 跨天任务只要还没结束就不算过去
+  const earliest = isSpanTask(task)
+    ? addDaysISO(completedDateISO, -getTaskSpanDays(task))
+    : completedDateISO;
+  return findOccurrenceOnOrAfter(anchor, task.recurrence, catchUp ? "" : earliest);
 }
 
 /**

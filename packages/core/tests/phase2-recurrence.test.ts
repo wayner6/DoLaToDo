@@ -123,6 +123,61 @@ describe("Phase 2 recurrence", () => {
     });
   });
 
+  describe("3.6 overdue repeats", () => {
+    const complete = (task: Partial<Task>, catchUp?: boolean) => {
+      const db = dbWith(task);
+      db.settings = { ...db.settings, recurrenceCatchUp: catchUp };
+      const done = completeTaskInDb(db, "t0", true, "dev", Date.now());
+      return { done, next: done.nextTask };
+    };
+
+    it("lands on today or later and counts the skipped dates", () => {
+      const { next } = complete({ dueDate: "2026-12-20", recurrence: daily });
+      expect(next).toMatchObject({ dueDate: "2027-01-10", recurrence: { occurrenceIndex: 22 } });
+      const weekly = complete({
+        dueDate: "2026-12-04",
+        recurrence: { freq: "weekly", interval: 1, byWeekday: [5] },
+      });
+      expect(weekly.next!.dueDate).toBe("2027-01-15");
+      const month = complete({ dueDate: "2026-10-31", recurrence: monthly(31) });
+      expect(month.next!.dueDate).toBe("2027-01-31");
+    });
+
+    it("advances one step at a time when catch-up is on", () => {
+      const { next } = complete({ dueDate: "2026-12-20", recurrence: daily }, true);
+      expect(next).toMatchObject({ dueDate: "2026-12-21", recurrence: { occurrenceIndex: 2 } });
+    });
+
+    it("ends the series once the total or end date has passed", () => {
+      const limited = { dueDate: "2026-12-20", recurrence: { ...daily, totalOccurrences: 10 } };
+      expect(complete(limited).next).toBeUndefined();
+      expect(complete(limited, true).next!.dueDate).toBe("2026-12-21");
+      expect(
+        complete({ dueDate: "2026-12-20", recurrence: { ...daily, totalOccurrences: 22 } }).next!
+          .dueDate,
+      ).toBe("2027-01-10");
+      expect(
+        complete({ dueDate: "2026-12-20", recurrence: { ...daily, endDate: "2027-01-09" } }).next,
+      ).toBeUndefined();
+    });
+
+    it("keeps a multi-day occurrence that is still running", () => {
+      const { next } = complete({
+        startDate: "2026-12-25",
+        dueDate: "2026-12-27",
+        recurrence: { freq: "weekly", interval: 1, byWeekday: [5] },
+      });
+      expect([next!.startDate, next!.dueDate]).toEqual(["2027-01-08", "2027-01-10"]);
+    });
+
+    it("finds the generated occurrence again even if the setting changed in between", () => {
+      const { done } = complete({ dueDate: "2026-12-20", recurrence: daily });
+      const flipped = { ...done.db, settings: { ...done.db.settings, recurrenceCatchUp: true } };
+      const undone = completeTaskInDb(flipped, "t0", false, "dev", Date.now() + 1000);
+      expect(undone.removedTask?.id).toBe(done.nextTask!.id);
+    });
+  });
+
   describe("2.3 monthly / yearly anchor", () => {
     async function nextAfter(
       patch: Partial<Task>,

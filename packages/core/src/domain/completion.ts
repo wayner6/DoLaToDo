@@ -1,6 +1,6 @@
 import { scrubPurgedTask, type DB, type Task } from "./model";
 import { dateToISO } from "./dates";
-import { buildNextTask, nextDateForTask } from "./recurrence";
+import { buildNextTask, nextOccurrenceForTask } from "./recurrence";
 import { isEventTask } from "./schedule";
 
 export interface CompletionOutcome {
@@ -47,21 +47,34 @@ export function completeTaskInDb(
   };
 
   if (completed) {
-    const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
-    const key = nextDate ? occurrenceKey(task, nextDate) : undefined;
+    const next = nextOccurrenceForTask(
+      task,
+      dateToISO(new Date(now)),
+      db.settings?.recurrenceCatchUp,
+    );
+    const key = next ? occurrenceKey(task, next.date) : undefined;
     const exists = db.tasks.some((t) => !t.deletedAt && t.occurrenceKey === key);
-    const nextTask = nextDate && !exists ? buildNextTask(actorId, task, nextDate) : undefined;
+    const nextTask =
+      next && !exists ? buildNextTask(actorId, task, next.date, next.index) : undefined;
     const tasks = db.tasks.map((t) => (t.id === id ? updated : t));
     if (nextTask) tasks.push(nextTask);
     return { db: { ...db, tasks }, task: updated, nextTask, changed: true };
   }
 
   // 「按完成日期」的规则要用当初的完成日推算，才能找到当时生成的那一条
-  const nextDate = nextDateForTask(task, dateToISO(new Date(task.completedAt ?? now)));
-  const key = nextDate ? occurrenceKey(task, nextDate) : undefined;
-  const generated = key
-    ? db.tasks.find((t) => t.occurrenceKey === key && t.id !== id && isUntouchedOccurrence(t))
-    : undefined;
+  // 完成之后设置可能改过，两种推算方式都找一遍
+  const completedDate = dateToISO(new Date(task.completedAt ?? now));
+  const keys = [false, true].flatMap((catchUp) => {
+    const next = nextOccurrenceForTask(task, completedDate, catchUp);
+    return next ? [occurrenceKey(task, next.date)] : [];
+  });
+  const generated = db.tasks.find(
+    (t) =>
+      t.occurrenceKey !== undefined &&
+      keys.includes(t.occurrenceKey) &&
+      t.id !== id &&
+      isUntouchedOccurrence(t),
+  );
   // 直接标记 purged：未改动过的实例没有可找回的内容，不必出现在回收站
   const removedTask =
     generated &&

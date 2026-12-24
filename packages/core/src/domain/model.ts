@@ -617,6 +617,8 @@ export interface Settings {
   hapticsEnabled: boolean;
   /** 删除任务/列表/空分组前弹窗确认 */
   confirmBeforeDelete: boolean;
+  /** 逾期的重复任务完成后只前进一次、逐次补做；默认直接跳到今天或之后 */
+  recurrenceCatchUp?: boolean;
   /** 一周的开始：系统默认 或 0 = 周日 … 6 = 周六 */
   weekStartsOn: WeekStartsOnSetting;
   /** 侧栏智能列表显隐（我的一天固定显示） */

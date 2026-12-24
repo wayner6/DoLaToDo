@@ -1,5 +1,5 @@
 import { DEFAULT_LIST_ID, addDaysISO, todayISO, type DB } from "@macrohard-todo/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addStep,
   completeTask,
@@ -84,6 +84,8 @@ describe("read operations", () => {
 });
 
 describe("task mutations", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("creates a task with app-compatible ordering (newest on top)", () => {
     const db = seedDb();
     const first = createTask(db, { listId: DEFAULT_LIST_ID, title: "  First  " }, AGENT_ID);
@@ -240,6 +242,7 @@ describe("task mutations", () => {
   });
 
   it("creates the next occurrence when completing a recurring task", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 1, 10), toFake: ["Date"] });
     const db = seedDb();
     const created = createTask(
       db,
@@ -332,6 +335,7 @@ describe("task mutations", () => {
   });
 
   it("shifts the reminder onto the next recurring occurrence", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 1, 10), toFake: ["Date"] });
     const db = seedDb();
     const reminder = new Date(2026, 11, 1, 9, 0, 0, 0);
     const created = createTask(

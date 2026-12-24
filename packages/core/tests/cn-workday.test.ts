@@ -8,7 +8,7 @@ import {
   getChineseDaySubLabel,
   getCoveredChineseHolidayYears,
   isChineseStatutoryWorkday,
-  nextDateForTask,
+  nextOccurrenceForTask,
   nextOccurrence,
   nextOccurrenceOnOrAfter,
   setActiveLocale,
@@ -120,14 +120,14 @@ describe("Chinese statutory workday recurrence (#7)", () => {
       ),
     ).toBe("2026-02-24");
 
-    // buildNextTask & nextDateForTask preserve cn_workday rule
+    // buildNextTask & nextOccurrenceForTask preserve cn_workday rule
     const task = createTask("dev_1", {
       listId: DEFAULT_LIST_ID,
       title: "日报",
       dueDate: "2026-02-14",
       recurrence: { freq: "cn_workday", interval: 1 },
     });
-    const nextDate = nextDateForTask(task);
+    const nextDate = nextOccurrenceForTask(task, "2026-02-14")?.date;
     expect(nextDate).toBe("2026-02-24");
     const nextTask = buildNextTask("dev_1", task, nextDate!);
     expect(nextTask.dueDate).toBe("2026-02-24");

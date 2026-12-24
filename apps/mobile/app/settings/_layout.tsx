@@ -17,6 +17,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="language" />
       <Stack.Screen name="badge" />
       <Stack.Screen name="auto-purge" />
+      <Stack.Screen name="backups" />
       <Stack.Screen name="agent-bridge" />
     </Stack>
   );

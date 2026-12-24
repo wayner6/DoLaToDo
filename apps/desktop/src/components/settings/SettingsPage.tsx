@@ -1039,6 +1039,14 @@ export function SettingsPage() {
                     updateSettings({ confirmBeforeDelete: checked })
                   }
                 />
+                <SettingToggleRow
+                  label={t("settings.recurrenceCatchUp")}
+                  description={t("settings.recurrenceCatchUpHint")}
+                  checked={settings.recurrenceCatchUp ?? false}
+                  onChange={(checked) =>
+                    updateSettings({ recurrenceCatchUp: checked })
+                  }
+                />
               </SettingGroup>
 
               <SettingGroup title={t("settings.group.windowStartup")}>

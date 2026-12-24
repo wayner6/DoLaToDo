@@ -34,6 +34,7 @@ import {
   Cloud,
   Copy,
   Download,
+  History,
   ExternalLink,
   Infinity as InfinityIcon,
   Info,
@@ -579,6 +580,11 @@ export default function SettingsScreen() {
             value={settings.confirmBeforeDelete}
             onValueChange={(v) => updateSettings({ confirmBeforeDelete: v })}
           />
+          <SwitchRow
+            label={t("settings.recurrenceCatchUp")}
+            value={settings.recurrenceCatchUp ?? false}
+            onValueChange={(v) => updateSettings({ recurrenceCatchUp: v })}
+          />
           <Pressable
             style={[styles.linkRow, { borderBottomColor: palette.border }]}
             onPress={() => router.push("/settings/week-start")}
@@ -1073,6 +1079,19 @@ export default function SettingsScreen() {
               </Text>
               <ChevronRight size={18} color={palette.textMuted} />
             </View>
+          </Pressable>
+
+          <Pressable
+            style={[styles.linkRow, { borderBottomColor: palette.border }]}
+            onPress={() => router.push("/settings/backups" as Href)}
+          >
+            <View style={styles.iconRowLeft}>
+              <History size={18} color={palette.textSecondary} />
+              <Text style={[styles.rowLabel, { color: palette.text }]}>
+                {t("backup.autoTitle")}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={palette.textMuted} />
           </Pressable>
 
           {/* 本地备份导入导出（JSON / CSV） */}
