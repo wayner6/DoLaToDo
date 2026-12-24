@@ -1,7 +1,22 @@
 import type { SyncTransport } from "../store/adapter";
 import { t } from "../i18n";
+import { createLogger } from "../logging/logger";
 import { fingerprint, mergeDB } from "./merge";
-import type { DB } from "../domain/model";
+import { CURRENT_SCHEMA_VERSION, type DB } from "../domain/model";
+
+const syncLog = createLogger("core.sync");
+
+/** 弱 ETag（W/"..."）在 RFC 9110 If-Match 强比较下会恒返回 412，必须过滤掉 */
+export function normalizeStrongEtag(etag?: string | null): string | null {
+  if (!etag) return null;
+  const trimmed = etag.trim();
+  if (!trimmed || trimmed === '""') return null;
+  if (/^W\//i.test(trimmed)) {
+    syncLog.debug("Ignoring weak ETag for If-Match", { etag: trimmed });
+    return null;
+  }
+  return trimmed;
+}
 
 export interface SyncConfig {
   url: string;
@@ -56,12 +71,23 @@ async function decodeRemote(
   }
 }
 
-function validateDB(value: unknown): DB {
-  const db = value as DB;
+export function validateDB(value: unknown): DB {
+  const db = value as DB & { schemaVersion?: unknown };
   if (!db || typeof db !== "object" || !Array.isArray(db.lists) || !Array.isArray(db.tasks)) {
     throw new Error(t("sync.errInvalidFormat"));
   }
-  return db;
+  if (
+    typeof db.schemaVersion === "number" &&
+    db.schemaVersion > CURRENT_SCHEMA_VERSION
+  ) {
+    throw new Error(
+      t("sync.errUnsupportedSchema", {
+        version: db.schemaVersion,
+        supported: CURRENT_SCHEMA_VERSION,
+      }),
+    );
+  }
+  return db as DB;
 }
 
 export interface SyncOptions {
@@ -124,16 +150,31 @@ export async function doSyncWith(
     };
   }
 
-  const upload = async (ifMatch: string | null | undefined) => {
+  const upload = async (
+    ifMatch: string | null | undefined,
+    ifNoneMatch = false,
+  ) => {
     const payload = JSON.stringify(merged);
     const body = cfg.encrypt
       ? await transport.cryptoEncrypt(cfg.passphrase ?? "", payload)
       : payload;
-    return transport.webdavUpload(url, cfg.user, cfg.password, body, ifMatch);
+    const strongIfMatch = ifNoneMatch ? undefined : normalizeStrongEtag(ifMatch);
+    return ifNoneMatch
+      ? transport.webdavUpload(url, cfg.user, cfg.password, body, undefined, true)
+      : transport.webdavUpload(url, cfg.user, cfg.password, body, strongIfMatch);
   };
 
   let etag = download?.etag;
-  let result = await upload(etag);
+  let initialIfNoneMatch = !remote;
+  let result = await upload(etag, initialIfNoneMatch);
+  if (initialIfNoneMatch && result.unsupportedPrecondition) {
+    syncLog.warn(
+      "WebDAV server rejected If-None-Match: *; falling back to unconditional upload",
+      { status: result.status },
+    );
+    initialIfNoneMatch = false;
+    result = await upload(undefined, false);
+  }
   const maxRetries = Math.max(1, options?.maxConflictRetries ?? 1);
   let attempt = 0;
   while (result.precondition && attempt < maxRetries) {
@@ -144,7 +185,7 @@ export async function doSyncWith(
       merged = applyMerge(merged, latest);
     }
     etag = again?.etag;
-    result = await upload(etag);
+    result = await upload(etag, false);
   }
   if (result.precondition) {
     throw new Error(t("sync.errConflict"));

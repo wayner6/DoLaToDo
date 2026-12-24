@@ -30,6 +30,7 @@ import {
   shouldAutoCheckUpdate,
   t as coreT,
   todayISO,
+  validateDB,
 } from "@macrohard-todo/core";
 import {
   TRAY_EVENT_TOGGLE_CLICKTHROUGH,
@@ -82,11 +83,21 @@ export default function App() {
   const view = useStore((s) => s.view);
   const selectedTaskId = useStore((s) => s.selectedTaskId);
   const loadWarning = useStore((s) => s.loadWarning);
+  const loadError = useStore((s) => s.loadError);
+  const retryInit = useStore((s) => s.retryInit);
+  const recoverFromBackup = useStore((s) => s.recoverFromBackup);
   const updateSettings = useStore((s) => s.updateSettings);
   const { locale, t } = useI18n();
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const [warningDismissed, setWarningDismissed] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryErr, setRecoveryErr] = useState<string | null>(null);
+  const [pendingRecoveryBackup, setPendingRecoveryBackup] = useState<{
+    name: string;
+    date: string;
+    parsed: ReturnType<typeof validateDB>;
+  } | null>(null);
   const [narrow, setNarrow] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [availableUpdate, setAvailableUpdate] =
@@ -905,6 +916,202 @@ export default function App() {
       clearTimeout(timer);
     };
   }, [ready]);
+
+  if (loadError) {
+    const formatBackupDate = (name: string, modifiedAt?: number) => {
+      const m = name.match(/(\d{4}-\d{2}-\d{2})/);
+      if (m) return m[1];
+      if (modifiedAt && Number.isFinite(modifiedAt)) {
+        return new Date(modifiedAt).toLocaleString();
+      }
+      return name;
+    };
+
+    const handleRetryLoad = async () => {
+      setRecoveryBusy(true);
+      setRecoveryErr(null);
+      setPendingRecoveryBackup(null);
+      try {
+        await retryInit();
+      } finally {
+        setRecoveryBusy(false);
+      }
+    };
+
+    const executeBackupRestore = async (parsed: ReturnType<typeof validateDB>) => {
+      setRecoveryBusy(true);
+      setRecoveryErr(null);
+      try {
+        // 覆盖前先另存原始 todo-data.json，另存失败则中止恢复以保护原文件
+        try {
+          await api.backupRawDbFile();
+        } catch (backupErr) {
+          setRecoveryErr(
+            t("storage.backupOriginalFailed", { err: formatLogError(backupErr) }),
+          );
+          return;
+        }
+        await recoverFromBackup(parsed);
+        setPendingRecoveryBackup(null);
+      } catch (err) {
+        setRecoveryErr(
+          t("storage.restoreFailed", { err: formatLogError(err) }),
+        );
+      } finally {
+        setRecoveryBusy(false);
+      }
+    };
+
+    const handleRestoreLatestBackup = async () => {
+      setRecoveryBusy(true);
+      setRecoveryErr(null);
+      try {
+        const list = await api.listBackups();
+        for (const item of list) {
+          try {
+            const raw = await api.readBackup(item.name);
+            const parsed = validateDB(JSON.parse(raw));
+            if (loadError.kind === "read_error") {
+              setPendingRecoveryBackup({
+                name: item.name,
+                date: formatBackupDate(item.name, item.modifiedAt),
+                parsed,
+              });
+              return;
+            }
+            await executeBackupRestore(parsed);
+            return;
+          } catch {
+            // 跳过损坏、不兼容或不可读的备份，继续尝试更早的一份
+          }
+        }
+        setRecoveryErr(t("storage.noValidBackup"));
+      } catch (err) {
+        setRecoveryErr(
+          t("storage.restoreFailed", { err: formatLogError(err) }),
+        );
+      } finally {
+        setRecoveryBusy(false);
+      }
+    };
+
+    return (
+      <div className="app-frame">
+        <TitleBar />
+        <div
+          className="overlay"
+          style={{
+            position: "fixed",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          <div className="modal" style={{ maxWidth: 480, width: "100%" }}>
+            <div className="modal-head">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <WarningIcon />
+                <h3>{t("storage.loadErrorTitle")}</h3>
+              </div>
+            </div>
+            <div className="modal-body" style={{ display: "grid", gap: 12 }}>
+              <p style={{ margin: 0, lineHeight: 1.6 }}>
+                {loadError.kind === "unsupported_schema"
+                  ? t("storage.unsupportedSchemaDesc")
+                  : loadError.kind === "corrupt"
+                    ? t("storage.corruptDesc", { err: loadError.message })
+                    : t("storage.readErrorDesc", { err: loadError.message })}
+              </p>
+              {loadError.corruptPath ? (
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                    wordBreak: "break-all",
+                  }}
+                >
+                  {loadError.corruptPath}
+                </div>
+              ) : null}
+              {pendingRecoveryBackup ? (
+                <div className="status-line warn" style={{ fontSize: 13, lineHeight: 1.5 }}>
+                  {t("storage.restoreConfirmReadError", {
+                    name: pendingRecoveryBackup.name,
+                    date: pendingRecoveryBackup.date,
+                  })}
+                </div>
+              ) : null}
+              {recoveryErr ? (
+                <div className="status-line err" style={{ fontSize: 12 }}>
+                  {recoveryErr}
+                </div>
+              ) : null}
+            </div>
+            <div
+              className="modal-foot"
+              style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}
+            >
+              {pendingRecoveryBackup ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={recoveryBusy}
+                    onClick={() => setPendingRecoveryBackup(null)}
+                  >
+                    {t("common.cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={recoveryBusy}
+                    onClick={() => void executeBackupRestore(pendingRecoveryBackup.parsed)}
+                  >
+                    {t("storage.confirmRestoreBtn")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={recoveryBusy}
+                    onClick={() => {
+                      void api.openDataDir().catch((err) => {
+                        setRecoveryErr(formatLogError(err));
+                      });
+                    }}
+                  >
+                    {t("storage.openDataDir")}
+                  </button>
+                  {loadError.kind !== "unsupported_schema" ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={recoveryBusy}
+                      onClick={() => void handleRestoreLatestBackup()}
+                    >
+                      {t("storage.restoreLatestBackup")}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={recoveryBusy}
+                    onClick={() => void handleRetryLoad()}
+                  >
+                    {t("storage.retryLoad")}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!ready) {
     return (

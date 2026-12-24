@@ -79,6 +79,7 @@ describe("doSyncWith", () => {
       "secret",
       JSON.stringify(local),
       undefined,
+      true,
     );
     expect(outcome.uploaded).toBe(true);
     expect(outcome.message).toBe(t("sync.createdAndUploaded"));

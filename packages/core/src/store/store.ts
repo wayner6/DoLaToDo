@@ -9,6 +9,7 @@ import {
 } from "../i18n";
 import { createLogger, formatLogError } from "../logging/logger";
 import {
+  CURRENT_SCHEMA_VERSION,
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
   SHARED_PROFILE_KEY,
@@ -27,6 +28,8 @@ import {
   newDeviceId,
   normalizeDesktopWidgetSettings,
   nowMs,
+  preserveUnknownTopLevelFields,
+  repairOrphans,
   resolveProfile,
   uid,
   type DB,
@@ -53,7 +56,12 @@ import {
   sanitizeTaskTimeblock,
 } from "../domain/schedule";
 import { mergeDB } from "../sync/merge";
-import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
+import {
+  doSyncWith,
+  resolveDataUrl,
+  validateDB,
+  type SyncConfig,
+} from "../sync/syncClient";
 import {
   defaultCollapsedSections,
   eligibleMyDayRolloverTasks,
@@ -81,6 +89,13 @@ export interface SyncStatus {
   error: string | null;
 }
 
+export interface LoadErrorState {
+  kind: "read_error" | "corrupt" | "unsupported_schema";
+  message: string;
+  path?: string;
+  corruptPath?: string;
+}
+
 export interface StoreState {
   db: DB;
   ready: boolean;
@@ -95,9 +110,12 @@ export interface StoreState {
   confirm: ConfirmRequest | null;
   quickAddNonce: number;
   loadWarning: string | null;
+  loadError: LoadErrorState | null;
   pendingRolloverTaskIds: string[];
 
   init: () => Promise<void>;
+  retryInit: () => Promise<void>;
+  recoverFromBackup: (raw: Partial<DB>) => Promise<void>;
   checkMyDayRollover: (today?: string) => void;
   acceptMyDayRollover: (today?: string) => void;
   dismissMyDayRollover: (today?: string) => void;
@@ -185,6 +203,19 @@ export interface StoreState {
 }
 
 export function normalizeDb(raw: Partial<DB>): DB {
+  const maybeVersion = (raw as { schemaVersion?: unknown } | null | undefined)
+    ?.schemaVersion;
+  if (
+    typeof maybeVersion === "number" &&
+    maybeVersion > CURRENT_SCHEMA_VERSION
+  ) {
+    throw new Error(
+      t("sync.errUnsupportedSchema", {
+        version: maybeVersion,
+        supported: CURRENT_SCHEMA_VERSION,
+      }),
+    );
+  }
   const deviceId = raw.deviceId || newDeviceId();
   const mergedSettings: Settings = {
     ...DEFAULT_SETTINGS,
@@ -240,8 +271,8 @@ export function normalizeDb(raw: Partial<DB>): DB {
       ...(raw.settings?.smartListVisibility ?? {}),
     },
   };
-  return ensureDefaultList({
-    schemaVersion: 1,
+  const normalizedBase: DB = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     deviceId,
     lists: Array.isArray(raw.lists) ? raw.lists : [],
     groups: Array.isArray(raw.groups) ? raw.groups : [],
@@ -273,7 +304,10 @@ export function normalizeDb(raw: Partial<DB>): DB {
       : [],
     shared: raw.shared && typeof raw.shared === "object" ? raw.shared : {},
     settings: mergedSettings,
-  });
+  };
+  return repairOrphans(
+    ensureDefaultList(preserveUnknownTopLevelFields(normalizedBase, raw)),
+  );
 }
 
 async function remoteBase(settings: Settings): Promise<string> {
@@ -308,10 +342,37 @@ export function createTodoStore(adapter: PlatformAdapter) {
   };
 
   return create<StoreState>((set, get) => {
+    const parseEmergencyCache = (
+      rawText: string | null,
+    ): { savedAt: number; db: Partial<DB> } | null => {
+      if (!rawText || !rawText.trim()) return null;
+      try {
+        const parsed = JSON.parse(rawText) as Record<string, unknown>;
+        if (!parsed || typeof parsed !== "object") return null;
+        if (
+          "db" in parsed &&
+          parsed.db &&
+          typeof parsed.db === "object" &&
+          typeof parsed.savedAt === "number"
+        ) {
+          return { savedAt: parsed.savedAt, db: parsed.db as Partial<DB> };
+        }
+        // 兼容旧格式：直接把 DB 存在 LS_KEY 里
+        if (Array.isArray(parsed.lists) && Array.isArray(parsed.tasks)) {
+          return { savedAt: 0, db: parsed as Partial<DB> };
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    };
+
     const runPersistOnce = async (db: DB) => {
       set({ saving: "saving" });
       try {
         await adapter.saveDb(db);
+        // 主文件保存成功后清除应急缓存，防止旧缓存日后覆盖较新数据
+        await kvSetSafe(LS_KEY, "");
         set({ saving: "saved", saveError: null });
         try {
           await adapter.onDbSaved?.(db);
@@ -323,7 +384,10 @@ export function createTodoStore(adapter: PlatformAdapter) {
         log.error("saveDb failed, falling back to kv cache", {
           error: formatLogError(err),
         });
-        await kvSetSafe(LS_KEY, JSON.stringify(db));
+        await kvSetSafe(
+          LS_KEY,
+          JSON.stringify({ savedAt: nowMs(), db }),
+        );
         set({ saving: "error", saveError: String(err) });
       }
     };
@@ -387,9 +451,102 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }, 600);
     };
 
+    const monotonicBump = (
+      prevTs: number | undefined,
+      candidateTs: number,
+    ): number => Math.max(candidateTs, (prevTs ?? 0) + 1);
+
+    const enforceEntityListMonotonic = <
+      T extends {
+        id: string;
+        updatedAt: number;
+        orderUpdatedAt?: number;
+      },
+    >(
+      prevList: T[],
+      nextList: T[],
+    ): T[] => {
+      if (prevList === nextList) return nextList;
+      const prevMap = new Map(prevList.map((item) => [item.id, item]));
+      let changed = false;
+      const result = nextList.map((item) => {
+        const prev = prevMap.get(item.id);
+        if (!prev || prev === item) return item;
+        let nextItem = item;
+        // 仅当本次确实修改了 updatedAt 以外的字段或刷新了 updatedAt 时，确保 updatedAt 严格递增
+        const orderOnlyChange =
+          item.orderUpdatedAt !== undefined &&
+          item.orderUpdatedAt !== prev.orderUpdatedAt &&
+          item.updatedAt === prev.updatedAt;
+        if (orderOnlyChange) {
+          const floor = Math.max(prev.orderUpdatedAt ?? 0, prev.updatedAt);
+          if (item.orderUpdatedAt! <= floor) {
+            nextItem = { ...nextItem, orderUpdatedAt: floor + 1 };
+            changed = true;
+          }
+        } else if (item.updatedAt <= prev.updatedAt) {
+          nextItem = {
+            ...nextItem,
+            updatedAt: monotonicBump(prev.updatedAt, item.updatedAt),
+          };
+          changed = true;
+        }
+        return nextItem;
+      });
+      return changed ? result : nextList;
+    };
+
+    const enforceMonotonicDb = (prev: DB, next: DB): DB => {
+      let lists = enforceEntityListMonotonic(prev.lists, next.lists);
+      let groups = enforceEntityListMonotonic(prev.groups ?? [], next.groups ?? []);
+      let tasks = next.tasks;
+      if (prev.tasks !== next.tasks) {
+        const prevTaskMap = new Map(prev.tasks.map((t) => [t.id, t]));
+        const bumpedTasks = enforceEntityListMonotonic(prev.tasks, next.tasks);
+        tasks = bumpedTasks.map((t) => {
+          const pt = prevTaskMap.get(t.id);
+          if (!pt || pt === t) return t;
+          const nextSteps = enforceEntityListMonotonic(pt.steps ?? [], t.steps ?? []);
+          const nextAttachments = enforceEntityListMonotonic(
+            pt.attachments ?? [],
+            t.attachments ?? [],
+          );
+          if (nextSteps !== t.steps || nextAttachments !== t.attachments) {
+            return { ...t, steps: nextSteps, attachments: nextAttachments };
+          }
+          return t;
+        });
+      }
+      let shared = next.shared;
+      if (prev.shared !== next.shared) {
+        let sharedChanged = false;
+        const nextShared: DB["shared"] = { ...next.shared };
+        for (const [k, v] of Object.entries(next.shared ?? {})) {
+          const pv = prev.shared?.[k];
+          if (pv && pv !== v && v.updatedAt <= pv.updatedAt) {
+            nextShared[k] = {
+              ...v,
+              updatedAt: monotonicBump(pv.updatedAt, v.updatedAt),
+            };
+            sharedChanged = true;
+          }
+        }
+        if (sharedChanged) shared = nextShared;
+      }
+      if (
+        lists === next.lists &&
+        groups === next.groups &&
+        tasks === next.tasks &&
+        shared === next.shared
+      ) {
+        return next;
+      }
+      return { ...next, lists, groups, tasks, shared };
+    };
+
     const commit = (fn: (db: DB) => DB, immediate = false) => {
       const prev = get().db;
-      const next = fn(prev);
+      const next = enforceMonotonicDb(prev, fn(prev));
       set({ db: next });
       schedule(next, immediate);
       if (
@@ -402,9 +559,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }
     };
 
-    const touch = (deviceId: string) => ({
-      updatedAt: nowMs(),
+    const touch = (deviceId: string, prevUpdatedAt?: number) => ({
+      updatedAt: monotonicBump(prevUpdatedAt, nowMs()),
       updatedBy: deviceId,
+    });
+
+    const touchOrder = (
+      deviceId: string,
+      prev?: { updatedAt: number; orderUpdatedAt?: number },
+    ) => ({
+      orderUpdatedAt: monotonicBump(
+        Math.max(prev?.orderUpdatedAt ?? 0, prev?.updatedAt ?? 0),
+        nowMs(),
+      ),
+      orderUpdatedBy: deviceId,
     });
 
     const updateTaskWith = (id: string, fn: (t: Task, deviceId: string) => Task) => {
@@ -436,35 +604,177 @@ export function createTodoStore(adapter: PlatformAdapter) {
       confirm: null,
       quickAddNonce: 0,
       loadWarning: null,
+      loadError: null,
       pendingRolloverTaskIds: [],
 
       init: async () => {
         if (get().ready || initializing) return;
         initializing = true;
         try {
-          let raw: Partial<DB> | null = null;
-          let warning: string | null = null;
-          try {
-            const res = await adapter.loadDb();
-            raw = res.db;
-            warning = res.warning ?? null;
-          } catch {
+          set({ loadError: null });
+          let loadRes: Awaited<ReturnType<PlatformAdapter["loadDb"]>> | null =
+            null;
+          let loadErr: unknown = null;
+          const maxAttempts = 3;
+          for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
             try {
-              const text = await kvGetSafe(LS_KEY);
-              if (text) raw = JSON.parse(text) as DB;
-            } catch {
-              raw = null;
+              loadRes = await adapter.loadDb();
+              loadErr = null;
+              break;
+            } catch (err) {
+              loadErr = err;
+              log.warn("loadDb attempt failed", {
+                attempt,
+                error: formatLogError(err),
+              });
+              if (attempt < maxAttempts) {
+                await new Promise((r) => setTimeout(r, 120));
+              }
             }
           }
-          if (!raw) {
-            const stored = (await kvGetSafe(DEVICE_KEY)) || newDeviceId();
-            await kvSetSafe(DEVICE_KEY, stored);
-            raw = createDB(stored);
+
+          // 读取失败：严禁新建空库或写盘，进入只读错误态等待用户重试或恢复
+          if (loadErr || !loadRes) {
+            log.error("loadDb failed after retries; locking store read-only", {
+              error: formatLogError(loadErr),
+            });
+            set({
+              ready: false,
+              loadError: {
+                kind: "read_error",
+                message: String(loadErr ?? "Unknown read error"),
+              },
+            });
+            return;
           }
-          const db = normalizeDb(raw);
+
+          const inferredStatus =
+            loadRes.status ??
+            (loadRes.db
+              ? "ok"
+              : loadRes.warning
+                ? "corrupt"
+                : "not_found");
+
+          // JSON 损坏：严禁用空库覆盖原文件，进入只读错误态提示从最近备份恢复
+          if (inferredStatus === "corrupt") {
+            log.error("Corrupt local data detected; locking store read-only", {
+              path: loadRes.path,
+              corruptPath: loadRes.corruptPath ?? undefined,
+            });
+            set({
+              ready: false,
+              loadWarning: loadRes.warning ?? null,
+              loadError: {
+                kind: "corrupt",
+                message: loadRes.warning ?? "Corrupt data file",
+                path: loadRes.path,
+                corruptPath: loadRes.corruptPath ?? undefined,
+              },
+            });
+            return;
+          }
+
+          const emergencyCache = parseEmergencyCache(await kvGetSafe(LS_KEY));
+          let db: DB;
+          if (inferredStatus === "ok") {
+            const rawLoaded = loadRes.db as unknown;
+            const isValidShape =
+              Boolean(rawLoaded) &&
+              typeof rawLoaded === "object" &&
+              !Array.isArray(rawLoaded) &&
+              Array.isArray((rawLoaded as Record<string, unknown>).lists) &&
+              Array.isArray((rawLoaded as Record<string, unknown>).tasks);
+            if (!isValidShape) {
+              log.error("Loaded DB has invalid shape; locking store read-only", {
+                path: loadRes.path,
+              });
+              set({
+                ready: false,
+                loadWarning: loadRes.warning ?? null,
+                loadError: {
+                  kind: "corrupt",
+                  message: t("sync.errInvalidFormat"),
+                  path: loadRes.path,
+                  corruptPath: loadRes.corruptPath ?? undefined,
+                },
+              });
+              return;
+            }
+            const loadedVersion = (rawLoaded as { schemaVersion?: unknown })
+              .schemaVersion;
+            if (
+              typeof loadedVersion === "number" &&
+              loadedVersion > CURRENT_SCHEMA_VERSION
+            ) {
+              const msg = t("sync.errUnsupportedSchema", {
+                version: loadedVersion,
+                supported: CURRENT_SCHEMA_VERSION,
+              });
+              log.error("Unsupported local schemaVersion; locking store read-only", {
+                path: loadRes.path,
+                version: loadedVersion,
+                supported: CURRENT_SCHEMA_VERSION,
+              });
+              set({
+                ready: false,
+                loadWarning: msg,
+                loadError: {
+                  kind: "unsupported_schema",
+                  message: msg,
+                  path: loadRes.path,
+                },
+              });
+              return;
+            }
+            const mainDb = normalizeDb(loadRes.db as Partial<DB>);
+            if (emergencyCache) {
+              try {
+                validateDB(emergencyCache.db);
+                log.warn("Merging emergency KV cache into main DB on startup", {
+                  cacheSavedAt: emergencyCache.savedAt,
+                });
+                const cacheDb = normalizeDb(emergencyCache.db);
+                db = mergeDB(mainDb, cacheDb).db;
+              } catch (cacheErr) {
+                log.warn("Ignoring invalid emergency KV cache on startup", {
+                  error: formatLogError(cacheErr),
+                });
+                db = mainDb;
+              }
+            } else {
+              db = mainDb;
+            }
+          } else {
+            // 首次使用（文件不存在）：若存在合法应急缓存优先恢复，否则创建空库
+            let recoveredFromCache: DB | null = null;
+            if (emergencyCache) {
+              try {
+                validateDB(emergencyCache.db);
+                recoveredFromCache = normalizeDb(emergencyCache.db);
+              } catch (cacheErr) {
+                log.warn("Ignoring invalid emergency KV cache on first run", {
+                  error: formatLogError(cacheErr),
+                });
+              }
+            }
+            if (recoveredFromCache) {
+              db = recoveredFromCache;
+            } else {
+              const stored = (await kvGetSafe(DEVICE_KEY)) || newDeviceId();
+              await kvSetSafe(DEVICE_KEY, stored);
+              db = normalizeDb(createDB(stored));
+            }
+          }
+
           setActiveLocale(resolveLocale(db.settings.language));
           await kvSetSafe(DEVICE_KEY, db.deviceId);
-          set({ db, ready: true, loadWarning: warning });
+          set({
+            db,
+            ready: true,
+            loadWarning: loadRes.warning ?? null,
+            loadError: null,
+          });
           await persist(db);
 
           // 自动清理过期已完成任务（软删除，保证多端一致）
@@ -481,7 +791,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
                   ...d,
                   tasks: d.tasks.map((t) =>
                     ids.has(t.id)
-                      ? { ...t, deletedAt: nowMs(), ...touch(d.deviceId) }
+                      ? { ...t, deletedAt: nowMs(), ...touch(d.deviceId, t.updatedAt) }
                       : t,
                   ),
                 }),
@@ -493,6 +803,37 @@ export function createTodoStore(adapter: PlatformAdapter) {
         } finally {
           initializing = false;
         }
+      },
+
+      retryInit: async () => {
+        if (get().ready || initializing) return;
+        await get().init();
+      },
+
+      recoverFromBackup: async (raw: Partial<DB>) => {
+        // 先校验结构与 schemaVersion，不合格时直接抛错且不写盘
+        validateDB(raw);
+        let db = normalizeDb(raw);
+        // 若存在应急 KV 缓存，先合并后再保存，避免保存成功后清空缓存导致未落盘任务丢失
+        const emergencyCache = parseEmergencyCache(await kvGetSafe(LS_KEY));
+        if (emergencyCache) {
+          try {
+            validateDB(emergencyCache.db);
+            log.warn("Merging emergency KV cache during backup recovery", {
+              cacheSavedAt: emergencyCache.savedAt,
+            });
+            db = mergeDB(db, normalizeDb(emergencyCache.db)).db;
+          } catch (cacheErr) {
+            log.warn("Ignoring invalid emergency KV cache during backup recovery", {
+              error: formatLogError(cacheErr),
+            });
+          }
+        }
+        setActiveLocale(resolveLocale(db.settings.language));
+        await kvSetSafe(DEVICE_KEY, db.deviceId);
+        set({ db, ready: true, loadError: null, loadWarning: null });
+        await persist(db);
+        get().checkMyDayRollover();
       },
 
       checkMyDayRollover: (today = todayISO()) => {
@@ -688,7 +1029,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
                     ...t,
                     listId: DEFAULT_LIST_ID,
                     order: movedOrders.get(t.id)!,
-                    ...touch(d.deviceId),
+                    ...touch(d.deviceId, t.updatedAt),
+                    ...touchOrder(d.deviceId, t),
                   }
                 : t,
             ),
@@ -708,19 +1050,33 @@ export function createTodoStore(adapter: PlatformAdapter) {
       reorganizeLists: (entries) => {
         const orderMap = new Map(entries.map((entry, index) => [entry.id, index]));
         const groupMap = new Map(entries.map((entry) => [entry.id, entry.groupId]));
-        commit((db) => ({
-          ...db,
-          lists: db.lists.map((l) =>
-            orderMap.has(l.id)
-              ? {
-                  ...l,
-                  order: orderMap.get(l.id)!,
-                  groupId: groupMap.get(l.id),
-                  ...touch(db.deviceId),
-                }
-              : l,
-          ),
-        }));
+        commit((db) => {
+          let changed = false;
+          const lists = db.lists.map((l) => {
+            if (!orderMap.has(l.id)) return l;
+            const nextOrder = orderMap.get(l.id)!;
+            const nextGroupId = groupMap.get(l.id);
+            const orderChanged = l.order !== nextOrder;
+            const groupChanged = (l.groupId ?? undefined) !== (nextGroupId ?? undefined);
+            if (!orderChanged && !groupChanged) return l;
+            changed = true;
+            if (groupChanged) {
+              return {
+                ...l,
+                order: nextOrder,
+                groupId: nextGroupId,
+                ...touch(db.deviceId, l.updatedAt),
+                ...(orderChanged ? touchOrder(db.deviceId, l) : {}),
+              };
+            }
+            return {
+              ...l,
+              order: nextOrder,
+              ...touchOrder(db.deviceId, l),
+            };
+          });
+          return changed ? { ...db, lists } : db;
+        });
       },
 
       addGroup: (name) => {
@@ -753,14 +1109,17 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       reorderGroups: (orderedIds) => {
         const orderMap = new Map(orderedIds.map((id, index) => [id, index]));
-        commit((db) => ({
-          ...db,
-          groups: db.groups.map((g) =>
-            orderMap.has(g.id)
-              ? { ...g, order: orderMap.get(g.id)!, ...touch(db.deviceId) }
-              : g,
-          ),
-        }));
+        commit((db) => {
+          let changed = false;
+          const groups = db.groups.map((g) => {
+            if (!orderMap.has(g.id)) return g;
+            const nextOrder = orderMap.get(g.id)!;
+            if (g.order === nextOrder) return g;
+            changed = true;
+            return { ...g, order: nextOrder, ...touchOrder(db.deviceId, g) };
+          });
+          return changed ? { ...db, groups } : db;
+        });
       },
 
       deleteGroup: (id) => {
@@ -790,7 +1149,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
                     ...l,
                     groupId: undefined,
                     order: movedOrders.get(l.id)!,
-                    ...touch(d.deviceId),
+                    ...touch(d.deviceId, l.updatedAt),
+                    ...touchOrder(d.deviceId, l),
                   }
                 : l,
             ),
@@ -1105,28 +1465,30 @@ export function createTodoStore(adapter: PlatformAdapter) {
       reorderTasks: (listId, ids) => {
         commit((db) => {
           const orderMap = new Map(ids.map((id, index) => [id, index]));
-          return {
-            ...db,
-            tasks: db.tasks.map((t) =>
-              t.listId === listId && orderMap.has(t.id)
-                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId) }
-                : t,
-            ),
-          };
+          let changed = false;
+          const tasks = db.tasks.map((t) => {
+            if (t.listId !== listId || !orderMap.has(t.id)) return t;
+            const nextOrder = orderMap.get(t.id)!;
+            if (t.order === nextOrder) return t;
+            changed = true;
+            return { ...t, order: nextOrder, ...touchOrder(db.deviceId, t) };
+          });
+          return changed ? { ...db, tasks } : db;
         });
       },
 
       reorderTaskIds: (ids) => {
         commit((db) => {
           const orderMap = new Map(ids.map((id, index) => [id, index]));
-          return {
-            ...db,
-            tasks: db.tasks.map((t) =>
-              orderMap.has(t.id)
-                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId) }
-                : t,
-            ),
-          };
+          let changed = false;
+          const tasks = db.tasks.map((t) => {
+            if (!orderMap.has(t.id)) return t;
+            const nextOrder = orderMap.get(t.id)!;
+            if (t.order === nextOrder) return t;
+            changed = true;
+            return { ...t, order: nextOrder, ...touchOrder(db.deviceId, t) };
+          });
+          return changed ? { ...db, tasks } : db;
         });
       },
 
@@ -1141,7 +1503,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
           ...t,
           listId,
           order,
-          ...touch(deviceId),
+          ...touch(deviceId, t.updatedAt),
+          ...touchOrder(deviceId, t),
         }));
       },
 
@@ -1213,6 +1576,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               if (nextOrder >= minOrder) nextOrder = minOrder - 1;
             }
           }
+          const orderChanged = nextOrder !== target.order;
           return {
             ...db,
             tasks: db.tasks.map((t) =>
@@ -1222,7 +1586,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
                     importance: nextImportance,
                     priority: nextPriority,
                     order: nextOrder,
-                    ...touch(db.deviceId),
+                    ...touch(db.deviceId, t.updatedAt),
+                    ...(orderChanged ? touchOrder(db.deviceId, t) : {}),
                   }
                 : t,
             ),
@@ -1483,11 +1848,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       importJson: async (path) => {
         const text = await adapter.importData(path);
-        const parsed = JSON.parse(text) as Partial<DB>;
-        if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
-          throw new Error(t("sync.errInvalidBackup"));
-        }
-        const merged = mergeDB(get().db, normalizeDb(parsed)).db;
+        const parsed = JSON.parse(text) as unknown;
+        const validated = validateDB(parsed);
+        const merged = mergeDB(get().db, normalizeDb(validated)).db;
         get().replaceDb(merged);
       },
 

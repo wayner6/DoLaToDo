@@ -1,4 +1,10 @@
-import { normalizeDb, resolveDataUrl, type DB, type SyncTransport } from "@macrohard-todo/core";
+import {
+  CURRENT_SCHEMA_VERSION,
+  normalizeDb,
+  resolveDataUrl,
+  type DB,
+  type SyncTransport,
+} from "@macrohard-todo/core";
 import type { BridgeConfig } from "./config";
 import {
   BridgeError,
@@ -72,6 +78,17 @@ export async function fetchRemote(
     throw new BridgeError(
       "REMOTE_INVALID",
       `The document at ${displayUrl} is not a valid DoLaToDo data file (missing lists/tasks arrays).`,
+      { url: displayUrl },
+    );
+  }
+
+  if (
+    typeof parsed.schemaVersion === "number" &&
+    parsed.schemaVersion > CURRENT_SCHEMA_VERSION
+  ) {
+    throw new BridgeError(
+      "REMOTE_INVALID",
+      `The document at ${displayUrl} uses unsupported schemaVersion ${parsed.schemaVersion} (supported <= ${CURRENT_SCHEMA_VERSION}). Upgrade the bridge before syncing.`,
       { url: displayUrl },
     );
   }

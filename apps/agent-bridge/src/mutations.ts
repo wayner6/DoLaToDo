@@ -825,7 +825,19 @@ export function moveTask(
     .filter((candidate) => candidate.listId === list.id && candidate.id !== task.id)
     .map((candidate) => candidate.order);
   const order = Math.max(-1, ...siblingOrders) + 1;
-  const updated = touch({ ...task, listId: list.id, order }, agentId);
+  const now = Date.now();
+  const orderUpdatedAt = Math.max(now, (task.orderUpdatedAt ?? 0) + 1);
+  const updated = touch(
+    {
+      ...task,
+      listId: list.id,
+      order,
+      orderUpdatedAt,
+      orderUpdatedBy: agentId,
+    },
+    agentId,
+    now,
+  );
   return {
     db: replaceTask(db, updated),
     result: updated,

@@ -12,9 +12,11 @@ import {
   getWeekStartOptions,
   normalizeDb,
   normalizeDesktopWidgetSettings,
+  prepareBackupRestore,
   DESKTOP_WIDGET_SIZE_PRESETS,
   profileDisplay,
   resolveProfile,
+  validateDB,
   type AccentColorPreset,
   type AppBadgeMode,
   type CloseBehavior,
@@ -523,37 +525,54 @@ export function SettingsPage() {
   }, [activeTab]);
 
   const doRestoreBackup = (name: string) => {
-    confirmDelete({
-      title: t("backup.restore"),
-      message: t("backup.restoreConfirm", { name }),
-      confirmLabel: t("backup.restore"),
-      danger: false,
-      onConfirm: () => {
-        setBusy("restore-backup");
-        void api
-          .readBackup(name)
-          .then((raw) => {
-            const parsed = JSON.parse(raw) as Record<string, unknown>;
-            if (
-              !parsed ||
-              typeof parsed !== "object" ||
-              !Array.isArray(parsed.lists) ||
-              !Array.isArray(parsed.tasks)
-            ) {
-              throw new Error(t("sync.errInvalidBackup"));
-            }
-            replaceDb(normalizeDb(parsed));
-            setMessage({ kind: "ok", text: t("backup.restored") });
-          })
-          .catch((err) => {
-            setMessage({
-              kind: "err",
-              text: t("settings.importFailed", { err: String(err) }),
-            });
-          })
-          .finally(() => setBusy(null));
-      },
-    });
+    setBusy("restore-backup");
+    void api
+      .readBackup(name)
+      .then((raw) => {
+        const parsed = validateDB(JSON.parse(raw));
+        const currentDb = useStore.getState().db;
+        const plan = prepareBackupRestore(currentDb, normalizeDb(parsed));
+        setBusy(null);
+        confirmDelete({
+          title: t("backup.restore"),
+          message: t("backup.restoreConfirmDiff", {
+            name,
+            added: plan.diff.added,
+            modified: plan.diff.modified,
+            removed: plan.diff.removed,
+          }),
+          confirmLabel: t("backup.restore"),
+          danger: false,
+          onConfirm: () => {
+            setBusy("restore-backup");
+            void api
+              .createPreRestoreSnapshot(useStore.getState().db)
+              .then(() => {
+                const latestPlan = prepareBackupRestore(
+                  useStore.getState().db,
+                  normalizeDb(parsed),
+                );
+                replaceDb(latestPlan.db);
+                setMessage({ kind: "ok", text: t("backup.restored") });
+                return api.listBackups().then((list) => setLocalBackups(list));
+              })
+              .catch((err) => {
+                setMessage({
+                  kind: "err",
+                  text: t("settings.importFailed", { err: String(err) }),
+                });
+              })
+              .finally(() => setBusy(null));
+          },
+        });
+      })
+      .catch((err) => {
+        setBusy(null);
+        setMessage({
+          kind: "err",
+          text: t("settings.importFailed", { err: String(err) }),
+        });
+      });
   };
 
   const doDeleteBackup = (name: string) => {
@@ -1379,6 +1398,7 @@ export function SettingsPage() {
 
                 <SettingRow
                   label={t("backup.importLocal")}
+                  description={t("backup.importMergeHint")}
                   icon={<UploadIcon size={16} strokeWidth={1.5} />}
                 >
                   <button

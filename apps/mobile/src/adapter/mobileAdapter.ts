@@ -187,16 +187,60 @@ export function setPendingAttachmentMeta(
   }
 }
 
+export async function listMobileBackups(): Promise<string[]> {
+  await ensureDirs();
+  try {
+    const names = await FileSystem.readDirectoryAsync(BACKUPS_DIR);
+    return names.filter((n) => n.endsWith(".json")).sort().reverse();
+  } catch {
+    return [];
+  }
+}
+
+export async function readMobileBackup(name: string): Promise<string> {
+  if (!name || !name.endsWith(".json") || name.includes("/") || name.includes("..")) {
+    throw new Error("Invalid backup name");
+  }
+  return FileSystem.readAsStringAsync(`${BACKUPS_DIR}${name}`);
+}
+
+/** 恢复前把原始 todo-data.json 另存到 backups/pre-restore-raw-*.json（不计入每日清理），另存失败直接抛错中止恢复 */
+export async function backupRawMobileDbFile(): Promise<string | null> {
+  await ensureDirs();
+  const info = await FileSystem.getInfoAsync(DB_PATH);
+  if (!info.exists) return null;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const fileName = `pre-restore-raw-${stamp}.json`;
+  const target = `${BACKUPS_DIR}${fileName}`;
+  await FileSystem.copyAsync({ from: DB_PATH, to: target });
+  return fileName;
+}
+
 export const mobileAdapter: PlatformAdapter = {
   loadDb: async () => {
     await ensureDirs();
     const info = await FileSystem.getInfoAsync(DB_PATH);
     if (!info.exists) {
-      return { db: null, path: DB_PATH, warning: null };
+      return { db: null, path: DB_PATH, warning: null, status: "not_found" };
     }
     const text = await FileSystem.readAsStringAsync(DB_PATH);
     try {
-      return { db: JSON.parse(text) as DB, path: DB_PATH, warning: null };
+      const parsed: unknown = JSON.parse(text);
+      const isValidShape =
+        Boolean(parsed) &&
+        typeof parsed === "object" &&
+        !Array.isArray(parsed) &&
+        Array.isArray((parsed as Record<string, unknown>).lists) &&
+        Array.isArray((parsed as Record<string, unknown>).tasks);
+      if (!isValidShape) {
+        throw new Error("Invalid DB shape: missing lists/tasks arrays");
+      }
+      return {
+        db: parsed as DB,
+        path: DB_PATH,
+        warning: null,
+        status: "ok",
+      };
     } catch (err) {
       const log = createLogger("mobile.storage");
       const corruptPath = `${ROOT_DIR}todo-data.corrupt-${Date.now()}.json`;
@@ -215,6 +259,8 @@ export const mobileAdapter: PlatformAdapter = {
         db: null,
         path: DB_PATH,
         warning: t("storage.corruptWarning", { err: String(err) }),
+        status: "corrupt",
+        corruptPath,
       };
     }
   },

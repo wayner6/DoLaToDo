@@ -196,8 +196,10 @@ describe("reorderGroups", () => {
     expect(byId("g1").order).toBe(1);
     expect(byId("g2").order).toBe(2);
     for (const g of groups) {
-      expect(g.updatedBy).toBe("dev_reorder");
-      expect(g.updatedAt).toBeGreaterThan(1);
+      expect(g.orderUpdatedBy).toBe("dev_reorder");
+      expect(g.orderUpdatedAt).toBeGreaterThan(1);
+      expect(g.updatedBy).toBe("old");
+      expect(g.updatedAt).toBe(1);
     }
   });
 

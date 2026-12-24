@@ -168,4 +168,26 @@ describe("fetchRemote", () => {
     expect(error.message).not.toContain("s3cret");
     expect(error.url ?? "").not.toContain("s3cret");
   });
+
+  it("rejects remote documents whose schemaVersion exceeds CURRENT_SCHEMA_VERSION", async () => {
+    const futureDoc = {
+      schemaVersion: 2,
+      deviceId: "dev_future",
+      lists: [],
+      groups: [],
+      tasks: [],
+      settings: {},
+    };
+    await expectCodeAsync(
+      () =>
+        fetchRemote(
+          config,
+          new WebdavTransport({
+            fetchImpl: async () =>
+              new Response(JSON.stringify(futureDoc), { status: 200 }),
+          }),
+        ),
+      "REMOTE_INVALID",
+    );
+  });
 });

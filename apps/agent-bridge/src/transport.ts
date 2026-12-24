@@ -110,9 +110,17 @@ export class WebdavTransport implements SyncTransport {
     password: string,
     body: string,
     ifMatch?: string | null,
+    ifNoneMatch?: boolean,
   ): Promise<WebdavUploadResult> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (ifMatch) headers["If-Match"] = ifMatch;
+    if (ifNoneMatch) {
+      headers["If-None-Match"] = "*";
+    } else if (ifMatch) {
+      const trimmed = ifMatch.trim();
+      if (trimmed && trimmed !== '""' && !/^W\//i.test(trimmed)) {
+        headers["If-Match"] = trimmed;
+      }
+    }
 
     const response = await this.request("PUT", url, username, password, {
       body,
@@ -121,6 +129,17 @@ export class WebdavTransport implements SyncTransport {
     if (response.status === 401 || response.status === 403) throw authError(url);
     if (response.status === 412) {
       return { status: 412, precondition: true, etag: response.headers.get("etag") };
+    }
+    if (
+      ifNoneMatch &&
+      (response.status === 400 || response.status === 405 || response.status === 501)
+    ) {
+      return {
+        status: response.status,
+        precondition: false,
+        unsupportedPrecondition: true,
+        etag: response.headers.get("etag"),
+      };
     }
     if (!response.ok) {
       throw httpError("PUT", url, response.status, response.statusText);

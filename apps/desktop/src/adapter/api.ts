@@ -5,6 +5,8 @@ export interface LoadResult {
   db: DB | null;
   path: string;
   warning?: string | null;
+  status?: "ok" | "not_found" | "corrupt";
+  corruptPath?: string | null;
 }
 
 export interface WebdavDownloadResult {
@@ -15,6 +17,7 @@ export interface WebdavDownloadResult {
 export interface WebdavUploadResult {
   status: number;
   precondition: boolean;
+  unsupportedPrecondition?: boolean;
   etag?: string | null;
 }
 
@@ -114,6 +117,10 @@ export const api = {
   readBackup: (name: string) => invoke<string>("read_backup", { name }),
   deleteBackup: (name: string) => invoke<void>("delete_backup", { name }),
   clearBackups: () => invoke<number>("clear_backups"),
+  createPreRestoreSnapshot: (db: DB) =>
+    invoke<string>("create_pre_restore_snapshot", { db }),
+  backupRawDbFile: () => invoke<string | null>("backup_raw_db_file"),
+  openDataDir: () => invoke<void>("open_data_dir"),
 
   attachmentAdd: (srcPath: string) =>
     invoke<Attachment>("attachment_add", { srcPath }),
@@ -152,6 +159,7 @@ export const api = {
     password: string,
     body: string,
     ifMatch?: string | null,
+    ifNoneMatch?: boolean,
   ) =>
     invoke<WebdavUploadResult>("webdav_upload", {
       url,
@@ -159,6 +167,7 @@ export const api = {
       password,
       body,
       ifMatch: ifMatch ?? null,
+      ifNoneMatch: ifNoneMatch ?? false,
     }),
   webdavMkcol: (url: string, username: string, password: string) =>
     invoke<{ status: number }>("webdav_mkcol", { url, username, password }),

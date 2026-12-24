@@ -15,10 +15,13 @@ fn db_io_lock() -> &'static Mutex<()> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LoadResult {
     db: Option<serde_json::Value>,
     path: String,
     warning: Option<String>,
+    status: &'static str,
+    corrupt_path: Option<String>,
 }
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -37,53 +40,86 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+fn is_valid_db_shape(value: &serde_json::Value) -> bool {
+    let Some(obj) = value.as_object() else {
+        return false;
+    };
+    obj.get("lists").map(|v| v.is_array()).unwrap_or(false)
+        && obj.get("tasks").map(|v| v.is_array()).unwrap_or(false)
+}
+
+fn quarantine_corrupt_file(dir: &Path, path: &Path, reason: &str) -> LoadResult {
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let corrupt = dir.join(format!("todo-data.corrupt-{stamp}-{seq}.json"));
+    let _ = fs::copy(path, &corrupt);
+    logging::error(
+        None,
+        "rust.storage",
+        &format!(
+            "Corrupt todo-data.json ({reason}); backed up to {}",
+            corrupt.to_string_lossy()
+        ),
+    );
+    let warning = if is_zh() {
+        format!(
+            "数据文件解析失败（{reason}），已备份到 {}。",
+            corrupt.to_string_lossy()
+        )
+    } else {
+        format!(
+            "Failed to parse data file ({reason}). A backup was saved to {}.",
+            corrupt.to_string_lossy()
+        )
+    };
+    LoadResult {
+        db: None,
+        path: path.to_string_lossy().into_owned(),
+        warning: Some(warning),
+        status: "corrupt",
+        corrupt_path: Some(corrupt.to_string_lossy().into_owned()),
+    }
+}
+
 fn load_db_from_dir(dir: &Path) -> Result<LoadResult, String> {
     let path = dir.join("todo-data.json");
-    if !path.exists() {
-        return Ok(LoadResult {
-            db: None,
-            path: path.to_string_lossy().into_owned(),
-            warning: None,
-        });
+    match path.try_exists() {
+        Ok(false) => {
+            return Ok(LoadResult {
+                db: None,
+                path: path.to_string_lossy().into_owned(),
+                warning: None,
+                status: "not_found",
+                corrupt_path: None,
+            });
+        }
+        Ok(true) => {}
+        Err(e) => {
+            return Err(format!(
+                "{}: {e}",
+                msg("读取数据失败", "Failed to read data")
+            ));
+        }
     }
     let text = fs::read_to_string(&path)
         .map_err(|e| format!("{}: {e}", msg("读取数据失败", "Failed to read data")))?;
     match serde_json::from_str::<serde_json::Value>(&text) {
-        Ok(db) => Ok(LoadResult {
+        Ok(db) if is_valid_db_shape(&db) => Ok(LoadResult {
             db: Some(db),
             path: path.to_string_lossy().into_owned(),
             warning: None,
+            status: "ok",
+            corrupt_path: None,
         }),
-        Err(err) => {
-            // 保留损坏文件，避免丢失用户数据
-            let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-            let corrupt = dir.join(format!("todo-data.corrupt-{stamp}.json"));
-            let _ = fs::copy(&path, &corrupt);
-            logging::error(
-                None,
-                "rust.storage",
-                &format!(
-                    "Corrupt todo-data.json ({err}); backed up to {}",
-                    corrupt.to_string_lossy()
-                ),
-            );
-            let warning = if is_zh() {
-                format!(
-                    "数据文件解析失败（{err}），已备份到 {}。",
-                    corrupt.to_string_lossy()
-                )
-            } else {
-                format!(
-                    "Failed to parse data file ({err}). A backup was saved to {}.",
-                    corrupt.to_string_lossy()
-                )
-            };
-            Ok(LoadResult {
-                db: None,
-                path: path.to_string_lossy().into_owned(),
-                warning: Some(warning),
-            })
-        }
+        Ok(_) => Ok(quarantine_corrupt_file(
+            dir,
+            &path,
+            msg(
+                "数据结构无效（缺少 lists/tasks 数组）",
+                "Invalid DB shape (missing lists/tasks arrays)",
+            ),
+        )),
+        Err(err) => Ok(quarantine_corrupt_file(dir, &path, &err.to_string())),
     }
 }
 
@@ -184,6 +220,19 @@ fn daily_backup(dir: &Path, current: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn is_daily_backup_filename(name: &str) -> bool {
+    // 仅匹配 todo-YYYY-MM-DD.json，排除 pre-restore-*.json 等手动/恢复前保护快照
+    let bytes = name.as_bytes();
+    bytes.len() == 20
+        && name.starts_with("todo-")
+        && name.ends_with(".json")
+        && bytes[5..9].iter().all(|b| b.is_ascii_digit())
+        && bytes[9] == b'-'
+        && bytes[10..12].iter().all(|b| b.is_ascii_digit())
+        && bytes[12] == b'-'
+        && bytes[13..15].iter().all(|b| b.is_ascii_digit())
+}
+
 fn prune_backups(dir: &Path, keep: usize) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -191,7 +240,12 @@ fn prune_backups(dir: &Path, keep: usize) {
     let mut files: Vec<PathBuf> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().map(|e| e == "json").unwrap_or(false))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(is_daily_backup_filename)
+                .unwrap_or(false)
+        })
         .collect();
     files.sort();
     if files.len() > keep {
@@ -199,6 +253,103 @@ fn prune_backups(dir: &Path, keep: usize) {
             let _ = fs::remove_file(old);
         }
     }
+}
+
+fn create_pre_restore_snapshot_in_dir(
+    dir: &Path,
+    db: &serde_json::Value,
+) -> Result<String, String> {
+    let backups = dir.join("backups");
+    fs::create_dir_all(&backups).map_err(|e| {
+        format!(
+            "{}: {e}",
+            msg("创建备份目录失败", "Failed to create backup directory")
+        )
+    })?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = format!("pre-restore-{stamp}-{seq}.json");
+    let target = backups.join(&file_name);
+    let text = serde_json::to_string(db)
+        .map_err(|e| format!("{}: {e}", msg("序列化失败", "Serialization failed")))?;
+    write_atomic(&target, &text)?;
+    Ok(file_name)
+}
+
+fn backup_raw_db_file_in_dir(dir: &Path) -> Result<Option<String>, String> {
+    let path = dir.join("todo-data.json");
+    match path.try_exists() {
+        Ok(false) => return Ok(None),
+        Ok(true) => {}
+        Err(e) => {
+            return Err(format!(
+                "{}: {e}",
+                msg("无法检查原数据文件", "Failed to inspect original data file")
+            ));
+        }
+    }
+    let backups = dir.join("backups");
+    fs::create_dir_all(&backups).map_err(|e| {
+        format!(
+            "{}: {e}",
+            msg("创建备份目录失败", "Failed to create backup directory")
+        )
+    })?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = format!("pre-restore-raw-{stamp}-{seq}.json");
+    let target = backups.join(&file_name);
+    fs::copy(&path, &target).map_err(|e| {
+        format!(
+            "{}: {e}",
+            msg("另存原数据文件失败", "Failed to copy original data file")
+        )
+    })?;
+    Ok(Some(file_name))
+}
+
+#[tauri::command]
+pub fn backup_raw_db_file(app: AppHandle) -> Result<Option<String>, String> {
+    let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let dir = data_dir(&app)?;
+    backup_raw_db_file_in_dir(&dir)
+}
+
+#[tauri::command]
+pub fn create_pre_restore_snapshot(
+    app: AppHandle,
+    db: serde_json::Value,
+) -> Result<String, String> {
+    let _guard = db_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let dir = data_dir(&app)?;
+    create_pre_restore_snapshot_in_dir(&dir, &db)
+}
+
+#[tauri::command]
+pub fn open_data_dir(app: AppHandle) -> Result<(), String> {
+    let dir = data_dir(&app)?;
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| format!("{}: {e}", msg("打开目录失败", "Failed to open directory")))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| format!("{}: {e}", msg("打开目录失败", "Failed to open directory")))?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| format!("{}: {e}", msg("打开目录失败", "Failed to open directory")))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -572,7 +723,7 @@ mod tests {
 
         // Valid JSON -> Ok(db: Some(...))
         let path = dir.path().join("todo-data.json");
-        fs::write(&path, r#"{"schemaVersion":1,"tasks":[]}"#).unwrap();
+        fs::write(&path, r#"{"schemaVersion":1,"lists":[],"tasks":[]}"#).unwrap();
         let valid = load_db_from_dir(dir.path()).expect("valid load");
         assert_eq!(valid.db.unwrap()["schemaVersion"], 1);
         assert!(valid.warning.is_none());
@@ -659,6 +810,37 @@ mod tests {
     }
 
     #[test]
+    fn pre_restore_snapshot_is_excluded_from_daily_backup_pruning() {
+        let dir = TempDir::new("pre_restore_prune");
+        let backups = dir.path().join("backups");
+        fs::create_dir_all(&backups).unwrap();
+
+        let snap = create_pre_restore_snapshot_in_dir(dir.path(), &serde_json::json!({"ok": 1}))
+            .expect("create snapshot");
+        assert!(snap.starts_with("pre-restore-"));
+        assert!(backups.join(&snap).exists());
+
+        for day in 1..=25u32 {
+            fs::write(backups.join(format!("todo-2026-01-{day:02}.json")), "{}").unwrap();
+        }
+        prune_backups(&backups, 21);
+
+        // Pre-restore snapshot must survive pruning; daily backups pruned to 21
+        assert!(backups.join(&snap).exists());
+        let daily_remaining = fs::read_dir(&backups)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_str()
+                    .map(is_daily_backup_filename)
+                    .unwrap_or(false)
+            })
+            .count();
+        assert_eq!(daily_remaining, 21);
+    }
+
+    #[test]
     fn delete_and_clear_backups_reject_traversal_and_remove_json_files() {
         let dir = TempDir::new("backups_clean");
         let backups = dir.path().join("backups");
@@ -678,6 +860,54 @@ mod tests {
         assert_eq!(removed, 1);
         assert!(!backups.join("todo-2026-12-02.json").exists());
         assert!(backups.join("keep.txt").exists());
+    }
+
+    #[test]
+    fn load_db_treats_invalid_json_shapes_as_corrupt_and_preserves_copy() {
+        for raw in [
+            "null",
+            "{}",
+            "[]",
+            r#"{"lists":123,"tasks":[]}"#,
+            r#"{"lists":[],"tasks":null}"#,
+        ] {
+            let dir = TempDir::new("invalid_shape");
+            let path = dir.path().join("todo-data.json");
+            fs::write(&path, raw).unwrap();
+            let res =
+                load_db_from_dir(dir.path()).expect("load should succeed with corrupt status");
+            assert_eq!(res.status, "corrupt", "expected corrupt for payload: {raw}");
+            assert!(res.db.is_none());
+            let corrupt_path = res
+                .corrupt_path
+                .expect("corrupt copy path should be recorded");
+            assert!(Path::new(&corrupt_path).exists());
+            assert_eq!(fs::read_to_string(&corrupt_path).unwrap(), raw);
+        }
+    }
+
+    #[test]
+    fn backup_raw_db_file_preserves_original_and_survives_daily_pruning() {
+        let dir = TempDir::new("backup_raw_db");
+        let path = dir.path().join("todo-data.json");
+        let original = r#"{"lists":[],"tasks":[{"id":"t1"}]}"#;
+        fs::write(&path, original).unwrap();
+
+        let saved_name = backup_raw_db_file_in_dir(dir.path())
+            .expect("backup raw db")
+            .expect("should return filename when original exists");
+        assert!(saved_name.starts_with("pre-restore-raw-"));
+        let backups = dir.path().join("backups");
+        assert_eq!(
+            fs::read_to_string(backups.join(&saved_name)).unwrap(),
+            original
+        );
+
+        for day in 1..=25u32 {
+            fs::write(backups.join(format!("todo-2026-02-{day:02}.json")), "{}").unwrap();
+        }
+        prune_backups(&backups, 21);
+        assert!(backups.join(&saved_name).exists());
     }
 
     #[test]

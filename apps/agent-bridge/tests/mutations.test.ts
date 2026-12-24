@@ -621,4 +621,28 @@ describe("event semantics", () => {
     const myDayList = listTasks(pastEvent.db, { filter: "myDay" });
     expect(myDayList.result.some((t) => t.id === pastEvent.result.id)).toBe(false);
   });
+
+  it("moveTask updates orderUpdatedAt and orderUpdatedBy monotonically", () => {
+    const db = seedDb();
+    const list2 = createList(db, { name: "Target" }, AGENT_ID);
+    const created = createTask(
+      list2.db,
+      { listId: DEFAULT_LIST_ID, title: "Dragged task" },
+      AGENT_ID,
+    );
+    const draggedDb: DB = {
+      ...created.db,
+      tasks: created.db.tasks.map((t) =>
+        t.id === created.result.id
+          ? { ...t, order: 5, orderUpdatedAt: Date.now() + 60_000, orderUpdatedBy: "dev_desktop" }
+          : t,
+      ),
+    };
+    const prevOrderTs = draggedDb.tasks.find((t) => t.id === created.result.id)!.orderUpdatedAt!;
+
+    const moved = moveTask(draggedDb, created.result.id, list2.result.id, AGENT_ID);
+    expect(moved.result.listId).toBe(list2.result.id);
+    expect(moved.result.orderUpdatedAt).toBeGreaterThan(prevOrderTs);
+    expect(moved.result.orderUpdatedBy).toBe(AGENT_ID);
+  });
 });

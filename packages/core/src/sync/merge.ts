@@ -1,4 +1,9 @@
 import {
+  CURRENT_SCHEMA_VERSION,
+  DEFAULT_LIST_ID,
+  ensureDefaultList,
+  preserveUnknownTopLevelFields,
+  repairOrphans,
   type Attachment,
   type DB,
   type Step,
@@ -9,7 +14,11 @@ import {
 
 interface Entity {
   id: string;
+  listId?: string;
+  groupId?: string;
   order?: number;
+  orderUpdatedAt?: number;
+  orderUpdatedBy?: string;
   updatedAt: number;
   updatedBy?: string;
   deletedAt?: number;
@@ -22,7 +31,60 @@ function pickNewer<T extends Entity>(a: T, b: T): T {
   const ua = a.updatedBy ?? "";
   const ub = b.updatedBy ?? "";
   if (ua !== ub) return ua > ub ? a : b;
+  // repairOrphans 修改 listId/groupId 时不改 updatedAt，平局时按固定规则选择，保证与合并方向无关
+  if (a.listId !== b.listId) {
+    const aNonDefault = a.listId !== undefined && a.listId !== DEFAULT_LIST_ID;
+    const bNonDefault = b.listId !== undefined && b.listId !== DEFAULT_LIST_ID;
+    if (aNonDefault !== bNonDefault) return aNonDefault ? a : b;
+    return (a.listId ?? "") > (b.listId ?? "") ? a : b;
+  }
+  if (a.groupId !== b.groupId) {
+    const aHasGroup = Boolean(a.groupId);
+    const bHasGroup = Boolean(b.groupId);
+    if (aHasGroup !== bHasGroup) return aHasGroup ? a : b;
+    return (a.groupId ?? "") > (b.groupId ?? "") ? a : b;
+  }
   return a;
+}
+
+function mergeOrderFields<T extends Entity>(base: T, a: T, b: T): T {
+  if (a.order === undefined && b.order === undefined) return base;
+  const compareOrder = (x: T, y: T): number => {
+    const xOrdTs = x.orderUpdatedAt ?? 0;
+    const yOrdTs = y.orderUpdatedAt ?? 0;
+    if (xOrdTs !== yOrdTs) return xOrdTs - yOrdTs;
+    if (x.updatedAt !== y.updatedAt) return x.updatedAt - y.updatedAt;
+    const xBy = x.orderUpdatedBy ?? x.updatedBy ?? "";
+    const yBy = y.orderUpdatedBy ?? y.updatedBy ?? "";
+    if (xBy !== yBy) return xBy < yBy ? -1 : 1;
+    const xOrd = x.order ?? 0;
+    const yOrd = y.order ?? 0;
+    if (xOrd !== yOrd) return xOrd - yOrd;
+    const xOrdBy = x.orderUpdatedBy ?? "";
+    const yOrdBy = y.orderUpdatedBy ?? "";
+    if (xOrdBy !== yOrdBy) return xOrdBy < yOrdBy ? -1 : 1;
+    return 0;
+  };
+  const orderWinner = compareOrder(a, b) >= 0 ? a : b;
+  if (
+    orderWinner.order === base.order &&
+    orderWinner.orderUpdatedAt === base.orderUpdatedAt &&
+    orderWinner.orderUpdatedBy === base.orderUpdatedBy
+  ) {
+    return base;
+  }
+  const next = { ...base, order: orderWinner.order };
+  if (orderWinner.orderUpdatedAt !== undefined) {
+    next.orderUpdatedAt = orderWinner.orderUpdatedAt;
+  } else {
+    delete next.orderUpdatedAt;
+  }
+  if (orderWinner.orderUpdatedBy !== undefined) {
+    next.orderUpdatedBy = orderWinner.orderUpdatedBy;
+  } else {
+    delete next.orderUpdatedBy;
+  }
+  return next;
 }
 
 function mergeEntities<T extends Entity>(a: T[], b: T[]): T[] {
@@ -30,7 +92,10 @@ function mergeEntities<T extends Entity>(a: T[], b: T[]): T[] {
   for (const item of a) map.set(item.id, item);
   for (const item of b) {
     const existing = map.get(item.id);
-    map.set(item.id, existing ? pickNewer(existing, item) : item);
+    map.set(
+      item.id,
+      existing ? mergeOrderFields(pickNewer(existing, item), existing, item) : item,
+    );
   }
   return [...map.values()];
 }
@@ -45,7 +110,10 @@ function sortByOrder<T extends Entity>(items: T[]): T[] {
 }
 
 function mergeSteps(local: Step[], remote: Step[]): Step[] {
-  return mergeEntities(local, remote).sort((a, b) => a.order - b.order);
+  return mergeEntities(local, remote).sort((a, b) => {
+    if (a.order !== b.order) return a.order - b.order;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
 }
 
 function mergeAttachments(local: Attachment[], remote: Attachment[]): Attachment[] {
@@ -61,7 +129,11 @@ function mergeTasks(local: Task[], remote: Task[]): Task[] {
       map.set(remoteTask.id, remoteTask);
       continue;
     }
-    const base = pickNewer(localTask, remoteTask);
+    const base = mergeOrderFields(
+      pickNewer(localTask, remoteTask),
+      localTask,
+      remoteTask,
+    );
     map.set(remoteTask.id, {
       ...base,
       steps: mergeSteps(localTask.steps ?? [], remoteTask.steps ?? []),
@@ -139,8 +211,8 @@ export function mergeDB(local: DB, remote: DB): MergeOutcome {
   }));
   const shared = mergeShared(local.shared ?? {}, remote.shared ?? {});
 
-  const merged: DB = {
-    schemaVersion: 1,
+  const mergedBase: DB = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     deviceId: local.deviceId,
     lists,
     groups,
@@ -148,6 +220,9 @@ export function mergeDB(local: DB, remote: DB): MergeOutcome {
     shared,
     settings: local.settings,
   };
+  const merged = repairOrphans(
+    preserveUnknownTopLevelFields(mergedBase, local, remote),
+  );
 
   return { db: merged, changed: fingerprint(merged) !== fingerprint(local) };
 }

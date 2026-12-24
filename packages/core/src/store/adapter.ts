@@ -11,10 +11,14 @@ export type FeedbackEvent =
   | "task-myday-add"
   | "task-myday-remove";
 
+export type LoadStatus = "ok" | "not_found" | "corrupt";
+
 export interface LoadResult {
   db: DB | null;
   path: string;
   warning?: string | null;
+  status?: LoadStatus;
+  corruptPath?: string | null;
 }
 
 export interface WebdavDownloadResult {
@@ -25,6 +29,8 @@ export interface WebdavDownloadResult {
 export interface WebdavUploadResult {
   status: number;
   precondition: boolean;
+  /** 服务器不支持 If-None-Match 等条件头（返回 400/405/501），调用方可回退无条件上传 */
+  unsupportedPrecondition?: boolean;
   etag?: string | null;
 }
 
@@ -48,6 +54,7 @@ export interface SyncTransport {
     password: string,
     body: string,
     ifMatch?: string | null,
+    ifNoneMatch?: boolean,
   ): Promise<WebdavUploadResult>;
   webdavMkcol(url: string, username: string, password: string): Promise<{ status: number }>;
   webdavUploadBinary(

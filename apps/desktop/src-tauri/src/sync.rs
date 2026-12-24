@@ -101,14 +101,23 @@ pub async fn webdav_upload(
     password: String,
     body: String,
     if_match: Option<String>,
+    if_none_match: Option<bool>,
 ) -> Result<Value, String> {
     let mut req = client()?
         .put(&url)
         .basic_auth(&username, Some(&password))
         .header("Content-Type", "application/json; charset=utf-8");
-    if let Some(tag) = if_match {
-        if !tag.is_empty() && tag != "\"\"" {
-            req = req.header("If-Match", tag);
+    let use_if_none_match = if_none_match.unwrap_or(false);
+    if use_if_none_match {
+        req = req.header("If-None-Match", "*");
+    } else if let Some(tag) = if_match {
+        let trimmed = tag.trim();
+        if !trimmed.is_empty()
+            && trimmed != "\"\""
+            && !trimmed.starts_with("W/")
+            && !trimmed.starts_with("w/")
+        {
+            req = req.header("If-Match", trimmed);
         }
     }
     let res = req.body(body).send().await.map_err(|e| {
@@ -122,6 +131,13 @@ pub async fn webdav_upload(
     let status = res.status();
     if status.as_u16() == 412 {
         return Ok(json!({ "status": 412, "precondition": true }));
+    }
+    if use_if_none_match && matches!(status.as_u16(), 400 | 405 | 501) {
+        return Ok(json!({
+            "status": status.as_u16(),
+            "precondition": false,
+            "unsupportedPrecondition": true
+        }));
     }
     if !status.is_success() {
         let code = status.as_u16();

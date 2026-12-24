@@ -95,13 +95,19 @@ export async function mobileWebdavUpload(
   password: string,
   body: string,
   ifMatch?: string | null,
+  ifNoneMatch?: boolean,
 ): Promise<WebdavUploadResult> {
   const headers: Record<string, string> = {
     Authorization: basicAuthHeader(username, password),
     "Content-Type": "application/json; charset=utf-8",
   };
-  if (ifMatch && ifMatch !== '""') {
-    headers["If-Match"] = ifMatch;
+  if (ifNoneMatch) {
+    headers["If-None-Match"] = "*";
+  } else if (ifMatch) {
+    const trimmed = ifMatch.trim();
+    if (trimmed && trimmed !== '""' && !/^W\//i.test(trimmed)) {
+      headers["If-Match"] = trimmed;
+    }
   }
   const res = await fetchWithTimeout(url, {
     method: "PUT",
@@ -110,6 +116,13 @@ export async function mobileWebdavUpload(
   });
   if (res.status === 412) {
     return { status: 412, precondition: true };
+  }
+  if (ifNoneMatch && (res.status === 400 || res.status === 405 || res.status === 501)) {
+    return {
+      status: res.status,
+      precondition: false,
+      unsupportedPrecondition: true,
+    };
   }
   if (!res.ok) {
     const hint =

@@ -144,6 +144,9 @@ export interface Task {
   seriesId?: string;
   occurrenceKey?: string;
   order: number;
+  /** 独立排序时间戳（拖拽排序仅刷新此字段，不覆盖任务内容 updatedAt） */
+  orderUpdatedAt?: number;
+  orderUpdatedBy?: string;
   sourceId?: string;
 }
 
@@ -170,6 +173,9 @@ export interface TaskList {
   name: string;
   theme?: ListTheme;
   order: number;
+  /** 独立排序时间戳（拖拽排序仅刷新此字段，不覆盖列表内容 updatedAt） */
+  orderUpdatedAt?: number;
+  orderUpdatedBy?: string;
   /** 所属分组；undefined 表示未分组 */
   groupId?: string;
   createdAt: number;
@@ -186,6 +192,9 @@ export interface TaskGroup {
   id: string;
   name: string;
   order: number;
+  /** 独立排序时间戳（拖拽排序仅刷新此字段，不覆盖分组名称 updatedAt） */
+  orderUpdatedAt?: number;
+  orderUpdatedBy?: string;
   createdAt: number;
   updatedAt: number;
   updatedBy?: string;
@@ -944,6 +953,72 @@ export function createGroup(deviceId: string, name: string, order: number): Task
     updatedAt: now,
     updatedBy: deviceId,
   };
+}
+
+export const CURRENT_SCHEMA_VERSION = 1;
+
+const KNOWN_DB_KEYS = new Set([
+  "schemaVersion",
+  "deviceId",
+  "lists",
+  "groups",
+  "tasks",
+  "shared",
+  "settings",
+]);
+
+/** 保留旧客户端不认识的顶层扩展字段，防止合并或规范化时静默丢弃 */
+export function preserveUnknownTopLevelFields(
+  target: DB,
+  ...sources: Array<Partial<DB> | Record<string, unknown> | null | undefined>
+): DB {
+  let extras: Record<string, unknown> | null = null;
+  for (const src of sources) {
+    if (!src || typeof src !== "object") continue;
+    for (const [k, v] of Object.entries(src)) {
+      if (!KNOWN_DB_KEYS.has(k) && v !== undefined) {
+        if (!extras) extras = {};
+        extras[k] = v;
+      }
+    }
+  }
+  return extras ? ({ ...extras, ...target } as DB) : target;
+}
+
+/**
+ * 确定性修复孤儿引用（不刷新 updatedAt，保证多端合并收敛且不震荡上传）：
+ * - 未删除但所属列表不存在/已删除的任务 → 归入 DEFAULT_LIST_ID
+ * - 未删除但所属分组不存在/已删除的列表 → 清空 groupId
+ */
+export function repairOrphans(db: DB): DB {
+  const activeListIds = new Set(
+    db.lists.filter((l) => !l.deletedAt).map((l) => l.id),
+  );
+  const activeGroupIds = new Set(
+    (db.groups ?? []).filter((g) => !g.deletedAt).map((g) => g.id),
+  );
+
+  let listsChanged = false;
+  const lists = db.lists.map((l) => {
+    if (!l.deletedAt && l.groupId && !activeGroupIds.has(l.groupId)) {
+      listsChanged = true;
+      return { ...l, groupId: undefined };
+    }
+    return l;
+  });
+
+  let tasksChanged = false;
+  const tasks = db.tasks.map((task) => {
+    if (!task.deletedAt && !activeListIds.has(task.listId)) {
+      tasksChanged = true;
+      return { ...task, listId: DEFAULT_LIST_ID };
+    }
+    return task;
+  });
+
+  if (!listsChanged && !tasksChanged) return db;
+  const nextDb: DB = { ...db, lists, tasks };
+  return tasksChanged ? ensureDefaultList(nextDb) : nextDb;
 }
 
 export function activeLists(db: DB): TaskList[] {
