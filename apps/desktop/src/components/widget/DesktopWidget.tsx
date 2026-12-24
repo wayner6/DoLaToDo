@@ -607,11 +607,24 @@ export function DesktopWidget() {
   const renderTaskRow = (task: Task, showMeta = true) => {
     const isEvent = isEventTask(task);
     const overdue = !isEvent && Boolean(task.dueDate && task.dueDate < today);
-    const metaLabel = isEvent
-      ? formatTaskScheduleLabel(task, locale)
-      : task.dueDate
-        ? dueDateLabel(task.dueDate, locale)
-        : null;
+    let metaLabel: string | null = null;
+    if (isEvent) {
+      metaLabel = formatTaskScheduleLabel(task, locale);
+    } else if (task.dueDate) {
+      metaLabel = task.dueTime
+        ? `${dueDateLabel(task.dueDate, locale)} ${task.dueTime}`
+        : dueDateLabel(task.dueDate, locale);
+    } else if (
+      typeof task.reminderAt === "number" &&
+      Number.isFinite(task.reminderAt)
+    ) {
+      const d = new Date(task.reminderAt);
+      if (!Number.isNaN(d.getTime())) {
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        metaLabel = `${dueDateLabel(dateToISO(d), locale)} ${hh}:${mm}`;
+      }
+    }
     return (
       <div
         key={task.id}
