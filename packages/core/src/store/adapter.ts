@@ -24,6 +24,8 @@ export interface LoadResult {
 export interface WebdavDownloadResult {
   body: string;
   etag?: string | null;
+  /** 带 If-None-Match 请求且远端未变（HTTP 304），此时 body 为空 */
+  notModified?: boolean;
 }
 
 export interface WebdavUploadResult {
@@ -47,6 +49,7 @@ export interface SyncTransport {
     url: string,
     username: string,
     password: string,
+    ifNoneMatch?: string | null,
   ): Promise<WebdavDownloadResult | null>;
   webdavUpload(
     url: string,

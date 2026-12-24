@@ -1,4 +1,4 @@
-import type { SyncTransport } from "../store/adapter";
+import type { SyncTransport, WebdavDownloadResult } from "../store/adapter";
 import { t } from "../i18n";
 import { createLogger, formatLogError } from "../logging/logger";
 import { MHT1_MAGIC } from "./cryptoSpec";
@@ -31,7 +31,28 @@ export interface SyncOutcome {
   db: DB;
   uploaded: boolean;
   message: string;
+  /** 远端未变且本机也没有新内容，db 就是传入的本地数据 */
+  notModified?: boolean;
+  /** 同步完成时远端的状态；服务器没有返回 ETag 时缺省 */
+  remote?: RemoteState;
 }
+
+/** 上次同步后远端 data.json 的 ETag 与内容指纹，用来避免重复下载 */
+export interface RemoteState {
+  etag: string;
+  fingerprint: string;
+}
+
+/** 从各平台的错误文案里取 HTTP 状态码；没有状态码说明请求没有得到响应 */
+export function httpStatusOf(err: unknown): number | undefined {
+  const match = /HTTP (\d{3})/.exec(err instanceof Error ? err.message : String(err));
+  return match ? Number(match[1]) : undefined;
+}
+
+const isMissingFolder = (err: unknown) => {
+  const status = httpStatusOf(err);
+  return status === 404 || status === 409;
+};
 
 /** 允许用户填目录（自动补文件名）或直接填完整文件地址 */
 export function resolveDataUrl(folderOrFile: string): string {
@@ -147,6 +168,8 @@ export interface SyncOptions {
   preserveRemoteSettings?: boolean;
   /** HTTP 412 冲突最大重试次数（默认 2） */
   maxConflictRetries?: number;
+  /** 本机内容与上次同步后一致时，据此发 If-None-Match，远端没变就不下载 */
+  knownRemote?: RemoteState;
 }
 
 export async function doSyncWith(
@@ -163,15 +186,43 @@ export async function doSyncWith(
     baseFolderUrl !== folderUrl
       ? [baseFolderUrl, folderUrl, `${folderUrl}attachments`]
       : [folderUrl, `${folderUrl}attachments`];
-  for (const dir of dirs) {
-    try {
-      await transport.webdavMkcol(dir, cfg.user, cfg.password);
-    } catch {
-      /* 目录可能已存在或服务器不支持 MKCOL */
+  let foldersEnsured = false;
+  const ensureFolders = async () => {
+    if (foldersEnsured) return;
+    foldersEnsured = true;
+    for (const dir of dirs) {
+      try {
+        await transport.webdavMkcol(dir, cfg.user, cfg.password);
+      } catch {
+        /* 目录可能已存在或服务器不支持 MKCOL */
+      }
     }
-  }
+  };
 
-  const download = await transport.webdavDownload(url, cfg.user, cfg.password);
+  const known = options?.changeEncryption ? undefined : options?.knownRemote;
+  const localUnchanged = Boolean(known && fingerprint(local) === known.fingerprint);
+  let download: WebdavDownloadResult | null;
+  try {
+    download =
+      known && localUnchanged
+        ? await transport.webdavDownload(url, cfg.user, cfg.password, known.etag)
+        : await transport.webdavDownload(url, cfg.user, cfg.password);
+  } catch (err) {
+    // 个别服务器在父目录不存在时对 GET 返回 409
+    if (httpStatusOf(err) !== 409) throw err;
+    download = null;
+  }
+  if (download?.notModified) {
+    return {
+      db: local,
+      uploaded: false,
+      notModified: true,
+      message: t("sync.upToDate"),
+      remote: known,
+    };
+  }
+  // 只有远端还没有数据文件时才需要建目录
+  if (!download) await ensureFolders();
 
   let remote: DB | null = null;
   if (download?.body) {
@@ -202,6 +253,9 @@ export async function doSyncWith(
       db: merged,
       uploaded: false,
       message: remote ? t("sync.upToDate") : t("sync.uploaded"),
+      remote: download?.etag
+        ? { etag: download.etag, fingerprint: remoteFingerprint }
+        : undefined,
     };
   }
 
@@ -214,9 +268,17 @@ export async function doSyncWith(
       ? await transport.cryptoEncrypt(cfg.passphrase ?? "", payload)
       : payload;
     const strongIfMatch = ifNoneMatch ? undefined : normalizeStrongEtag(ifMatch);
-    return ifNoneMatch
-      ? transport.webdavUpload(url, cfg.user, cfg.password, body, undefined, true)
-      : transport.webdavUpload(url, cfg.user, cfg.password, body, strongIfMatch);
+    const put = () =>
+      ifNoneMatch
+        ? transport.webdavUpload(url, cfg.user, cfg.password, body, undefined, true)
+        : transport.webdavUpload(url, cfg.user, cfg.password, body, strongIfMatch);
+    try {
+      return await put();
+    } catch (err) {
+      if (foldersEnsured || !isMissingFolder(err)) throw err;
+      await ensureFolders();
+      return put();
+    }
   };
 
   let etag = download?.etag;
@@ -250,5 +312,8 @@ export async function doSyncWith(
     db: merged,
     uploaded: true,
     message: remote ? t("sync.mergedAndUploaded") : t("sync.createdAndUploaded"),
+    remote: result.etag
+      ? { etag: result.etag, fingerprint: fingerprint(merged) }
+      : undefined,
   };
 }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { PlatformAdapter } from "./adapter";
+import type { PlatformAdapter, SyncTransport } from "./adapter";
 import {
   isValidLanguageSetting,
   resolveLocale,
@@ -66,9 +66,11 @@ import { mergeDB } from "../sync/merge";
 import {
   SyncEncryptionError,
   doSyncWith,
+  httpStatusOf,
   resolveDataUrl,
   validateDB,
   type EncryptionIssue,
+  type RemoteState,
   type SyncConfig,
   type SyncOptions,
 } from "../sync/syncClient";
@@ -105,7 +107,15 @@ export interface SyncStatus {
   error: string | null;
   /** 本机加密设置与远端不一致，需要用户在同步设置里处理 */
   encryptionIssue?: EncryptionIssue;
+  /** auth：账号或权限被拒绝，不再自动重试；network：没有连上服务器 */
+  failure?: "auth" | "network" | "other";
 }
+
+/** 编辑后等这么久再同步；连续编辑时最多攒到 AUTO_SYNC_MAX_WAIT_MS */
+export const AUTO_SYNC_DEBOUNCE_MS = 5_000;
+export const AUTO_SYNC_MAX_WAIT_MS = 30_000;
+const AUTO_SYNC_RETRY_BASE_MS = 30_000;
+const AUTO_SYNC_RETRY_MAX_MS = 30 * 60_000;
 
 export interface LoadErrorState {
   kind: "read_error" | "corrupt" | "unsupported_schema";
@@ -123,6 +133,8 @@ export interface StoreState {
   saving: "idle" | "saving" | "saved" | "error";
   saveError: string | null;
   sync: SyncStatus;
+  /** 本机有编辑还没有同步到远端 */
+  syncPending: boolean;
   settingsOpen: boolean;
   dialog: DialogKind;
   confirm: ConfirmRequest | null;
@@ -224,6 +236,10 @@ export interface StoreState {
   importCsv: (path: string, options?: { skipDuplicates?: boolean }) => Promise<number>;
 
   syncNow: () => Promise<void>;
+  /** 定时、启动、回到前台时的自动同步：失败后按退避间隔重试，账号或加密问题未解决前不请求 */
+  autoSync: () => Promise<void>;
+  /** 失焦、切后台、退出前把未同步的编辑推上去，最多等 maxWaitMs */
+  flushSync: (maxWaitMs?: number) => Promise<void>;
   /**
    * 按用户在同步设置里选的加密开关和口令同步。与远端或本机现状不同时，自动判断是
    * 改远端（开启、关闭、换口令）还是只让本机跟上远端。成功后才保存新设置和口令。
@@ -349,6 +365,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingAutoSync = false;
+  let firstPendingAt = 0;
+  let syncFailures = 0;
+  let nextAutoSyncAt = 0;
+  let currentSync: Promise<void> | null = null;
+  let knownRemote: { key: string; state: RemoteState } | null = null;
   let initializing = false;
   let pendingPersistDb: DB | null = null;
   let persistDraining = false;
@@ -462,25 +483,37 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }, 300);
     };
 
-    const scheduleAutoSync = (db: DB) => {
-      if (!get().ready) return;
-      const s = db.settings;
-      if (!s.webdavUrl || !s.webdavUser) return;
-      if (get().sync.running) {
-        pendingAutoSync = true;
-        return;
-      }
-      if (autoSyncTimer) {
-        clearTimeout(autoSyncTimer);
-        autoSyncTimer = null;
-      }
+    const syncConfigured = () => {
+      const s = get().db.settings;
+      return Boolean(s.webdavUrl && s.webdavUser);
+    };
+    /** 账号被拒绝或加密设置不一致：重试也不会成功，等用户处理后手动同步 */
+    const autoSyncBlocked = () =>
+      get().sync.failure === "auth" || Boolean(get().sync.encryptionIssue);
+
+    const armAutoSync = () => {
+      if (autoSyncTimer) clearTimeout(autoSyncTimer);
+      autoSyncTimer = null;
+      if (autoSyncBlocked()) return;
+      const now = Date.now();
+      const due = Math.max(
+        Math.min(now + AUTO_SYNC_DEBOUNCE_MS, firstPendingAt + AUTO_SYNC_MAX_WAIT_MS),
+        nextAutoSyncAt,
+      );
       autoSyncTimer = setTimeout(() => {
         autoSyncTimer = null;
-        const latest = get();
-        if (!latest.ready || latest.sync.running) return;
-        if (!latest.db.settings.webdavUrl || !latest.db.settings.webdavUser) return;
-        void latest.syncNow();
-      }, 600);
+        void get().autoSync();
+      }, Math.max(0, due - now));
+    };
+
+    const scheduleAutoSync = () => {
+      if (!get().ready || !syncConfigured()) return;
+      if (!get().syncPending) {
+        firstPendingAt = Date.now();
+        set({ syncPending: true });
+      }
+      if (get().sync.running) pendingAutoSync = true;
+      else armAutoSync();
     };
 
     const monotonicBump = (
@@ -611,7 +644,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       resolve: (storedPassphrase: string) => SyncOptions["changeEncryption"];
     }
 
-    const runSync = async (plan?: EncryptionPlan): Promise<void> => {
+    const performSync = async (plan?: EncryptionPlan): Promise<void> => {
       // 防止前台刷新与系统后台任务并发同步：在首次 await 之前同步占位。
       if (get().sync.running) return;
       const db = get().db;
@@ -632,6 +665,21 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }
       pendingAutoSync = false;
       set({ sync: { running: true, message: null, error: null } });
+      // 只有访问远端 data.json 失败才算网络问题，其余错误与连接无关
+      let transportError: unknown = null;
+      const noteFailure = (err: unknown): never => {
+        transportError = err;
+        throw err;
+      };
+      const transport: SyncTransport = Object.assign(
+        Object.create(adapter) as SyncTransport,
+        {
+          webdavDownload: (...args: Parameters<SyncTransport["webdavDownload"]>) =>
+            adapter.webdavDownload(...args).catch(noteFailure),
+          webdavUpload: (...args: Parameters<SyncTransport["webdavUpload"]>) =>
+            adapter.webdavUpload(...args).catch(noteFailure),
+        },
+      );
       try {
         const password = (await adapter.secretGet("webdav-password")) ?? "";
         const stored =
@@ -666,9 +714,14 @@ export function createTodoStore(adapter: PlatformAdapter) {
               }
             : db;
 
-        const outcome = await doSyncWith(localForSync, cfg, adapter, {
+        const remoteKey = JSON.stringify([cfg.url, cfg.user, cfg.encrypt]);
+        const outcome = await doSyncWith(localForSync, cfg, transport, {
           changeEncryption: plan?.resolve(stored),
+          // 调整加密设置时必须真正读到远端，才能核对口令
+          knownRemote:
+            !plan && knownRemote?.key === remoteKey ? knownRemote.state : undefined,
         });
+        knownRemote = outcome.remote ? { key: remoteKey, state: outcome.remote } : null;
         // 远端确认写入后才保存口令；失败时本机设置和口令都保持原样
         if (plan?.encrypt && plan.passphrase !== stored) {
           await adapter.secretSet("sync-passphrase", plan.passphrase);
@@ -697,12 +750,14 @@ export function createTodoStore(adapter: PlatformAdapter) {
             if (known.has(relPath)) continue;
             if (!(await adapter.attachmentExists(relPath))) continue;
             const b64 = await adapter.attachmentRead(relPath);
-            const uploadRes = await adapter.webdavUploadBinary(
-              base + relPath,
-              cfg.user,
-              cfg.password,
-              b64,
-            );
+            const put = () =>
+              adapter.webdavUploadBinary(base + relPath, cfg.user, cfg.password, b64);
+            const uploadRes = await put().catch(async (err) => {
+              const status = httpStatusOf(err);
+              if (status !== 404 && status !== 409) throw err;
+              await adapter.webdavMkcol(`${base}attachments`, cfg.user, cfg.password);
+              return put();
+            });
             if (uploadRes && uploadRes.status >= 200 && uploadRes.status < 300) {
               known.add(relPath);
             } else {
@@ -723,7 +778,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
         // 合并同步期间本地可能发生的新编辑与设置变更，避免旧快照覆盖最新本地状态
         const latest = get().db;
-        const reconciled = mergeDB(latest, outcome.db).db;
+        const reconciled = outcome.notModified ? latest : mergeDB(latest, outcome.db).db;
         const next: DB = {
           ...reconciled,
           settings: {
@@ -733,17 +788,26 @@ export function createTodoStore(adapter: PlatformAdapter) {
           },
         };
         get().replaceDb(next);
+        syncFailures = 0;
+        nextAutoSyncAt = 0;
         set({
           sync: { running: false, message: outcome.message, error: null },
+          syncPending: pendingAutoSync,
         });
         void cleanupAttachments();
         if (pendingAutoSync) {
           pendingAutoSync = false;
-          scheduleAutoSync(get().db);
+          firstPendingAt = Date.now();
+          armAutoSync();
         }
       } catch (err) {
         pendingAutoSync = false;
         log.error("WebDAV sync failed", { error: formatLogError(err) });
+        const status = httpStatusOf(err);
+        syncFailures += 1;
+        nextAutoSyncAt =
+          Date.now() +
+          Math.min(AUTO_SYNC_RETRY_BASE_MS * 2 ** (syncFailures - 1), AUTO_SYNC_RETRY_MAX_MS);
         set({
           sync: {
             running: false,
@@ -751,10 +815,25 @@ export function createTodoStore(adapter: PlatformAdapter) {
             error: err instanceof SyncEncryptionError ? err.message : String(err),
             encryptionIssue:
               err instanceof SyncEncryptionError ? err.issue : undefined,
+            failure:
+              status === 401 || status === 403
+                ? "auth"
+                : transportError === err && status === undefined
+                  ? "network"
+                  : "other",
           },
         });
+        if (get().syncPending) armAutoSync();
       }
-      };
+    };
+
+    const runSync = (plan?: EncryptionPlan): Promise<void> => {
+      if (currentSync) return Promise.resolve();
+      currentSync = performSync(plan).finally(() => {
+        currentSync = null;
+      });
+      return currentSync;
+    };
 
     const commit = (fn: (db: DB) => DB, immediate = false) => {
       const prev = get().db;
@@ -767,7 +846,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         next.groups !== prev.groups ||
         next.shared !== prev.shared
       ) {
-        scheduleAutoSync(next);
+        scheduleAutoSync();
       }
     };
 
@@ -811,6 +890,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       saving: "idle",
       saveError: null,
       sync: { running: false, message: null, error: null },
+      syncPending: false,
       settingsOpen: false,
       dialog: null,
       confirm: null,
@@ -2063,14 +2143,39 @@ export function createTodoStore(adapter: PlatformAdapter) {
       importCsv: async (path, options) => {
         const text = await adapter.importData(path);
         const plan = planCsvImport(get().db, text, options);
-        if (plan.added > 0) get().replaceDb(plan.db);
+        if (plan.added > 0) {
+          get().replaceDb(plan.db);
+          scheduleAutoSync();
+        }
         return plan.added;
       },
 
       syncNow: () => runSync(),
 
+      autoSync: async () => {
+        if (!get().ready || !syncConfigured() || get().sync.running) return;
+        if (autoSyncBlocked() || Date.now() < nextAutoSyncAt) return;
+        await runSync();
+      },
+
+      flushSync: async (maxWaitMs = 4_000) => {
+        if (!get().syncPending) return;
+        const push = async () => {
+          await currentSync;
+          if (get().syncPending) await get().autoSync();
+        };
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+          push(),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, maxWaitMs);
+          }),
+        ]);
+        clearTimeout(timer);
+      },
+
       syncWithEncryption: async (encrypt, passphrase) => {
-        if (get().sync.running) return;
+        await currentSync;
         const issue = get().sync.encryptionIssue;
         const wasEncrypted = Boolean(get().db.settings.webdavEncrypt);
         // 远端已加密或换了口令、或远端已是明文而本机也要关闭：只更新本机，不改远端

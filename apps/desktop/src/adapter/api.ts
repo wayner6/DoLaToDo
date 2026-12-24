@@ -148,11 +148,17 @@ export const api = {
 
   webdavTest: (url: string, username: string, password: string) =>
     invoke<WebdavTestResult>("webdav_test", { url, username, password }),
-  webdavDownload: (url: string, username: string, password: string) =>
+  webdavDownload: (
+    url: string,
+    username: string,
+    password: string,
+    ifNoneMatch?: string | null,
+  ) =>
     invoke<WebdavDownloadResult | null>("webdav_download", {
       url,
       username,
       password,
+      ifNoneMatch: ifNoneMatch ?? null,
     }),
   webdavUpload: (
     url: string,

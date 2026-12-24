@@ -24,5 +24,6 @@ export * from "./sync/graphImport";
 export * from "./sync/merge";
 export * from "./sync/restore";
 export * from "./sync/syncClient";
+export * from "./sync/status";
 export * from "./sync/updater";
 export * from "./theme/themes";

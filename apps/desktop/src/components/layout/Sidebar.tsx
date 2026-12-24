@@ -37,6 +37,7 @@ import {
   moveGroupId,
   moveList,
   smartCounts,
+  syncStatusView,
   UNGROUPED_SECTION_KEY,
 } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
@@ -131,6 +132,7 @@ export function Sidebar({
   const openDialog = useStore((s) => s.openDialog);
   const confirmDelete = useStore((s) => s.confirmDelete);
   const sync = useStore((s) => s.sync);
+  const syncPending = useStore((s) => s.syncPending);
   const addList = useStore((s) => s.addList);
   const renameList = useStore((s) => s.renameList);
   const deleteList = useStore((s) => s.deleteList);
@@ -310,18 +312,15 @@ export function Sidebar({
     setAutoRenameId(id);
   };
 
-  const syncStatusText = sync.running
-    ? t("sync.statusRunning")
-    : sync.error
-      ? t("sync.statusError")
-      : db.settings.webdavUrl
-        ? db.settings.lastSyncAt
-          ? new Date(db.settings.lastSyncAt).toLocaleTimeString(locale, {
-              hour: "2-digit",
-              minute: "2-digit",
-            })
-          : t("sync.statusNotSynced")
-        : t("settings.notConfigured");
+  const syncView = syncStatusView({ sync, syncPending, settings: db.settings });
+  const syncStatusText = !syncView
+    ? t("settings.notConfigured")
+    : syncView.tone === "ok" && db.settings.lastSyncAt
+      ? `${t(syncView.key)} ${new Date(db.settings.lastSyncAt).toLocaleTimeString(
+          locale,
+          { hour: "2-digit", minute: "2-digit" },
+        )}`
+      : t(syncView.key);
 
   const addListToGroup = (groupId: string) => {
     if (collapsedGroups.includes(groupId)) toggleGroupCollapsed(groupId);
@@ -809,6 +808,17 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-footer">
+        {syncView ? (
+          <button
+            type="button"
+            className={`sidebar-sync tone-${syncView.tone}`}
+            title={sync.error ?? t("sync.short")}
+            onClick={() => openDialog("sync")}
+          >
+            <CloudIcon size={13} strokeWidth={1.6} />
+            <span role="status">{syncStatusText}</span>
+          </button>
+        ) : null}
         <div className="sidebar-new-row">
           <button
             className="sidebar-action"

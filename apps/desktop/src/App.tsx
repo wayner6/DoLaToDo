@@ -320,7 +320,12 @@ export default function App() {
     register(
       listen("app:before-quit", async () => {
         try {
-          await useStore.getState().flushSave();
+          const st = useStore.getState();
+          await st.flushSave();
+          if (st.syncPending) {
+            await st.flushSync(4000);
+            await st.flushSave();
+          }
         } catch (err) {
           runtimeLog.warn("flushSave before quit failed", {
             error: formatLogError(err),
@@ -827,21 +832,15 @@ export default function App() {
     const interval = setInterval(() => {
       const st = useStore.getState();
       const s = st.db.settings;
-      if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
-      if (Date.now() - (s.lastSyncAt ?? 0) > 5 * 60 * 1000) {
-        void st.syncNow();
-      }
+      if (Date.now() - (s.lastSyncAt ?? 0) > 5 * 60 * 1000) void st.autoSync();
     }, 60 * 1000);
+    const onBlur = () => void useStore.getState().flushSync();
+    window.addEventListener("blur", onBlur);
 
-    const initial = setTimeout(() => {
-      const st = useStore.getState();
-      const s = st.db.settings;
-      if (s.webdavUrl && s.webdavUser && !st.sync.running) {
-        void st.syncNow();
-      }
-    }, 6000);
+    const initial = setTimeout(() => void useStore.getState().autoSync(), 6000);
 
     return () => {
+      window.removeEventListener("blur", onBlur);
       clearInterval(interval);
       clearTimeout(initial);
     };

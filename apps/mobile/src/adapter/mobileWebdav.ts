@@ -62,6 +62,7 @@ export async function mobileWebdavDownload(
   url: string,
   username: string,
   password: string,
+  ifNoneMatch?: string | null,
 ): Promise<WebdavDownloadResult | null> {
   const res = await fetchWithTimeout(url, {
     method: "GET",
@@ -70,9 +71,13 @@ export async function mobileWebdavDownload(
       // 禁用 iOS NSURLSession HTTP 缓存，防止拉取到旧版 data.json
       "Cache-Control": "no-cache, no-store",
       Pragma: "no-cache",
+      ...(ifNoneMatch ? { "If-None-Match": ifNoneMatch } : {}),
     },
   });
   if (res.status === 404) return null;
+  if (ifNoneMatch && res.status === 304) {
+    return { body: "", etag: ifNoneMatch, notModified: true };
+  }
   if (!res.ok) {
     if (res.status === 401) {
       throw new Error(`${t("sync.errUploadAuth")} (HTTP 401)`);

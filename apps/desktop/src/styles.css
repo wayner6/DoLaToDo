@@ -888,6 +888,26 @@ select {
   padding: 0 12px;
 }
 
+.sidebar-sync {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: left;
+}
+
+.sidebar-sync:hover {
+  color: var(--text);
+}
+
+.sidebar-sync.tone-error {
+  color: var(--danger);
+}
+
 .sidebar-action {
   display: flex;
   align-items: center;

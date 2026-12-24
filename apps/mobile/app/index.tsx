@@ -52,6 +52,7 @@ import {
   type SmartViewId,
   type TaskGroup,
   type ToggleableSmartViewId,
+  syncStatusView,
 } from "@macrohard-todo/core";
 import { ActionSheet } from "../src/components/ActionSheet";
 import { DraggableListSection } from "../src/components/DraggableListSection";
@@ -105,6 +106,8 @@ export default function ListsHomeScreen() {
   const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const sync = useMobileStore((s) => s.sync);
+  const syncPending = useMobileStore((s) => s.syncPending);
+  const syncView = syncStatusView({ sync, syncPending, settings: db.settings });
   const loadWarning = useMobileStore((s) => s.loadWarning);
   const [warningDismissed, setWarningDismissed] = useState(false);
   const syncNow = useMobileStore((s) => s.syncNow);
@@ -280,14 +283,22 @@ export default function ListsHomeScreen() {
             >
               {profile.name}
             </Text>
-            {sync.running ? (
+            {syncView?.tone === "busy" ? (
               <Text style={[styles.syncHint, { color: palette.accent }]}>
-                {t("settings.syncing")}
+                {t(syncView.key)}
               </Text>
-            ) : sync.error ? (
+            ) : syncView && sync.error ? (
               <Pressable onPress={() => router.push("/sync")} hitSlop={6}>
-                <Text style={[styles.syncHint, { color: palette.danger }]}>
-                  {t("settings.syncError")}
+                <Text
+                  style={[
+                    styles.syncHint,
+                    {
+                      color:
+                        syncView.tone === "error" ? palette.danger : palette.textSecondary,
+                    },
+                  ]}
+                >
+                  {t(syncView.key)}
                 </Text>
               </Pressable>
             ) : profile.subtitle ? (

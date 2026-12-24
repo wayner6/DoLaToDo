@@ -653,10 +653,13 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
             }
             "quit" => {
                 if app.get_webview_window("main").is_some() {
+                    if let Some(main) = app.get_webview_window("main") {
+                        let _ = main.hide();
+                    }
                     let _ = app.emit_to("main", "app:before-quit", ());
                     let handle = app.clone();
                     std::thread::spawn(move || {
-                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        std::thread::sleep(QUIT_FLUSH_LIMIT);
                         handle.exit(0);
                     });
                 } else {
@@ -688,6 +691,8 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
 }
 
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(true);
+/// 退出时等待前端落盘并推送未同步编辑的上限；前端完成后会提前调用 confirm_quit
+const QUIT_FLUSH_LIMIT: std::time::Duration = std::time::Duration::from_millis(5500);
 
 #[tauri::command]
 fn set_close_behavior(quit_on_close: bool) {
@@ -810,10 +815,11 @@ pub fn run() {
                             if let Some(widget) = app_handle.get_webview_window("widget") {
                                 let _ = widget.close();
                             }
+                            let _ = window.hide();
                             let _ = app_handle.emit_to("main", "app:before-quit", ());
                             let handle = app_handle.clone();
                             std::thread::spawn(move || {
-                                std::thread::sleep(std::time::Duration::from_millis(1500));
+                                std::thread::sleep(QUIT_FLUSH_LIMIT);
                                 handle.exit(0);
                             });
                         }

@@ -24,9 +24,10 @@ export const tauriAdapter: PlatformAdapter = {
   cryptoDecrypt: (passphrase, payload) => api.cryptoDecrypt(passphrase, payload),
 
   webdavTest: (url, username, password) => api.webdavTest(url, username, password),
-  webdavDownload: (url, username, password) => api.webdavDownload(url, username, password),
-  webdavUpload: (url, username, password, body, ifMatch) =>
-    api.webdavUpload(url, username, password, body, ifMatch),
+  webdavDownload: (url, username, password, ifNoneMatch) =>
+    api.webdavDownload(url, username, password, ifNoneMatch),
+  webdavUpload: (url, username, password, body, ifMatch, ifNoneMatch) =>
+    api.webdavUpload(url, username, password, body, ifMatch, ifNoneMatch),
   webdavMkcol: (url, username, password) => api.webdavMkcol(url, username, password),
   webdavUploadBinary: (url, username, password, base64) =>
     api.webdavUploadBinary(url, username, password, base64),

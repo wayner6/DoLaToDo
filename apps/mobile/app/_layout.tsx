@@ -159,15 +159,14 @@ export default function RootLayout() {
   useEffect(() => {
     if (!ready) return;
     const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") void useMobileStore.getState().flushSync();
       if (state !== "active") return;
       applyMobileSystemLocale();
       const st = useMobileStore.getState();
       st.checkMyDayRollover();
       void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
-      const s = st.db.settings;
-      if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
-      if (Date.now() - (s.lastSyncAt ?? 0) > 60 * 1000) {
-        void st.syncNow();
+      if (Date.now() - (st.db.settings.lastSyncAt ?? 0) > 60 * 1000) {
+        void st.autoSync();
       }
     });
     return () => sub.remove();

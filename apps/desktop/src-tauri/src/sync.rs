@@ -58,10 +58,15 @@ pub async fn webdav_download(
     url: String,
     username: String,
     password: String,
+    if_none_match: Option<String>,
 ) -> Result<Option<Value>, String> {
-    let res = client()?
+    let mut req = client()?
         .get(&url)
-        .basic_auth(&username, Some(&password))
+        .basic_auth(&username, Some(&password));
+    if let Some(tag) = &if_none_match {
+        req = req.header("If-None-Match", tag);
+    }
+    let res = req
         .send()
         .await
         .map_err(|e| {
@@ -74,6 +79,11 @@ pub async fn webdav_download(
         })?;
     if res.status().as_u16() == 404 {
         return Ok(None);
+    }
+    if if_none_match.is_some() && res.status().as_u16() == 304 {
+        return Ok(Some(
+            json!({ "body": "", "etag": if_none_match, "notModified": true }),
+        ));
     }
     if !res.status().is_success() {
         return Err(format!(

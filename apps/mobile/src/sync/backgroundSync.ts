@@ -35,7 +35,7 @@ if (TaskManager && BackgroundTask) {
         return bg.BackgroundTaskResult.Success;
       }
 
-      await state.syncNow();
+      await state.autoSync();
       await useMobileStore.getState().flushSave();
       await syncNotificationsAndBadgeNow(useMobileStore.getState().db);
       return useMobileStore.getState().sync.error
