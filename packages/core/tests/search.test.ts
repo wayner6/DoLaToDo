@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
+  createDB,
   createTask,
+  globalSearch,
   matchesQuery,
   normalizeQuery,
 } from "@macrohard-todo/core";
@@ -54,5 +56,35 @@ describe("search", () => {
     // Soft-deleted steps must not match
     expect(matchesQuery(task, "obsolete")).toBe(false);
     expect(matchesQuery(task, "secret")).toBe(false);
+  });
+});
+
+describe("3.3 global search", () => {
+  it("covers every list, groups by kind and skips the trash", () => {
+    const db = createDB("dev");
+    const make = (title: string, extra: Record<string, unknown> = {}) => {
+      const task = {
+        ...createTask("dev", { listId: DEFAULT_LIST_ID, title, order: 0 }),
+        ...extra,
+      };
+      db.tasks.push(task);
+    };
+    make("report later", { dueDate: "2026-12-30" });
+    make("report no date", { listId: "other" });
+    make("report sooner", { dueDate: "2026-12-25" });
+    make("report done", { completed: true, completedAt: 5 });
+    make("report past meeting", { kind: "event", startDate: "2026-12-01", dueDate: "2026-12-01" });
+    make("report meeting", { kind: "event", startDate: "2026-12-26", dueDate: "2026-12-26" });
+    make("report deleted", { deletedAt: 1 });
+    make("milk");
+    const found = globalSearch(db, " REPORT ", "2026-12-24");
+    expect(found.open.map((t) => t.title)).toEqual([
+      "report sooner",
+      "report later",
+      "report no date",
+    ]);
+    expect(found.completed.map((t) => t.title)).toEqual(["report done"]);
+    expect(found.events.map((t) => t.title)).toEqual(["report meeting", "report past meeting"]);
+    expect(globalSearch(db, "  ")).toEqual({ open: [], completed: [], events: [] });
   });
 });

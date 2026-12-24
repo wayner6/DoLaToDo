@@ -52,6 +52,7 @@ import { TaskDetail } from "./components/task/TaskDetail";
 import { SettingsPage } from "./components/settings/SettingsPage";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { UndoToast } from "./components/ui/UndoToast";
+import { focusTaskRow } from "./utils/rowFocus";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
 import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
 import { MigrationWizard } from "./components/dialogs/MigrationWizard";
@@ -369,6 +370,24 @@ export default function App() {
         e.preventDefault();
         useStore.getState().openSettings();
       }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "f") {
+        const st = useStore.getState();
+        if (st.settingsOpen || st.dialog || st.confirm) return;
+        e.preventDefault();
+        if (narrow) setSidebarOpen(true);
+        else if (st.db.settings.sidebarCollapsed) {
+          st.updateSettings({ sidebarCollapsed: false });
+        }
+        const focusSearch = () => {
+          const input = document.querySelector<HTMLInputElement>(".sidebar-search input");
+          input?.focus();
+          input?.select();
+          return Boolean(input);
+        };
+        // 侧栏收起时输入框还没渲染，等下一帧
+        if (!focusSearch()) requestAnimationFrame(focusSearch);
+        return;
+      }
       if (e.key === "Escape") {
         const st = useStore.getState();
         if (
@@ -423,14 +442,21 @@ export default function App() {
         st.settingsOpen ||
         st.dialog ||
         st.confirm ||
-        !st.selectedTaskId ||
         document.querySelector('[role="dialog"][aria-modal="true"]')
       ) {
         return;
       }
-      const task = st.db.tasks.find(
-        (t) => t.id === st.selectedTaskId && !t.deletedAt,
-      );
+      if (
+        (e.key === "ArrowDown" || e.key === "ArrowUp") &&
+        (!document.activeElement || document.activeElement === document.body)
+      ) {
+        if (focusTaskRow(st.selectedTaskId)) e.preventDefault();
+        return;
+      }
+      const focusedId =
+        document.activeElement?.closest<HTMLElement>("[data-task-id]")?.dataset.taskId;
+      const targetId = focusedId ?? st.selectedTaskId;
+      const task = st.db.tasks.find((t) => t.id === targetId && !t.deletedAt);
       if (!task) return;
 
       const key = e.key.toLowerCase();

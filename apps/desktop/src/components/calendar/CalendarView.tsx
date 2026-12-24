@@ -131,7 +131,6 @@ export function CalendarView({
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const selectedTaskId = useStore((s) => s.selectedTaskId);
-  const query = useStore((s) => s.query);
   const toggleComplete = useStore((s) => s.toggleComplete);
   const toggleImportance = useStore((s) => s.toggleImportance);
   const updateTask = useStore((s) => s.updateTask);
@@ -249,37 +248,19 @@ export function CalendarView({
   );
 
   const visibleTasks = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return activeTasks(db).filter((item) => {
-      if (!showEnded && isCalendarItemEnded(item, today)) return false;
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        (item.notes?.toLowerCase().includes(q) ?? false)
-      );
-    });
-  }, [db, showEnded, today, query]);
+    return activeTasks(db).filter(
+      (item) => showEnded || !isCalendarItemEnded(item, today),
+    );
+  }, [db, showEnded, today]);
 
   const tasksByDate = useMemo(() => {
-    const grouped = groupTasksByCalendarDate(db, {
+    return groupTasksByCalendarDate(db, {
       includeCompleted: showEnded,
       includePastEvents: showEnded,
       includeTodos: true,
       today,
     });
-    const q = query.trim().toLowerCase();
-    if (!q) return grouped;
-    const filtered = new Map<string, Task[]>();
-    for (const [iso, list] of grouped.entries()) {
-      const hits = list.filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          (item.notes?.toLowerCase().includes(q) ?? false),
-      );
-      if (hits.length > 0) filtered.set(iso, hits);
-    }
-    return filtered;
-  }, [db, showEnded, today, query]);
+  }, [db, showEnded, today]);
 
   const multiDayTasks = useMemo(
     () => visibleTasks.filter(isMultiDaySpan),

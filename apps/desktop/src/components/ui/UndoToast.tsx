@@ -26,7 +26,7 @@ export function UndoToast() {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <span>{notice.undone ? `${t("undo.undone")}: ${text}` : text}</span>
+      <span>{notice.undone ? t("undo.undone", { action: text }) : text}</span>
       {notice.undone ? null : (
         <button
           type="button"

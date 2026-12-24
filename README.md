@@ -108,7 +108,16 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 | Shortcut | Scope | Action |
 | --- | --- | --- |
 | `Ctrl + Alt + T` | Global (even when minimized to tray) | Show window and focus Quick Add |
-| `Ctrl + D` | Selected todo | Toggle completed |
+| `Ctrl + Alt + W` | Global | Show or hide the desktop widget |
+| `Ctrl + N` | Main window | Focus Quick Add |
+| `Ctrl + F` | Main window | Search all lists, completed todos and events |
+| `↑` / `↓` | Task list | Move between tasks |
+| `Enter` | Focused task | Open or close details |
+| `Space` | Focused todo | Toggle completed |
+| `Ctrl + D` | Focused or selected todo | Toggle completed |
+| `Ctrl + Z` | Main window | Undo the last complete, delete, move or reschedule |
+| `Ctrl + B` | Main window | Collapse or expand the sidebar |
+| `Ctrl + ,` | Main window | Open settings |
 | `Delete` | Selected todo / context menu | Move to Trash (respects confirmation setting) |
 | `Enter` | Inline editors | Submit creation or rename |
 | `Esc` | Modals / detail / editors | Close dialog, close detail pane, or cancel edit |

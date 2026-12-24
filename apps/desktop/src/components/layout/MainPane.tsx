@@ -96,7 +96,7 @@ import {
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { QuickAdd } from "../task/QuickAdd";
 import { GlassSelect } from "../ui/GlassSelect";
-import { ArrowUpDown, ListChecks } from "lucide-react";
+import { ArrowUpDown, ListChecks, Search } from "lucide-react";
 import { StarRating } from "../ui/StarRating";
 import { TagGlobe3D } from "../ui/TagGlobe3D";
 import { CalendarView } from "../calendar/CalendarView";
@@ -104,6 +104,8 @@ import {
   WeekTimelinePanel,
   type WeekDropPreview,
 } from "../calendar/WeekTimelinePanel";
+import { revealTaskRow } from "../../utils/rowFocus";
+import { SearchResults } from "./SearchResults";
 import { SectionHeader } from "./SectionHeader";
 import { TaskRow } from "../task/TaskRow";
 import { TaskContextMenu } from "../task/TaskContextMenu";
@@ -285,9 +287,11 @@ export function MainPane({
   const allForView = useMemo(() => tasksForView(db, view), [db, view]);
   const sorted = useMemo(() => sortTasks(allForView, sort), [allForView, sort]);
   const visible = useMemo(
-    () => searchTasks(sorted, query),
-    [sorted, query],
+    () => (isTrash ? searchTasks(sorted, query) : sorted),
+    [sorted, query, isTrash],
   );
+  /** 回收站里只筛选回收站，其余页面都是全局搜索 */
+  const searching = Boolean(query.trim()) && !isTrash;
   const info = headerInfo(db, view, locale);
   const systemDark = useSystemDark();
   const isDark =
@@ -463,9 +467,9 @@ export function MainPane({
   const viewEvents = useMemo(
     () =>
       supportsKindSwitch
-        ? searchTasks(eventsForView(db, view, today), query)
+        ? eventsForView(db, view, today)
         : [],
-    [db, view, supportsKindSwitch, today, query],
+    [db, view, supportsKindSwitch, today],
   );
   const eventTabCount = useMemo(() => {
     if (isCompleted) return viewEvents.length;
@@ -496,14 +500,14 @@ export function MainPane({
   );
 
   const completedTasks = useMemo(
-    () => searchTasks(completedTasksForView(db, view), query),
-    [db, view, query],
+    () => completedTasksForView(db, view),
+    [db, view],
   );
 
   const targetListId =
     view.type === "list" ? view.id : DEFAULT_LIST_ID;
 
-  const sortable = view.type === "list" && !query.trim() && sort === "manual";
+  const sortable = view.type === "list" && sort === "manual";
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
@@ -578,6 +582,21 @@ export function MainPane({
       setTaskMenu({ taskId: task.id, x: event.clientX, y: event.clientY });
     },
   });
+
+  /** 从搜索结果跳到任务所在的列表；日程不在列表里显示，跳到日历当天 */
+  const locateTask = (task: Task) => {
+    if (isEventTask(task)) {
+      setCalendarDate(task.startDate ?? task.dueDate ?? todayISO());
+      setView({ type: "smart", id: "calendar" });
+    } else {
+      const key = viewKey({ type: "list", id: task.listId });
+      const folded = db.settings.collapsedSections?.[key] ?? defaultCollapsedSections(key);
+      if (task.completed && folded.includes("completed")) toggleSection(key, "completed");
+      setView({ type: "list", id: task.listId });
+    }
+    selectTask(task.id);
+    requestAnimationFrame(() => revealTaskRow(task.id));
+  };
 
   const listForTheme = useMemo(
     () =>
@@ -889,7 +908,9 @@ export function MainPane({
             }`}
           >
             <span className="header-title-icon">
-              {view.type === "smart" ? (
+              {searching ? (
+                <Search size={24} strokeWidth={1.5} />
+              ) : view.type === "smart" ? (
                 SmartTitleIcon ? (
                   <SmartTitleIcon size={24} strokeWidth={1.5} />
                 ) : null
@@ -901,7 +922,9 @@ export function MainPane({
                 <ListLinesIcon size={24} strokeWidth={1.5} />
               )}
             </span>
-            {renaming && view.type === "list" ? (
+            {searching ? (
+              t("search.title")
+            ) : renaming && view.type === "list" ? (
               <input
                 className="title-input"
                 autoFocus
@@ -943,7 +966,7 @@ export function MainPane({
               {t("trash.emptyAll")}
             </button>
           ) : null}
-          {isTags && allTagItems.length > 0 ? (
+          {!searching && isTags && allTagItems.length > 0 ? (
             <div className="tags-mode-seg" role="tablist">
               <button
                 type="button"
@@ -965,7 +988,7 @@ export function MainPane({
               </button>
             </div>
           ) : null}
-          {!isCalendar && !isTrash && !isTags ? (
+          {!searching && !isCalendar && !isTrash && !isTags ? (
             batchMode ? (
               <button
                 type="button"
@@ -989,11 +1012,22 @@ export function MainPane({
               </button>
             )
           ) : null}
-          {!isTrash && !isTags ? actions : null}
+          {!searching && !isTrash && !isTags ? actions : null}
         </div>
       </div>
 
-      {isTags ? (
+      {searching ? (
+        <SearchResults
+          db={db}
+          query={query}
+          rowProps={(task) => ({
+            ...rowProps(task, true),
+            batchMode: false,
+            hideMyDay: true,
+            onLocate: () => locateTask(task),
+          })}
+        />
+      ) : isTags ? (
         <div className="task-scroll">
           {allTagItems.length === 0 ? (
             <div className="empty-state">
@@ -1409,7 +1443,7 @@ export function MainPane({
                 plannerVisible && (isMyDay || isTomorrow)
                   ? visible.filter((item) => !isEventTask(item)).length
                   : visible.length;
-              if (!isEventTab && isMyDay && displayedCount === 0 && !query.trim()) {
+              if (!isEventTab && isMyDay && displayedCount === 0) {
                 return <WelcomeCard onAdd={() => focusQuickAdd()} />;
               }
               if (!isEventTab && displayedCount === 0) {

@@ -3,7 +3,9 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../../adapter/api";
+import { Keyboard } from "lucide-react";
 import { useI18n } from "../../hooks/useI18n";
+import { SHORTCUTS } from "../../utils/shortcuts";
 import {
   resolveUpdateMirrorUrl,
   createLogger,
@@ -87,6 +89,7 @@ type SettingsTab =
   | "widget"
   | "notifications"
   | "syncData"
+  | "shortcuts"
   | "about";
 
 const SETTINGS_NAV: readonly {
@@ -102,6 +105,7 @@ const SETTINGS_NAV: readonly {
     Icon: BellIcon,
   },
   { id: "syncData", labelKey: "settings.section.syncData", Icon: CloudIcon },
+  { id: "shortcuts", labelKey: "settings.section.shortcuts", Icon: Keyboard },
   { id: "about", labelKey: "settings.section.about", Icon: InfoIcon },
 ];
 
@@ -1567,6 +1571,16 @@ export function SettingsPage() {
                 ) : null}
               </SettingGroup>
             </>
+          ) : null}
+
+          {activeTab === "shortcuts" ? (
+            <SettingGroup>
+              {SHORTCUTS.map(({ keys, labelKey }) => (
+                <SettingRow key={keys} label={t(labelKey)}>
+                  <kbd className="shortcut-keys">{keys}</kbd>
+                </SettingRow>
+              ))}
+            </SettingGroup>
           ) : null}
 
           {activeTab === "about" ? (

@@ -29,7 +29,7 @@ export function UndoToast() {
         style={[styles.toast, { backgroundColor: palette.dark ? "#3a3a3c" : "#2c2c2e" }]}
       >
         <Text style={styles.text} numberOfLines={1}>
-          {notice.undone ? `${t("undo.undone")}: ${text}` : text}
+          {notice.undone ? t("undo.undone", { action: text }) : text}
         </Text>
         {notice.undone ? null : (
           <Pressable accessibilityRole="button" hitSlop={12} onPress={() => undoLast()}>

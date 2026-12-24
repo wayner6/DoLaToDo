@@ -1,6 +1,7 @@
 import {
   Fragment,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
@@ -22,6 +23,8 @@ import {
 } from "@macrohard-todo/core";
 import { StarRating } from "../ui/StarRating";
 import { useI18n } from "../../hooks/useI18n";
+import { adjacentRow } from "../../utils/rowFocus";
+import { useStore } from "../../store/useStore";
 import {
   AttachIcon,
   BellIcon,
@@ -49,6 +52,8 @@ export interface TaskRowProps {
   onToggleStar: () => void;
   onSetPriority?: (priority: TaskPriority) => void;
   onTagClick?: (tag: string) => void;
+  /** 点击列表名时定位到任务所在位置（仅搜索结果提供） */
+  onLocate?: () => void;
   batchMode?: boolean;
   batchChecked?: boolean;
   onToggleBatch?: () => void;
@@ -71,6 +76,7 @@ export function TaskRow({
   onToggleStar,
   onSetPriority,
   onTagClick,
+  onLocate,
   batchMode,
   batchChecked,
   onToggleBatch,
@@ -129,7 +135,19 @@ export function TaskRow({
   if (listName) {
     meta.push({
       key: "list",
-      node: (
+      node: onLocate ? (
+        <button
+          type="button"
+          className="meta meta-list meta-locate"
+          title={t("search.locate", { name: listName })}
+          onClick={(e) => {
+            e.stopPropagation();
+            onLocate();
+          }}
+        >
+          {listName}
+        </button>
+      ) : (
         <span className="meta meta-list" title={listName}>
           {listName}
         </span>
@@ -259,9 +277,49 @@ export function TaskRow({
     }
   }
 
+  const activate = batchMode && onToggleBatch ? onToggleBatch : onSelect;
+
+  const onRowKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // 只处理焦点在行本身的按键，行内按钮保留各自的行为
+    if (event.target !== event.currentTarget) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const row = event.currentTarget;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = adjacentRow(row, event.key === "ArrowDown" ? 1 : -1);
+      if (!next) return;
+      next.focus();
+      // 详情面板开着时跟着切换任务
+      if (!batchMode && useStore.getState().selectedTaskId) {
+        useStore.getState().selectTask(next.dataset.taskId ?? null);
+      }
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      activate();
+    } else if (event.key === " ") {
+      event.preventDefault();
+      if (batchMode) {
+        onToggleBatch?.();
+        return;
+      }
+      if (isEvent) return;
+      const fallback = adjacentRow(row, 1) ?? adjacentRow(row, -1);
+      onToggle();
+      // 完成后这一行会离开当前位置，把焦点留给相邻行
+      requestAnimationFrame(() => {
+        if (!row.isConnected) fallback?.focus();
+      });
+    }
+  };
+
   return (
     <div
       ref={setNodeRef}
+      tabIndex={0}
+      role="group"
+      aria-label={task.title}
+      data-task-id={task.id}
+      onKeyDown={onRowKeyDown}
       style={
         rowAccent
           ? ({ ...style, "--row-accent": rowAccent } as CSSProperties)
@@ -275,7 +333,7 @@ export function TaskRow({
       } ${rowDragProps ? "planner-draggable" : ""} ${
         overdueRecurring ? "overdue-recurring" : ""
       }`}
-      onClick={batchMode && onToggleBatch ? onToggleBatch : onSelect}
+      onClick={activate}
       onContextMenu={onContextMenu}
     >
       {batchMode ? (

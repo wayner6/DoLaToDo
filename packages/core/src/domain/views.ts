@@ -327,6 +327,38 @@ export function searchTasks(tasks: Task[], query: string): Task[] {
   return tasks.filter((t) => matchesQuery(t, query));
 }
 
+export interface SearchGroups {
+  open: Task[];
+  completed: Task[];
+  events: Task[];
+}
+
+/** 跨列表搜索未删除的任务；未完成按日期（无日期在后），已完成按完成时间倒序，日程未结束的在前 */
+export function globalSearch(db: DB, query: string, today = todayISO()): SearchGroups {
+  const groups: SearchGroups = { open: [], completed: [], events: [] };
+  if (!query.trim()) return groups;
+  for (const task of activeTasks(db)) {
+    if (!matchesQuery(task, query)) continue;
+    if (isEventTask(task)) groups.events.push(task);
+    else if (task.completed) groups.completed.push(task);
+    else groups.open.push(task);
+  }
+  const start = (task: Task) => task.startDate ?? task.dueDate ?? "9999";
+  const end = (task: Task) => task.dueDate ?? task.startDate ?? "9999";
+  groups.open.sort(
+    (a, b) =>
+      (end(a) < end(b) ? -1 : end(a) > end(b) ? 1 : 0) || b.updatedAt - a.updatedAt,
+  );
+  groups.completed.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+  groups.events.sort((a, b) => {
+    const endedA = end(a) < today;
+    if (endedA !== end(b) < today) return endedA ? 1 : -1;
+    const order = start(a) < start(b) ? -1 : start(a) > start(b) ? 1 : 0;
+    return endedA ? -order : order;
+  });
+  return groups;
+}
+
 /**
  * 判断视图是否支持「待办 | 日程」并排切换：
  * - 自定义清单与默认「任务」清单、`smart:important`、`smart:planned`、`smart:all`、`smart:completed` 均支持；

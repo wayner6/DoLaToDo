@@ -41,6 +41,7 @@ import {
   UNGROUPED_SECTION_KEY,
 } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
+import { focusTaskRow } from "../../utils/rowFocus";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
@@ -607,6 +608,8 @@ export function Sidebar({
               if (e.key === "Escape") {
                 setQuery("");
                 e.currentTarget.blur();
+              } else if (e.key === "ArrowDown" && focusTaskRow()) {
+                e.preventDefault();
               }
             }}
           />
