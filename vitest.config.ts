@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
 const coreSrc = resolve(__dirname, "packages/core/src");
+const mobileStubs = resolve(__dirname, "apps/mobile/tests/stubs");
 
 export default defineConfig({
   test: {
@@ -65,6 +66,24 @@ export default defineConfig({
           name: "desktop",
           environment: "node",
           include: ["apps/desktop/tests/**/*.test.ts"],
+        },
+      },
+      {
+        // 根目录的 CI 任务不安装 Expo，原生模块全部换成内存替身
+        esbuild: { tsconfigRaw: "{}" },
+        resolve: {
+          alias: {
+            "@macrohard-todo/core": coreSrc,
+            "expo-file-system/legacy": resolve(mobileStubs, "expo-file-system.ts"),
+            "expo-secure-store": resolve(mobileStubs, "native.ts"),
+            "expo-sharing": resolve(mobileStubs, "native.ts"),
+            "react-native": resolve(mobileStubs, "native.ts"),
+          },
+        },
+        test: {
+          name: "mobile",
+          environment: "node",
+          include: ["apps/mobile/tests/**/*.test.ts"],
         },
       },
       {

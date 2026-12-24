@@ -73,7 +73,7 @@ Every bug fix in `packages/core`, `apps/desktop/src/store`, `apps/agent-bridge`,
 # Fast inner loop
 npm run test:watch
 
-# Full JS/TS suite (all 4 Vitest projects)
+# Full JS/TS suite (all 5 Vitest projects)
 npm test
 
 # Full JS/TS suite + progressive coverage gate
@@ -91,6 +91,7 @@ npm run verify
 ## 6. Good / Base / Bad Cases
 
 - **Good**: Pure core logic tested directly with deterministic timestamps + edge cases (DST/month-end/leap-year recurrence, LWW tie-breaking, tombstone resurrection, credential redaction).
+- **Mobile adapter**: `apps/mobile/tests/` runs the real `mobileAdapter` against in-memory stand-ins for Expo and React Native (`tests/stubs/`), so it needs no Expo install.
 - **Base**: Desktop store tests (`apps/desktop/tests/`) injecting an in-memory `PlatformAdapter` stub to verify persistence, selection, and preference updates without launching Tauri.
 - **Bad**:
   - Testing private implementation details or asserting `expect(true).toBe(true)` / tautological mocks.
