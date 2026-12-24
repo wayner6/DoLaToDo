@@ -2,8 +2,10 @@ import {
   CURRENT_SCHEMA_VERSION,
   DEFAULT_LIST_ID,
   ensureDefaultList,
+  isExpiredTrash,
   preserveUnknownTopLevelFields,
   repairOrphans,
+  scrubPurgedTask,
   type Attachment,
   type DB,
   type Step,
@@ -22,12 +24,15 @@ interface Entity {
   updatedAt: number;
   updatedBy?: string;
   deletedAt?: number;
+  purged?: boolean;
 }
 
 const TOMBSTONE_TTL = 60 * 86400000; // 60 天
 
 function pickNewer<T extends Entity>(a: T, b: T): T {
   if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
+  // 回收站到期自动清空时不改 updatedAt，平局时以已清空的一方为准
+  if (Boolean(a.purged) !== Boolean(b.purged)) return a.purged ? a : b;
   const ua = a.updatedBy ?? "";
   const ub = b.updatedBy ?? "";
   if (ua !== ub) return ua > ub ? a : b;
@@ -120,7 +125,8 @@ function mergeAttachments(local: Attachment[], remote: Attachment[]): Attachment
   return mergeEntities(local, remote).sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function mergeTasks(local: Task[], remote: Task[]): Task[] {
+/** purged 仍按 updatedAt 参与比较（之后从备份恢复的能胜出），但胜出后只保留清空后的内容 */
+function mergeTasks(local: Task[], remote: Task[], now: number): Task[] {
   const map = new Map<string, Task>();
   for (const t of local) map.set(t.id, t);
   for (const remoteTask of remote) {
@@ -143,7 +149,9 @@ function mergeTasks(local: Task[], remote: Task[]): Task[] {
       ),
     });
   }
-  return [...map.values()];
+  return [...map.values()].map((task) =>
+    task.purged || isExpiredTrash(task, now) ? scrubPurgedTask(task) : task,
+  );
 }
 
 /** 两台设备都生成了同一重复实例时，只保留一份 */
@@ -203,7 +211,7 @@ export function mergeDB(local: DB, remote: DB): MergeOutcome {
     purgeTombstones(mergeEntities(local.groups ?? [], remote.groups ?? []), now),
   );
   const tasks = sortByOrder(
-    purgeTombstones(dedupeOccurrences(mergeTasks(local.tasks ?? [], remote.tasks ?? [])), now),
+    purgeTombstones(dedupeOccurrences(mergeTasks(local.tasks ?? [], remote.tasks ?? [], now)), now),
   ).map((t) => ({
     ...t,
     steps: purgeTombstones(t.steps ?? [], now),

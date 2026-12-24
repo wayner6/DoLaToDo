@@ -89,7 +89,7 @@ export default function SyncScreen() {
   const settings = useMobileStore((s) => s.db.settings);
   const sync = useMobileStore((s) => s.sync);
   const updateSettings = useMobileStore((s) => s.updateSettings);
-  const syncNow = useMobileStore((s) => s.syncNow);
+  const syncWithEncryption = useMobileStore((s) => s.syncWithEncryption);
 
   const [provider, setProvider] = useState<ProviderId>(() =>
     detectProvider(settings.webdavUrl),
@@ -108,6 +108,23 @@ export default function SyncScreen() {
     ok: boolean;
     text: string;
   } | null>(null);
+
+  const issue = sync.encryptionIssue;
+  useEffect(() => {
+    // 其他设备已开启加密或换了口令：直接露出口令输入框
+    if (issue === "remote_encrypted" || issue === "wrong_passphrase") {
+      setEncrypt(true);
+      setPassphrase("");
+    }
+  }, [issue]);
+  const submitLabel: MessageKey =
+    issue === "remote_plain"
+      ? encrypt
+        ? "sync.encryptRemoteNow"
+        : "sync.turnOffLocal"
+      : issue && encrypt
+        ? "sync.unlockAndSync"
+        : "sync.saveAndSync";
 
   useEffect(() => {
     void (async () => {
@@ -196,15 +213,11 @@ export default function SyncScreen() {
     setTestResult(null);
     try {
       await mobileAdapter.secretSet("webdav-password", password);
-      if (encrypt) {
-        await mobileAdapter.secretSet("sync-passphrase", passphrase);
-      }
       updateSettings({
         webdavUrl: url.trim(),
         webdavUser: user.trim(),
-        webdavEncrypt: encrypt,
       });
-      await syncNow();
+      await syncWithEncryption(encrypt, passphrase);
     } catch (err) {
       setTestResult({
         ok: false,
@@ -461,6 +474,9 @@ export default function SyncScreen() {
                   </Pressable>
                 </View>
               ) : null}
+              <Text style={{ color: palette.textMuted, fontSize: 12.5, marginTop: 8 }}>
+                {t("sync.encryptScope")}
+              </Text>
           </>
         </View>
 
@@ -558,7 +574,7 @@ export default function SyncScreen() {
               <View style={styles.primaryInner}>
                 <RefreshCw size={15} color="#ffffff" />
                 <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "600" }}>
-                  {t("sync.saveAndSync")}
+                  {t(submitLabel)}
                 </Text>
               </View>
             )}

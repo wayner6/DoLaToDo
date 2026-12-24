@@ -354,6 +354,12 @@ export const mobileAdapter: PlatformAdapter = {
     if (info.exists) await FileSystem.deleteAsync(uri, { idempotent: true });
   },
 
+  attachmentList: async () => {
+    await ensureDirs();
+    const names = await FileSystem.readDirectoryAsync(ATTACHMENTS_DIR);
+    return names.map((name) => `attachments/${name}`);
+  },
+
   attachmentReveal: async (relPath) => {
     const uri = safeAttachmentUri(relPath);
     const info = await FileSystem.getInfoAsync(uri);

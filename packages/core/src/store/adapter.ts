@@ -81,6 +81,8 @@ export interface PlatformAdapter extends SyncTransport {
   attachmentSave(relPath: string, base64: string): Promise<void>;
   attachmentExists(relPath: string): Promise<boolean>;
   attachmentDelete(relPath: string): Promise<void>;
+  /** 列出本机附件目录里的全部文件（relPath）；未提供时不做孤立附件清理 */
+  attachmentList?(): Promise<string[]>;
   attachmentReveal(relPath: string): Promise<void>;
 
   secretSet(key: string, value: string): Promise<void>;

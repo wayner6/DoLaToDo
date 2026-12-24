@@ -23,6 +23,7 @@ import {
   ensureDefaultList,
   isValidAppBadgeMode,
   isValidMyDayRolloverMode,
+  isExpiredTrash,
   isValidWeekStartsOn,
   newDeviceId,
   normalizeDesktopWidgetSettings,
@@ -30,6 +31,7 @@ import {
   preserveUnknownTopLevelFields,
   repairOrphans,
   resolveProfile,
+  scrubPurgedTask,
   uid,
   type DB,
   type ListTheme,
@@ -44,6 +46,10 @@ import {
   type TaskReminder,
   type TaskTimeblock,
 } from "../domain/model";
+import {
+  planAttachmentCleanup,
+  referencedAttachments,
+} from "../domain/attachments";
 import { completeTaskInDb } from "../domain/completion";
 import { planCsvImport, tasksToCsv } from "../domain/csv";
 import { anchorAfterDateChange } from "../domain/recurrence";
@@ -58,10 +64,13 @@ import {
 } from "../domain/schedule";
 import { mergeDB } from "../sync/merge";
 import {
+  SyncEncryptionError,
   doSyncWith,
   resolveDataUrl,
   validateDB,
+  type EncryptionIssue,
   type SyncConfig,
+  type SyncOptions,
 } from "../sync/syncClient";
 import {
   defaultCollapsedSections,
@@ -73,6 +82,8 @@ import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
 const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";
 const UPLOADED_KEY = "mht-uploaded-attachments";
+const ORPHANS_KEY = "mht-orphan-attachments";
+const ATTACHMENT_SCAN_INTERVAL = 24 * 3600_000;
 
 export type DialogKind = "sync" | "migration" | "agent" | null;
 
@@ -92,6 +103,8 @@ export interface SyncStatus {
   running: boolean;
   message: string | null;
   error: string | null;
+  /** 本机加密设置与远端不一致，需要用户在同步设置里处理 */
+  encryptionIssue?: EncryptionIssue;
 }
 
 export interface LoadErrorState {
@@ -211,6 +224,11 @@ export interface StoreState {
   importCsv: (path: string, options?: { skipDuplicates?: boolean }) => Promise<number>;
 
   syncNow: () => Promise<void>;
+  /**
+   * 按用户在同步设置里选的加密开关和口令同步。与远端或本机现状不同时，自动判断是
+   * 改远端（开启、关闭、换口令）还是只让本机跟上远端。成功后才保存新设置和口令。
+   */
+  syncWithEncryption: (encrypt: boolean, passphrase: string) => Promise<void>;
   replaceDb: (db: DB) => void;
   flushSave: () => Promise<void>;
 }
@@ -335,6 +353,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
   let pendingPersistDb: DB | null = null;
   let persistDraining = false;
   let persistChain: Promise<void> = Promise.resolve();
+  let lastAttachmentScan = 0;
 
   const kvGetSafe = async (key: string): Promise<string | null> => {
     try {
@@ -556,6 +575,186 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }
       return { ...next, lists, groups, tasks, shared };
     };
+
+    /** 每天最多扫描一次本机附件目录，删除孤立超过宽限期的文件；远端文件不动 */
+    const cleanupAttachments = async () => {
+      const now = nowMs();
+      if (!adapter.attachmentList || !get().ready || get().loadError) return;
+      if (now - lastAttachmentScan < ATTACHMENT_SCAN_INTERVAL) return;
+      lastAttachmentScan = now;
+      try {
+        const files = await adapter.attachmentList();
+        const plan = planAttachmentCleanup(
+          files,
+          get().db,
+          await kvGetSafe(ORPHANS_KEY),
+          now,
+        );
+        for (const relPath of plan.expired) {
+          // 扫描期间可能同步或恢复了数据，删除前再核对一次
+          if (!get().ready || referencedAttachments(get().db).has(relPath)) continue;
+          await adapter.attachmentDelete(relPath);
+          log.info("Removed orphan attachment", { relPath });
+        }
+        await kvSetSafe(ORPHANS_KEY, JSON.stringify(plan.pending));
+      } catch (err) {
+        log.warn("Attachment cleanup failed (non-fatal)", {
+          error: formatLogError(err),
+        });
+      }
+    };
+
+    interface EncryptionPlan {
+      encrypt: boolean;
+      passphrase: string;
+      /** 需要改变远端加密方式时返回当前口令，否则返回 undefined */
+      resolve: (storedPassphrase: string) => SyncOptions["changeEncryption"];
+    }
+
+    const runSync = async (plan?: EncryptionPlan): Promise<void> => {
+      // 防止前台刷新与系统后台任务并发同步：在首次 await 之前同步占位。
+      if (get().sync.running) return;
+      const db = get().db;
+      const s = db.settings;
+      if (!s.webdavUrl || !s.webdavUser) {
+        set({
+          sync: {
+            running: false,
+            message: null,
+            error: t("sync.fillRequired"),
+          },
+        });
+        return;
+      }
+      if (autoSyncTimer) {
+        clearTimeout(autoSyncTimer);
+        autoSyncTimer = null;
+      }
+      pendingAutoSync = false;
+      set({ sync: { running: true, message: null, error: null } });
+      try {
+        const password = (await adapter.secretGet("webdav-password")) ?? "";
+        const stored =
+          plan || s.webdavEncrypt
+            ? ((await adapter.secretGet("sync-passphrase")) ?? "")
+            : "";
+        const cfg: SyncConfig = {
+          url: s.webdavUrl,
+          user: s.webdavUser,
+          password,
+          encrypt: plan ? plan.encrypt : Boolean(s.webdavEncrypt),
+          passphrase: plan ? plan.passphrase : stored,
+        };
+        // 兼容旧版：若本地曾配置过头像/昵称/副标题但尚未写入 shared.profile，以极小时间戳补入，确保远端无资料时能上传、远端已有较新资料时自动让位
+        const localForSync: DB =
+          !db.shared?.[SHARED_PROFILE_KEY] &&
+          (s.avatar?.relPath || s.profileName?.trim() || s.profileSubtitle?.trim())
+            ? {
+                ...db,
+                shared: {
+                  ...db.shared,
+                  [SHARED_PROFILE_KEY]: {
+                    value: {
+                      name: s.profileName?.trim() || undefined,
+                      subtitle: s.profileSubtitle?.trim() || undefined,
+                      avatar: s.avatar,
+                    } satisfies SharedProfile,
+                    updatedAt: 1,
+                    updatedBy: db.deviceId,
+                  },
+                },
+              }
+            : db;
+
+        const outcome = await doSyncWith(localForSync, cfg, adapter, {
+          changeEncryption: plan?.resolve(stored),
+        });
+        // 远端确认写入后才保存口令；失败时本机设置和口令都保持原样
+        if (plan?.encrypt && plan.passphrase !== stored) {
+          await adapter.secretSet("sync-passphrase", plan.passphrase);
+        } else if (plan && !plan.encrypt && stored) {
+          await adapter.secretDelete("sync-passphrase");
+        }
+
+        // 附件：把本地已有、尚未上传的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
+        try {
+          const base = await remoteBase(s);
+          const uploadedRaw = (await kvGetSafe(UPLOADED_KEY)) ?? "{}";
+          let uploadedByBase: Record<string, string[]> = {};
+          try {
+            const parsed = JSON.parse(uploadedRaw) as unknown;
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              uploadedByBase = parsed as Record<string, string[]>;
+            }
+          } catch {
+            uploadedByBase = {};
+          }
+          const known = new Set(
+            Array.isArray(uploadedByBase[base]) ? uploadedByBase[base] : [],
+          );
+
+          for (const relPath of referencedAttachments(outcome.db)) {
+            if (known.has(relPath)) continue;
+            if (!(await adapter.attachmentExists(relPath))) continue;
+            const b64 = await adapter.attachmentRead(relPath);
+            const uploadRes = await adapter.webdavUploadBinary(
+              base + relPath,
+              cfg.user,
+              cfg.password,
+              b64,
+            );
+            if (uploadRes && uploadRes.status >= 200 && uploadRes.status < 300) {
+              known.add(relPath);
+            } else {
+              log.warn("Attachment upload returned non-2xx status", {
+                relPath,
+                status: uploadRes?.status,
+              });
+            }
+          }
+          uploadedByBase[base] = [...known];
+          await kvSetSafe(UPLOADED_KEY, JSON.stringify(uploadedByBase));
+        } catch (err) {
+          /* 附件同步失败不影响主数据 */
+          log.warn("Attachment sync failed (non-fatal)", {
+            error: formatLogError(err),
+          });
+        }
+
+        // 合并同步期间本地可能发生的新编辑与设置变更，避免旧快照覆盖最新本地状态
+        const latest = get().db;
+        const reconciled = mergeDB(latest, outcome.db).db;
+        const next: DB = {
+          ...reconciled,
+          settings: {
+            ...latest.settings,
+            ...(plan ? { webdavEncrypt: plan.encrypt } : {}),
+            lastSyncAt: Date.now(),
+          },
+        };
+        get().replaceDb(next);
+        set({
+          sync: { running: false, message: outcome.message, error: null },
+        });
+        void cleanupAttachments();
+        if (pendingAutoSync) {
+          pendingAutoSync = false;
+          scheduleAutoSync(get().db);
+        }
+      } catch (err) {
+        pendingAutoSync = false;
+        log.error("WebDAV sync failed", { error: formatLogError(err) });
+        set({
+          sync: {
+            running: false,
+            message: null,
+            error: err instanceof SyncEncryptionError ? err.message : String(err),
+            encryptionIssue:
+              err instanceof SyncEncryptionError ? err.issue : undefined,
+          },
+        });
+      }
+      };
 
     const commit = (fn: (db: DB) => DB, immediate = false) => {
       const prev = get().db;
@@ -780,6 +979,15 @@ export function createTodoStore(adapter: PlatformAdapter) {
             }
           }
 
+          // 清空到期的回收站内容和旧版本留下的「已彻底删除」内容。
+          // 不走 commit：刷新 updatedAt 会盖掉别的设备上较晚的恢复操作。
+          db = {
+            ...db,
+            tasks: db.tasks.map((t) =>
+              t.purged || isExpiredTrash(t) ? scrubPurgedTask(t) : t,
+            ),
+          };
+
           setActiveLocale(resolveLocale(db.settings.language));
           await kvSetSafe(DEVICE_KEY, db.deviceId);
           set({
@@ -789,6 +997,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             loadError: null,
           });
           await persist(db);
+          void cleanupAttachments();
 
           // 自动清理过期已完成任务（软删除，保证多端一致）
           const days = db.settings.autoPurgeCompletedDays;
@@ -1338,7 +1547,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           return {
             ...db,
             tasks: db.tasks.map((t) =>
-              t.id === id
+              t.id === id && !t.purged
                 ? {
                     ...t,
                     listId: validLists.has(t.listId) ? t.listId : DEFAULT_LIST_ID,
@@ -1355,10 +1564,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
       purgeTask: (id) => {
         const now = nowMs();
         updateTaskWith(id, (t, deviceId) => ({
-          ...t,
-          deletedAt: t.deletedAt ?? now,
-          purged: true,
-          ...touch(deviceId),
+          ...scrubPurgedTask({ ...t, deletedAt: t.deletedAt ?? now }),
+          ...touch(deviceId, t.updatedAt),
         }));
       },
 
@@ -1367,7 +1574,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           ...db,
           tasks: db.tasks.map((t) =>
             t.deletedAt && !t.purged
-              ? { ...t, purged: true, ...touch(db.deviceId) }
+              ? { ...scrubPurgedTask(t), ...touch(db.deviceId, t.updatedAt) }
               : t,
           ),
         }));
@@ -1860,151 +2067,24 @@ export function createTodoStore(adapter: PlatformAdapter) {
         return plan.added;
       },
 
-      syncNow: async () => {
-        // 防止前台刷新与系统后台任务并发同步：在首次 await 之前同步占位。
+      syncNow: () => runSync(),
+
+      syncWithEncryption: async (encrypt, passphrase) => {
         if (get().sync.running) return;
-        const db = get().db;
-        const s = db.settings;
-        if (!s.webdavUrl || !s.webdavUser) {
-          set({
-            sync: {
-              running: false,
-              message: null,
-              error: t("sync.fillRequired"),
-            },
-          });
-          return;
-        }
-        if (autoSyncTimer) {
-          clearTimeout(autoSyncTimer);
-          autoSyncTimer = null;
-        }
-        pendingAutoSync = false;
-        set({ sync: { running: true, message: null, error: null } });
-        try {
-          const password = (await adapter.secretGet("webdav-password")) ?? "";
-          const passphrase = s.webdavEncrypt
-            ? ((await adapter.secretGet("sync-passphrase")) ?? "")
-            : "";
-          const cfg: SyncConfig = {
-            url: s.webdavUrl,
-            user: s.webdavUser,
-            password,
-            encrypt: Boolean(s.webdavEncrypt),
-            passphrase,
-          };
-          // 兼容旧版：若本地曾配置过头像/昵称/副标题但尚未写入 shared.profile，以极小时间戳补入，确保远端无资料时能上传、远端已有较新资料时自动让位
-          const localForSync: DB =
-            !db.shared?.[SHARED_PROFILE_KEY] &&
-            (s.avatar?.relPath || s.profileName?.trim() || s.profileSubtitle?.trim())
-              ? {
-                  ...db,
-                  shared: {
-                    ...db.shared,
-                    [SHARED_PROFILE_KEY]: {
-                      value: {
-                        name: s.profileName?.trim() || undefined,
-                        subtitle: s.profileSubtitle?.trim() || undefined,
-                        avatar: s.avatar,
-                      } satisfies SharedProfile,
-                      updatedAt: 1,
-                      updatedBy: db.deviceId,
-                    },
-                  },
-                }
-              : db;
-
-          const outcome = await doSyncWith(localForSync, cfg, adapter);
-
-          // 附件：把本地已有、尚未上传的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
-          try {
-            const base = await remoteBase(s);
-            const uploadedRaw = (await kvGetSafe(UPLOADED_KEY)) ?? "{}";
-            let uploadedByBase: Record<string, string[]> = {};
-            try {
-              const parsed = JSON.parse(uploadedRaw) as unknown;
-              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                uploadedByBase = parsed as Record<string, string[]>;
-              }
-            } catch {
-              uploadedByBase = {};
-            }
-            const known = new Set(
-              Array.isArray(uploadedByBase[base]) ? uploadedByBase[base] : [],
-            );
-            const files = new Map<string, string>();
-            for (const t of outcome.db.tasks) {
-              for (const a of t.attachments ?? []) {
-                if (!a.deletedAt) files.set(a.relPath, a.relPath);
-              }
-            }
-            for (const list of outcome.db.lists) {
-              if (list.theme?.image?.relPath) {
-                files.set(list.theme.image.relPath, list.theme.image.relPath);
-              }
-            }
-            for (const entry of Object.values(outcome.db.shared ?? {})) {
-              const val = entry?.value as
-                | (ListTheme & SharedProfile)
-                | undefined;
-              if (val?.image?.relPath) {
-                files.set(val.image.relPath, val.image.relPath);
-              }
-              if (val?.avatar?.relPath) {
-                files.set(val.avatar.relPath, val.avatar.relPath);
-              }
-            }
-
-            for (const relPath of files.keys()) {
-              if (known.has(relPath)) continue;
-              if (!(await adapter.attachmentExists(relPath))) continue;
-              const b64 = await adapter.attachmentRead(relPath);
-              const uploadRes = await adapter.webdavUploadBinary(
-                base + relPath,
-                cfg.user,
-                cfg.password,
-                b64,
-              );
-              if (uploadRes && uploadRes.status >= 200 && uploadRes.status < 300) {
-                known.add(relPath);
-              } else {
-                log.warn("Attachment upload returned non-2xx status", {
-                  relPath,
-                  status: uploadRes?.status,
-                });
-              }
-            }
-            uploadedByBase[base] = [...known];
-            await kvSetSafe(UPLOADED_KEY, JSON.stringify(uploadedByBase));
-          } catch (err) {
-            /* 附件同步失败不影响主数据 */
-            log.warn("Attachment sync failed (non-fatal)", {
-              error: formatLogError(err),
-            });
-          }
-
-          // 合并同步期间本地可能发生的新编辑与设置变更，避免旧快照覆盖最新本地状态
-          const latest = get().db;
-          const reconciled = mergeDB(latest, outcome.db).db;
-          const next: DB = {
-            ...reconciled,
-            settings: { ...latest.settings, lastSyncAt: Date.now() },
-          };
-          get().replaceDb(next);
-          set({
-            sync: { running: false, message: outcome.message, error: null },
-          });
-          if (pendingAutoSync) {
-            pendingAutoSync = false;
-            scheduleAutoSync(get().db);
-          }
-        } catch (err) {
-          pendingAutoSync = false;
-          log.error("WebDAV sync failed", { error: formatLogError(err) });
-          set({
-            sync: { running: false, message: null, error: String(err) },
-          });
-        }
+        const issue = get().sync.encryptionIssue;
+        const wasEncrypted = Boolean(get().db.settings.webdavEncrypt);
+        // 远端已加密或换了口令、或远端已是明文而本机也要关闭：只更新本机，不改远端
+        const adopt = encrypt
+          ? issue === "remote_encrypted" || issue === "wrong_passphrase"
+          : issue === "remote_plain";
+        await runSync({
+          encrypt,
+          passphrase,
+          resolve: (stored) =>
+            adopt || (encrypt === wasEncrypted && (!encrypt || (passphrase === stored && !issue)))
+              ? undefined
+              : { oldPassphrase: stored || passphrase },
+        });
       },
 
       replaceDb: (db) => {

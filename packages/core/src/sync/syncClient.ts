@@ -1,6 +1,7 @@
 import type { SyncTransport } from "../store/adapter";
 import { t } from "../i18n";
-import { createLogger } from "../logging/logger";
+import { createLogger, formatLogError } from "../logging/logger";
+import { MHT1_MAGIC } from "./cryptoSpec";
 import { fingerprint, mergeDB } from "./merge";
 import { CURRENT_SCHEMA_VERSION, type DB } from "../domain/model";
 
@@ -50,25 +51,69 @@ export function resolveTestUrl(folderOrFile: string): string {
   return trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
 }
 
+/** 本机加密设置与远端数据对不上，需要用户处理；此时不会写远端 */
+export type EncryptionIssue = "remote_encrypted" | "remote_plain" | "wrong_passphrase";
+
+export class SyncEncryptionError extends Error {
+  constructor(readonly issue: EncryptionIssue) {
+    super(
+      t(
+        issue === "remote_encrypted"
+          ? "sync.issueRemoteEncrypted"
+          : issue === "remote_plain"
+            ? "sync.issueRemotePlain"
+            : "sync.issueWrongPassphrase",
+      ),
+    );
+    this.name = "SyncEncryptionError";
+  }
+}
+
+/** 密文是 Base64("MHT1" + ...)，解码开头几个字节核对魔数 */
+function isMht1Payload(text: string): boolean {
+  if (!/^[A-Za-z0-9+/\s]+=*\s*$/.test(text)) return false;
+  try {
+    return atob(text.slice(0, 8)).startsWith(MHT1_MAGIC);
+  } catch {
+    return false;
+  }
+}
+
 async function decodeRemote(
   body: string,
   cfg: SyncConfig,
   transport: SyncTransport,
+  change?: EncryptionChange,
 ): Promise<DB> {
-  let text = body.trim();
+  const text = body.trim();
+  let plain: unknown;
   try {
-    return JSON.parse(text) as DB;
+    plain = JSON.parse(text);
   } catch {
-    if (!cfg.passphrase) {
-      throw new Error(t("sync.errEncryptedNeedsPass"));
+    // 既不是明文也不是本应用的密文：当作损坏处理，绝不覆盖远端
+    if (!isMht1Payload(text)) throw new Error(t("sync.errCorruptRemote"));
+    if (!cfg.encrypt && !change) throw new SyncEncryptionError("remote_encrypted");
+    const candidates = [change?.oldPassphrase, cfg.passphrase].filter(
+      (p, index, all): p is string => Boolean(p) && all.indexOf(p) === index,
+    );
+    for (const passphrase of candidates) {
+      let decrypted: string;
+      try {
+        decrypted = await transport.cryptoDecrypt(passphrase, text);
+      } catch (err) {
+        syncLog.debug("Decrypt attempt failed", { error: formatLogError(err) });
+        continue;
+      }
+      try {
+        return JSON.parse(decrypted) as DB;
+      } catch {
+        throw new Error(t("sync.errInvalidDecrypted"));
+      }
     }
-    text = await transport.cryptoDecrypt(cfg.passphrase, text);
-    try {
-      return JSON.parse(text) as DB;
-    } catch {
-      throw new Error(t("sync.errInvalidDecrypted"));
-    }
+    throw new SyncEncryptionError("wrong_passphrase");
   }
+  if (cfg.encrypt && !change) throw new SyncEncryptionError("remote_plain");
+  return plain as DB;
 }
 
 export function validateDB(value: unknown): DB {
@@ -90,7 +135,14 @@ export function validateDB(value: unknown): DB {
   return db as DB;
 }
 
+/** 改变远端加密方式（开启、关闭、换口令）：cfg 是目标状态，这里给出当前远端可能用的口令 */
+export interface EncryptionChange {
+  oldPassphrase?: string;
+}
+
 export interface SyncOptions {
+  /** 指定后，即使内容没有变化也按 cfg 重新上传 */
+  changeEncryption?: EncryptionChange;
   /** 无头客户端（如 agent-bridge）合并时保留远端 settings 与 deviceId */
   preserveRemoteSettings?: boolean;
   /** HTTP 412 冲突最大重试次数（默认 2） */
@@ -123,7 +175,7 @@ export async function doSyncWith(
 
   let remote: DB | null = null;
   if (download?.body) {
-    remote = validateDB(await decodeRemote(download.body, cfg, transport));
+    remote = validateDB(await decodeRemote(download.body, cfg, transport, options?.changeEncryption));
   }
 
   const applyMerge = (current: DB, incoming: DB): DB => {
@@ -141,7 +193,10 @@ export async function doSyncWith(
   let merged = remote ? applyMerge(local, remote) : local;
   const remoteFingerprint = remote ? fingerprint(remote) : "";
 
-  const needsUpload = !remote || fingerprint(merged) !== remoteFingerprint;
+  const needsUpload =
+    !remote ||
+    Boolean(options?.changeEncryption) ||
+    fingerprint(merged) !== remoteFingerprint;
   if (!needsUpload) {
     return {
       db: merged,
@@ -181,7 +236,7 @@ export async function doSyncWith(
     attempt += 1;
     const again = await transport.webdavDownload(url, cfg.user, cfg.password);
     if (again?.body) {
-      const latest = validateDB(await decodeRemote(again.body, cfg, transport));
+      const latest = validateDB(await decodeRemote(again.body, cfg, transport, options?.changeEncryption));
       merged = applyMerge(merged, latest);
     }
     etag = again?.etag;

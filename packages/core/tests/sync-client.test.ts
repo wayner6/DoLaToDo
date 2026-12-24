@@ -23,12 +23,18 @@ function makeCfg(over: Partial<SyncConfig> = {}): SyncConfig {
   };
 }
 
+/** 与真实密文一样以 Base64("MHT1"...) 开头，内容不真正加密 */
+function enc(plain: string): string {
+  return btoa(`MHT1${encodeURIComponent(plain)}`);
+}
+
 function makeTransport(over: Partial<SyncTransport> = {}): SyncTransport {
   return {
-    cryptoEncrypt: vi.fn(async (_pass, plain) => `ENC:${plain}`),
+    cryptoEncrypt: vi.fn(async (_pass, plain) => enc(plain)),
     cryptoDecrypt: vi.fn(async (_pass, cipher) => {
-      if (!cipher.startsWith("ENC:")) throw new Error("bad cipher");
-      return cipher.slice(4);
+      const raw = atob(cipher);
+      if (!raw.startsWith("MHT1")) throw new Error("bad cipher");
+      return decodeURIComponent(raw.slice(4));
     }),
     webdavTest: vi.fn(async () => ({ status: 200 })),
     webdavDownload: vi.fn(async (): Promise<WebdavDownloadResult | null> => null),
@@ -227,7 +233,7 @@ describe("doSyncWith", () => {
 
     const transport = makeTransport({
       webdavDownload: vi.fn(async () => ({
-        body: `ENC:${JSON.stringify(remote)}`,
+        body: enc(JSON.stringify(remote)),
         etag: '"enc-1"',
       })),
     });
@@ -240,7 +246,7 @@ describe("doSyncWith", () => {
 
     expect(transport.cryptoDecrypt).toHaveBeenCalledWith(
       "my-secret-passphrase",
-      `ENC:${JSON.stringify(remote)}`,
+      enc(JSON.stringify(remote)),
     );
     expect(transport.cryptoEncrypt).toHaveBeenCalledWith(
       "my-secret-passphrase",
@@ -250,7 +256,7 @@ describe("doSyncWith", () => {
       expect.any(String),
       "alice",
       "secret",
-      expect.stringMatching(/^ENC:/),
+      expect.stringMatching(/^TUhUM/),
       '"enc-1"',
     );
     expect(outcome.uploaded).toBe(true);
@@ -261,20 +267,20 @@ describe("doSyncWith", () => {
     setActiveLocale("en");
     const transport = makeTransport({
       webdavDownload: vi.fn(async () => ({
-        body: "MHT1_NOT_PLAIN_JSON",
+        body: enc("{}"),
         etag: '"e1"',
       })),
     });
 
     await expect(
       doSyncWith(createDB("dev_a"), makeCfg({ encrypt: false }), transport),
-    ).rejects.toThrow(t("sync.errEncryptedNeedsPass"));
+    ).rejects.toThrow(t("sync.issueRemoteEncrypted"));
   });
 
   it("解密后不是合法 JSON 或缺少 lists/tasks 字段时拒绝同步", async () => {
     setActiveLocale("en");
     const badDecryptTransport = makeTransport({
-      webdavDownload: vi.fn(async () => ({ body: "ENC:not-json", etag: '"e1"' })),
+      webdavDownload: vi.fn(async () => ({ body: enc("not-json"), etag: '"e1"' })),
     });
     await expect(
       doSyncWith(

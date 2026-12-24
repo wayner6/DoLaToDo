@@ -1046,6 +1046,44 @@ export function taskPriority(
   return task.importance === "high" ? 3 : 0;
 }
 
+/**
+ * 彻底删除：只留下防止多端复活所需的字段，清空标题、备注、步骤、附件等全部内容。
+ * 不改 updatedAt；已清空的任务原样返回，避免同步时反复产生变化。
+ */
+export function scrubPurgedTask(task: Task): Task {
+  const clean: Task = {
+    id: task.id,
+    listId: task.listId,
+    title: "",
+    kind: "todo",
+    completed: false,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    updatedBy: task.updatedBy,
+    deletedAt: task.deletedAt ?? task.updatedAt,
+    purged: true,
+    importance: "normal",
+    steps: [],
+    attachments: [],
+    order: task.order,
+    orderUpdatedAt: task.orderUpdatedAt,
+    orderUpdatedBy: task.orderUpdatedBy,
+    // 外部导入靠它去重，保留后再次导入不会把已删除的任务带回来
+    sourceId: task.sourceId,
+  };
+  const isClean = Object.entries(task).every(
+    ([key, value]) =>
+      value === undefined ||
+      JSON.stringify(value) === JSON.stringify(clean[key as keyof Task]),
+  );
+  return isClean ? task : clean;
+}
+
+/** 回收站里超过保留期的任务：列表里已经看不到，内容也应清空 */
+export function isExpiredTrash(task: Task, now = Date.now()): boolean {
+  return Boolean(task.deletedAt) && now - task.deletedAt! > TRASH_RETENTION_MS;
+}
+
 /** 回收站中的任务（软删除 30 天内且未被彻底清除，按删除时间倒序） */
 export function trashedTasks(db: DB, now = Date.now()): Task[] {
   return db.tasks

@@ -13,6 +13,7 @@ export const tauriAdapter: PlatformAdapter = {
   attachmentSave: (relPath, base64) => api.attachmentSave(relPath, base64),
   attachmentExists: (relPath) => api.attachmentExists(relPath),
   attachmentDelete: (relPath) => api.attachmentDelete(relPath),
+  attachmentList: () => api.attachmentList(),
   attachmentReveal: (relPath) => api.attachmentReveal(relPath),
 
   secretSet: (key, value) => api.secretSet(key, value),

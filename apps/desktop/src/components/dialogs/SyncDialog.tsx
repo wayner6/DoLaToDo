@@ -60,7 +60,7 @@ export function SyncDialog() {
   const db = useStore((s) => s.db);
   const openDialog = useStore((s) => s.openDialog);
   const updateSettings = useStore((s) => s.updateSettings);
-  const syncNow = useStore((s) => s.syncNow);
+  const syncWithEncryption = useStore((s) => s.syncWithEncryption);
   const sync = useStore((s) => s.sync);
 
   const [provider, setProvider] = useState<ProviderId>(() =>
@@ -75,6 +75,15 @@ export function SyncDialog() {
   const [testResult, setTestResult] = useState<
     { ok: boolean; text: string } | null
   >(null);
+
+  const issue = sync.encryptionIssue;
+  useEffect(() => {
+    // 其他设备已开启加密或换了口令：直接露出口令输入框
+    if (issue === "remote_encrypted" || issue === "wrong_passphrase") {
+      setEncrypt(true);
+      setPassphrase("");
+    }
+  }, [issue]);
 
   useEffect(() => {
     (async () => {
@@ -165,11 +174,9 @@ export function SyncDialog() {
       updateSettings({
         webdavUrl: url.trim(),
         webdavUser: user.trim(),
-        webdavEncrypt: encrypt,
       });
       await api.secretSet("webdav-password", password);
-      if (encrypt) await api.secretSet("sync-passphrase", passphrase);
-      await syncNow();
+      await syncWithEncryption(encrypt, passphrase);
     } catch (err) {
       setTestResult({ ok: false, text: String(err) });
     }
@@ -178,6 +185,15 @@ export function SyncDialog() {
   const lastSyncAt = db.settings.lastSyncAt
     ? new Date(db.settings.lastSyncAt).toLocaleString(locale)
     : null;
+
+  const submitLabel: MessageKey =
+    issue === "remote_plain"
+      ? encrypt
+        ? "sync.encryptRemoteNow"
+        : "sync.turnOffLocal"
+      : issue && encrypt
+        ? "sync.unlockAndSync"
+        : "sync.saveAndSync";
 
   const statusNode = (() => {
     if (testResult) {
@@ -252,7 +268,7 @@ export function SyncDialog() {
             disabled={sync.running}
           >
             {sync.running ? <span className="spinner" /> : <SyncIcon size={14} />}
-            {t("sync.saveAndSync")}
+            {t(submitLabel)}
           </button>
         </>
       }
@@ -307,8 +323,8 @@ export function SyncDialog() {
       </div>
 
       {/* 端到端加密暂时隐藏（原生模块就绪前不开放）；
-          仅当历史设置已开启时展示，便于用户关闭。 */}
-      {db.settings.webdavEncrypt ? (
+          仅当本机已开启、或远端已被其他设备加密时展示，便于解锁、换口令或关闭。 */}
+      {db.settings.webdavEncrypt || issue || encrypt ? (
         <>
           <div className="dialog-toggle-row">
             <div className="dialog-toggle-label">
@@ -335,6 +351,7 @@ export function SyncDialog() {
               />
             </div>
           ) : null}
+          <p className="settings-row-desc">{t("sync.encryptScope")}</p>
         </>
       ) : null}
 

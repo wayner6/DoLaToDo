@@ -132,6 +132,7 @@ export const api = {
     invoke<boolean>("attachment_exists", { relPath }),
   attachmentDelete: (relPath: string) =>
     invoke<void>("attachment_delete", { relPath }),
+  attachmentList: () => invoke<string[]>("attachment_list"),
   attachmentReveal: (relPath: string) =>
     invoke<void>("attachment_reveal", { relPath }),
 

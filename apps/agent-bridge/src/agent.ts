@@ -74,7 +74,8 @@ function mapSyncError(error: unknown, url: string): BridgeError {
     );
   }
   if (
-    matchesMessage(message, "sync.errEncryptedNeedsPass") ||
+    matchesMessage(message, "sync.issueRemoteEncrypted") ||
+    matchesMessage(message, "sync.errCorruptRemote") ||
     matchesMessage(message, "sync.errInvalidDecrypted") ||
     matchesMessage(message, "sync.errInvalidCipher")
   ) {

@@ -3,6 +3,9 @@ import {
   createTodoStore,
   DEFAULT_LIST_ID,
   doSyncWith,
+  fingerprint,
+  prepareBackupRestore,
+  TRASH_RETENTION_MS,
   type DB,
   type PlatformAdapter,
   type SyncConfig,
@@ -667,6 +670,98 @@ describe("Dual-device + in-memory WebDAV sync fuzz & conflict tests", () => {
       for (const task of dbA.tasks.filter((t) => !t.deletedAt)) {
         expect(activeListIds.has(task.listId), `seed ${seed} orphan task`).toBe(true);
       }
+    }
+  }, 30_000);
+
+  it("complete / uncomplete / trash / purge / backup restore converge on 3 devices", async () => {
+    for (let seed = 1; seed <= 120; seed++) {
+      vi.setSystemTime(BASE_TIME + seed * 10_000_000);
+      const rand = mulberry32(seed * 104729 + 3);
+      const server = new MemoryWebdavServer({ weakEtags: seed % 2 === 0 });
+      const devices = await Promise.all(
+        [30, -30, 0].map(async (minutes, i) => {
+          const dev = makeDevice(`dev_${i}`, server);
+          await dev.store.getState().init();
+          return { ...dev, offset: minutes * 60_000, backup: null as DB | null };
+        }),
+      );
+      const at = async (d: (typeof devices)[number], fn: () => unknown) => {
+        const current = Date.now();
+        vi.setSystemTime(current + d.offset);
+        await fn();
+        vi.setSystemTime(current + 1_000);
+      };
+      const sync = (d: (typeof devices)[number]) =>
+        at(d, async () => {
+          const res = await doSyncWith(d.store.getState().db, cfg, d.adapter);
+          d.store.setState({ db: res.db });
+        });
+      const any = <T>(items: T[]): T | undefined => items[Math.floor(rand() * items.length)];
+
+      let expired = false;
+      for (let step = 0; step < 60; step++) {
+        const d = any(devices)!;
+        const st = d.store.getState();
+        const live = st.db.tasks.filter((t) => !t.deletedAt);
+        const trash = st.db.tasks.filter((t) => t.deletedAt && !t.purged);
+        const op = rand();
+        if (op < 0.2) {
+          await at(d, () => {
+            const id = st.addTask({
+              listId: DEFAULT_LIST_ID,
+              title: `T${step}`,
+              dueDate: "2025-10-09",
+              recurrence: rand() < 0.6 ? { freq: "daily", interval: 1 } : undefined,
+            })!;
+            st.addStep(id, "secret");
+          });
+        } else if (op < 0.4) {
+          const t = any(live);
+          if (t) await at(d, () => st.toggleComplete(t.id));
+        } else if (op < 0.45) {
+          await at(d, () => st.batchComplete(live.slice(0, 3).map((t) => t.id), true));
+        } else if (op < 0.53) {
+          const t = any(live);
+          if (t) await at(d, () => (rand() < 0.5 ? st.addStep(t.id, `S${step}`) : st.updateTask(t.id, { notes: `N${step}` })));
+        } else if (op < 0.62) {
+          const t = any(live);
+          if (t) await at(d, () => st.deleteTask(t.id));
+        } else if (op < 0.67) {
+          const t = any(trash);
+          if (t) await at(d, () => st.restoreTask(t.id));
+        } else if (op < 0.72) {
+          const t = any(trash);
+          if (t) await at(d, () => st.purgeTask(t.id));
+        } else if (op < 0.74) {
+          await at(d, () => st.emptyTrash());
+        } else if (op < 0.77) {
+          d.backup = structuredClone(st.db);
+        } else if (op < 0.79) {
+          const backup = d.backup;
+          if (backup) await at(d, () => st.replaceDb(prepareBackupRestore(st.db, backup).db));
+        } else if (op < 0.8 && !expired) {
+          // 回收站到期，触发自动清空。只跳一次：累计超过 60 天会让删除记录本身过期
+          expired = true;
+          vi.setSystemTime(Date.now() + TRASH_RETENTION_MS + 1);
+        } else {
+          await sync(d);
+        }
+      }
+      for (let round = 0; round < 3; round++) for (const d of devices) await sync(d);
+      const version = server.version;
+      for (const d of devices) await sync(d);
+      expect(server.version, `seed ${seed} extra upload`).toBe(version);
+      const [a, b, c] = devices.map((d) => fingerprint(d.store.getState().db));
+      expect(b, `seed ${seed}`).toBe(a);
+      expect(c, `seed ${seed}`).toBe(a);
+      for (const t of devices[0].store.getState().db.tasks) {
+        if (!t.purged) continue;
+        expect([t.title, t.notes, t.steps]).toEqual(["", undefined, []]);
+      }
+      const keys = devices[0].store.getState().db.tasks
+        .filter((t) => !t.deletedAt && t.occurrenceKey)
+        .map((t) => t.occurrenceKey);
+      expect(new Set(keys).size, `seed ${seed} duplicate occurrence`).toBe(keys.length);
     }
   }, 30_000);
 });

@@ -629,6 +629,30 @@ pub fn attachment_delete(app: AppHandle, rel_path: String) -> Result<(), String>
     Ok(())
 }
 
+fn list_attachments_in_dir(dir: &Path) -> Result<Vec<String>, String> {
+    let attachments = dir.join("attachments");
+    if !attachments.try_exists().map_err(|e| e.to_string())? {
+        return Ok(Vec::new());
+    }
+    let mut files = Vec::new();
+    for entry in fs::read_dir(attachments).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if !entry.file_type().map_err(|e| e.to_string())?.is_file() {
+            continue;
+        }
+        if let Some(name) = entry.file_name().to_str() {
+            files.push(format!("attachments/{name}"));
+        }
+    }
+    Ok(files)
+}
+
+/// 列出本机附件目录中的文件，供前端找出不再被引用的附件
+#[tauri::command]
+pub fn attachment_list(app: AppHandle) -> Result<Vec<String>, String> {
+    list_attachments_in_dir(&data_dir(&app)?)
+}
+
 #[tauri::command]
 pub fn attachment_reveal(app: AppHandle, rel_path: String) -> Result<(), String> {
     let p = safe_attachment_path(&app, &rel_path)?;
@@ -884,6 +908,19 @@ mod tests {
             assert!(Path::new(&corrupt_path).exists());
             assert_eq!(fs::read_to_string(&corrupt_path).unwrap(), raw);
         }
+    }
+
+    #[test]
+    fn list_attachments_returns_only_files_and_tolerates_missing_dir() {
+        let dir = TempDir::new("list_attachments");
+        assert!(list_attachments_in_dir(dir.path()).unwrap().is_empty());
+        let attachments = dir.path().join("attachments");
+        fs::create_dir_all(attachments.join("nested")).unwrap();
+        fs::write(attachments.join("a.png"), "x").unwrap();
+        assert_eq!(
+            list_attachments_in_dir(dir.path()).unwrap(),
+            vec!["attachments/a.png".to_string()]
+        );
     }
 
     #[test]

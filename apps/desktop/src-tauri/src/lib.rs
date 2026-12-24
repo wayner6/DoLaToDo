@@ -922,6 +922,7 @@ pub fn run() {
             storage::attachment_read,
             storage::attachment_exists,
             storage::attachment_delete,
+            storage::attachment_list,
             storage::attachment_reveal,
             secret::secret_set,
             secret::secret_get,

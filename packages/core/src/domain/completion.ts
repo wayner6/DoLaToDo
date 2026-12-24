@@ -1,4 +1,4 @@
-import type { DB, Task } from "./model";
+import { scrubPurgedTask, type DB, type Task } from "./model";
 import { dateToISO } from "./dates";
 import { buildNextTask, nextDateForTask } from "./recurrence";
 import { isEventTask } from "./schedule";
@@ -63,13 +63,14 @@ export function completeTaskInDb(
     ? db.tasks.find((t) => t.occurrenceKey === key && t.id !== id && isUntouchedOccurrence(t))
     : undefined;
   // 直接标记 purged：未改动过的实例没有可找回的内容，不必出现在回收站
-  const removedTask: Task | undefined = generated && {
-    ...generated,
-    deletedAt: now,
-    purged: true,
-    updatedAt: Math.max(now, generated.updatedAt + 1),
-    updatedBy: actorId,
-  };
+  const removedTask =
+    generated &&
+    scrubPurgedTask({
+      ...generated,
+      deletedAt: now,
+      updatedAt: Math.max(now, generated.updatedAt + 1),
+      updatedBy: actorId,
+    });
   return {
     db: {
       ...db,
