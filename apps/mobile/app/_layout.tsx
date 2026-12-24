@@ -36,6 +36,7 @@ import { syncBackgroundRegistration } from "../src/sync/backgroundSync";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 import { AppAlertHost } from "../src/components/AppAlertHost";
+import { UndoToast } from "../src/components/UndoToast";
 import {
   checkForMobileUpdate,
   showMobileUpdateAlert,
@@ -451,6 +452,7 @@ export default function RootLayout() {
             }}
           />
         </Stack>
+        <UndoToast />
         <AppAlertHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>

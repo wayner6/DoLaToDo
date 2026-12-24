@@ -51,6 +51,7 @@ import { TitleBar } from "./components/layout/TitleBar";
 import { TaskDetail } from "./components/task/TaskDetail";
 import { SettingsPage } from "./components/settings/SettingsPage";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
+import { UndoToast } from "./components/ui/UndoToast";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
 import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
 import { MigrationWizard } from "./components/dialogs/MigrationWizard";
@@ -394,6 +395,19 @@ export default function App() {
         target?.closest('input, textarea, select, [contenteditable="true"]'),
       );
       if (inEditable) return;
+
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "z"
+      ) {
+        const st = useStore.getState();
+        if (st.settingsOpen || st.dialog || st.confirm) return;
+        e.preventDefault();
+        st.undoLast();
+        return;
+      }
 
       if (!narrow && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
@@ -1162,6 +1176,7 @@ export default function App() {
         />
       ) : null}
       <ConfirmDialog />
+      <UndoToast />
 
       {availableUpdate && !updateBannerDismissed && !updateDialogOpen ? (
         <div className="update-toast-banner">

@@ -62,6 +62,7 @@ import {
   sanitizeTaskReminders,
   sanitizeTaskTimeblock,
 } from "../domain/schedule";
+import { applyUndo, captureUndo, type UndoPatch } from "../domain/undo";
 import { mergeDB } from "../sync/merge";
 import {
   SyncEncryptionError,
@@ -117,6 +118,28 @@ export const AUTO_SYNC_MAX_WAIT_MS = 30_000;
 const AUTO_SYNC_RETRY_BASE_MS = 30_000;
 const AUTO_SYNC_RETRY_MAX_MS = 30 * 60_000;
 
+export type UndoLabel =
+  | "undo.completed"
+  | "undo.reopened"
+  | "undo.deleted"
+  | "undo.moved"
+  | "undo.starred"
+  | "undo.rescheduled"
+  | "undo.listDeleted"
+  | "undo.groupDeleted";
+
+/** 操作后短暂显示的提示；undone 表示这次显示的是撤销结果 */
+export interface UndoNotice {
+  id: number;
+  label: UndoLabel;
+  count: number;
+  undone: boolean;
+}
+
+export const UNDO_NOTICE_MS = 6_000;
+const UNDO_LIMIT = 20;
+const SCHEDULE_FIELDS = ["startDate", "startTime", "dueDate", "dueTime", "isAllDay", "timeblock"];
+
 export interface LoadErrorState {
   kind: "read_error" | "corrupt" | "unsupported_schema";
   message: string;
@@ -133,6 +156,10 @@ export interface StoreState {
   saving: "idle" | "saving" | "saved" | "error";
   saveError: string | null;
   sync: SyncStatus;
+  undoNotice: UndoNotice | null;
+  /** 撤销最近一次可撤销的操作；没有时返回 false */
+  undoLast: () => boolean;
+  dismissUndoNotice: () => void;
   /** 本机有编辑还没有同步到远端 */
   syncPending: boolean;
   settingsOpen: boolean;
@@ -369,6 +396,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
   let syncFailures = 0;
   let nextAutoSyncAt = 0;
   let currentSync: Promise<void> | null = null;
+  const undoStack: { label: UndoLabel; patch: UndoPatch }[] = [];
+  let undoNoticeId = 0;
   let knownRemote: { key: string; state: RemoteState } | null = null;
   let initializing = false;
   let pendingPersistDb: DB | null = null;
@@ -571,11 +600,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
         tasks = bumpedTasks.map((t) => {
           const pt = prevTaskMap.get(t.id);
           if (!pt || pt === t) return t;
-          const nextSteps = enforceEntityListMonotonic(pt.steps ?? [], t.steps ?? []);
-          const nextAttachments = enforceEntityListMonotonic(
-            pt.attachments ?? [],
-            t.attachments ?? [],
-          );
+          const nextSteps =
+            t.steps && enforceEntityListMonotonic(pt.steps ?? [], t.steps);
+          const nextAttachments =
+            t.attachments &&
+            enforceEntityListMonotonic(pt.attachments ?? [], t.attachments);
           if (nextSteps !== t.steps || nextAttachments !== t.attachments) {
             return { ...t, steps: nextSteps, attachments: nextAttachments };
           }
@@ -850,6 +879,25 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }
     };
 
+    /** 执行一次用户操作并记下可撤销的改动；label 为 null 时照常执行、不记录 */
+    const undoable = (label: UndoLabel | null, run: () => void) => {
+      const before = get().db;
+      run();
+      const patch = label ? captureUndo(before, get().db) : null;
+      if (!label || !patch) return;
+      // 改日期的入口也会传入没有变化的日期，只有真的变了才提示
+      if (
+        label === "undo.rescheduled" &&
+        !patch.changed.some((c) => SCHEDULE_FIELDS.some((key) => key in c.fields))
+      ) {
+        return;
+      }
+      undoStack.push({ label, patch });
+      if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+      const tasks = patch.changed.filter((c) => c.kind === "tasks").length;
+      set({ undoNotice: { id: ++undoNoticeId, label, count: Math.max(1, tasks), undone: false } });
+    };
+
     const touch = (deviceId: string, prevUpdatedAt?: number) => ({
       updatedAt: monotonicBump(prevUpdatedAt, nowMs()),
       updatedBy: deviceId,
@@ -891,6 +939,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       saveError: null,
       sync: { running: false, message: null, error: null },
       syncPending: false,
+      undoNotice: null,
       settingsOpen: false,
       dialog: null,
       confirm: null,
@@ -1303,51 +1352,52 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }));
       },
 
-      deleteList: (id) => {
-        if (id === DEFAULT_LIST_ID) return;
-        const now = nowMs();
-        commit((d) => {
-          const moving = d.tasks
-            .filter((t) => t.listId === id && !t.deletedAt)
-            .sort((a, b) => a.order - b.order);
-          let nextOrder =
-            Math.max(
-              -1,
-              ...d.tasks
-                .filter((t) => t.listId === DEFAULT_LIST_ID && !t.deletedAt)
-                .map((t) => t.order),
-            ) + 1;
-          const movedOrders = new Map<string, number>();
-          for (const task of moving) movedOrders.set(task.id, nextOrder++);
+      deleteList: (id) =>
+        undoable("undo.listDeleted", () => {
+          if (id === DEFAULT_LIST_ID) return;
+          const now = nowMs();
+          commit((d) => {
+            const moving = d.tasks
+              .filter((t) => t.listId === id && !t.deletedAt)
+              .sort((a, b) => a.order - b.order);
+            let nextOrder =
+              Math.max(
+                -1,
+                ...d.tasks
+                  .filter((t) => t.listId === DEFAULT_LIST_ID && !t.deletedAt)
+                  .map((t) => t.order),
+              ) + 1;
+            const movedOrders = new Map<string, number>();
+            for (const task of moving) movedOrders.set(task.id, nextOrder++);
 
-          return {
-            ...d,
-            lists: d.lists.map((l) =>
-              l.id === id ? { ...l, deletedAt: now, ...touch(d.deviceId) } : l,
-            ),
-            tasks: d.tasks.map((t) =>
-              movedOrders.has(t.id)
-                ? {
-                    ...t,
-                    listId: DEFAULT_LIST_ID,
-                    order: movedOrders.get(t.id)!,
-                    ...touch(d.deviceId, t.updatedAt),
-                    ...touchOrder(d.deviceId, t),
-                  }
-                : t,
-            ),
-          };
-        });
-        if (get().view.type === "list" && (get().view as { id: string }).id === id) {
-          const first = activeLists(get().db)[0];
-          set({
-            view: first
-              ? { type: "list", id: first.id }
-              : { type: "smart", id: "all" },
-            selectedTaskId: null,
+            return {
+              ...d,
+              lists: d.lists.map((l) =>
+                l.id === id ? { ...l, deletedAt: now, ...touch(d.deviceId) } : l,
+              ),
+              tasks: d.tasks.map((t) =>
+                movedOrders.has(t.id)
+                  ? {
+                      ...t,
+                      listId: DEFAULT_LIST_ID,
+                      order: movedOrders.get(t.id)!,
+                      ...touch(d.deviceId, t.updatedAt),
+                      ...touchOrder(d.deviceId, t),
+                    }
+                  : t,
+              ),
+            };
           });
-        }
-      },
+          if (get().view.type === "list" && (get().view as { id: string }).id === id) {
+            const first = activeLists(get().db)[0];
+            set({
+              view: first
+                ? { type: "list", id: first.id }
+                : { type: "smart", id: "all" },
+              selectedTaskId: null,
+            });
+          }
+        }),
 
       reorganizeLists: (entries) => {
         const orderMap = new Map(entries.map((entry, index) => [entry.id, index]));
@@ -1424,47 +1474,48 @@ export function createTodoStore(adapter: PlatformAdapter) {
         });
       },
 
-      deleteGroup: (id) => {
-        const now = nowMs();
-        commit((d) => {
-          const moving = d.lists
-            .filter((l) => l.groupId === id && !l.deletedAt)
-            .sort((a, b) => a.order - b.order);
-          let nextOrder =
-            Math.max(
-              -1,
-              ...d.lists
-                .filter((l) => !l.deletedAt && !l.groupId)
-                .map((l) => l.order),
-            ) + 1;
-          const movedOrders = new Map<string, number>();
-          for (const list of moving) movedOrders.set(list.id, nextOrder++);
+      deleteGroup: (id) =>
+        undoable("undo.groupDeleted", () => {
+          const now = nowMs();
+          commit((d) => {
+            const moving = d.lists
+              .filter((l) => l.groupId === id && !l.deletedAt)
+              .sort((a, b) => a.order - b.order);
+            let nextOrder =
+              Math.max(
+                -1,
+                ...d.lists
+                  .filter((l) => !l.deletedAt && !l.groupId)
+                  .map((l) => l.order),
+              ) + 1;
+            const movedOrders = new Map<string, number>();
+            for (const list of moving) movedOrders.set(list.id, nextOrder++);
 
-          return {
-            ...d,
-            groups: d.groups.map((g) =>
-              g.id === id ? { ...g, deletedAt: now, ...touch(d.deviceId) } : g,
-            ),
-            lists: d.lists.map((l) =>
-              movedOrders.has(l.id)
-                ? {
-                    ...l,
-                    groupId: undefined,
-                    order: movedOrders.get(l.id)!,
-                    ...touch(d.deviceId, l.updatedAt),
-                    ...touchOrder(d.deviceId, l),
-                  }
-                : l,
-            ),
-            settings: {
-              ...d.settings,
-              collapsedGroups: (d.settings.collapsedGroups ?? []).filter(
-                (gid) => gid !== id,
+            return {
+              ...d,
+              groups: d.groups.map((g) =>
+                g.id === id ? { ...g, deletedAt: now, ...touch(d.deviceId) } : g,
               ),
-            },
-          };
-        });
-      },
+              lists: d.lists.map((l) =>
+                movedOrders.has(l.id)
+                  ? {
+                      ...l,
+                      groupId: undefined,
+                      order: movedOrders.get(l.id)!,
+                      ...touch(d.deviceId, l.updatedAt),
+                      ...touchOrder(d.deviceId, l),
+                    }
+                  : l,
+              ),
+              settings: {
+                ...d.settings,
+                collapsedGroups: (d.settings.collapsedGroups ?? []).filter(
+                  (gid) => gid !== id,
+                ),
+              },
+            };
+          });
+        }),
 
       toggleGroupCollapsed: (id) => {
         commit((db) => {
@@ -1547,51 +1598,52 @@ export function createTodoStore(adapter: PlatformAdapter) {
         return task.id;
       },
 
-      updateTask: (id, patch, options) => {
-        updateTaskWith(id, (t, deviceId) => {
-          // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成且不带时间块
-          const kind: TaskKind = isEventTask(t) ? "event" : "todo";
-          const merged =
-            kind === "event"
-              ? {
-                  ...t,
-                  ...patch,
-                  kind,
-                  completed: false,
-                  completedAt: undefined,
-                  timeblock: undefined,
-                }
-              : {
-                  ...t,
-                  ...patch,
-                  kind,
-                  timeblock:
-                    "timeblock" in patch
-                      ? sanitizeTaskTimeblock(patch.timeblock)
-                      : sanitizeTaskTimeblock(t.timeblock),
-                };
-          const touchesSchedule = (
-            [
-              "startDate",
-              "startTime",
-              "dueDate",
-              "dueTime",
-              "isAllDay",
-              "reminders",
-              "reminderAt",
-              "recurrence",
-            ] as const
-          ).some((key) => key in patch);
-          const next = touchesSchedule
-            ? { ...merged, ...normalizeTaskSchedule(merged, t, { kind }) }
-            : merged;
-          const anchored = anchorAfterDateChange(t, next, {
-            patchedRule: patch.recurrence,
-            keep: options?.keepRecurrenceAnchor,
+      updateTask: (id, patch, options) =>
+        undoable("dueDate" in patch || "startDate" in patch ? "undo.rescheduled" : null, () => {
+          updateTaskWith(id, (t, deviceId) => {
+            // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成且不带时间块
+            const kind: TaskKind = isEventTask(t) ? "event" : "todo";
+            const merged =
+              kind === "event"
+                ? {
+                    ...t,
+                    ...patch,
+                    kind,
+                    completed: false,
+                    completedAt: undefined,
+                    timeblock: undefined,
+                  }
+                : {
+                    ...t,
+                    ...patch,
+                    kind,
+                    timeblock:
+                      "timeblock" in patch
+                        ? sanitizeTaskTimeblock(patch.timeblock)
+                        : sanitizeTaskTimeblock(t.timeblock),
+                  };
+            const touchesSchedule = (
+              [
+                "startDate",
+                "startTime",
+                "dueDate",
+                "dueTime",
+                "isAllDay",
+                "reminders",
+                "reminderAt",
+                "recurrence",
+              ] as const
+            ).some((key) => key in patch);
+            const next = touchesSchedule
+              ? { ...merged, ...normalizeTaskSchedule(merged, t, { kind }) }
+              : merged;
+            const anchored = anchorAfterDateChange(t, next, {
+              patchedRule: patch.recurrence,
+              keep: options?.keepRecurrenceAnchor,
+            });
+            return { ...anchored, ...touch(deviceId) };
           });
-          return { ...anchored, ...touch(deviceId) };
-        });
-      },
+        }),
 
       toggleComplete: (id) => {
         const before = get().db;
@@ -1599,7 +1651,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
         // 日程没有完成语义，忽略完成切换
         if (!task || isEventTask(task)) return;
         const completing = !task.completed;
-        commit((db) => completeTaskInDb(db, id, completing, db.deviceId, nowMs()).db);
+        undoable(completing ? "undo.completed" : "undo.reopened", () =>
+          commit((db) => completeTaskInDb(db, id, completing, db.deviceId, nowMs()).db),
+        );
         adapter.onFeedback?.(
           completing ? "task-complete" : "task-uncomplete",
           before.settings,
@@ -1609,15 +1663,16 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }
       },
 
-      deleteTask: (id) => {
-        const now = nowMs();
-        updateTaskWith(id, (t, deviceId) => ({
-          ...t,
-          deletedAt: now,
-          ...touch(deviceId),
-        }));
-        if (get().selectedTaskId === id) set({ selectedTaskId: null });
-      },
+      deleteTask: (id) =>
+        undoable("undo.deleted", () => {
+          const now = nowMs();
+          updateTaskWith(id, (t, deviceId) => ({
+            ...t,
+            deletedAt: now,
+            ...touch(deviceId),
+          }));
+          if (get().selectedTaskId === id) set({ selectedTaskId: null });
+        }),
 
       restoreTask: (id) => {
         commit((db) => {
@@ -1660,83 +1715,87 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }));
       },
 
-      batchComplete: (ids, completed) => {
-        if (ids.length === 0) return;
-        const now = nowMs();
-        commit((db) =>
-          ids.reduce(
-            (acc, id) => completeTaskInDb(acc, id, completed, db.deviceId, now).db,
-            db,
-          ),
-        );
-      },
-
-      batchMoveToList: (ids, listId) => {
-        if (ids.length === 0) return;
-        const idSet = new Set(ids);
-        commit((db) => {
-          if (!db.lists.some((l) => l.id === listId && !l.deletedAt)) return db;
-          const active = activeTasks(db);
-          const moving = active
-            .filter((t) => idSet.has(t.id) && t.listId !== listId)
-            .sort((a, b) => a.order - b.order);
-          if (moving.length === 0) return db;
-          let order = active.reduce(
-            (max, t) => (t.listId === listId ? Math.max(max, t.order) : max),
-            -1,
+      batchComplete: (ids, completed) =>
+        undoable(completed ? "undo.completed" : "undo.reopened", () => {
+          if (ids.length === 0) return;
+          const now = nowMs();
+          commit((db) =>
+            ids.reduce(
+              (acc, id) => completeTaskInDb(acc, id, completed, db.deviceId, now).db,
+              db,
+            ),
           );
-          const orders = new Map(moving.map((t) => [t.id, (order += 1)]));
-          return {
+        }),
+
+      batchMoveToList: (ids, listId) =>
+        undoable("undo.moved", () => {
+          if (ids.length === 0) return;
+          const idSet = new Set(ids);
+          commit((db) => {
+            if (!db.lists.some((l) => l.id === listId && !l.deletedAt)) return db;
+            const active = activeTasks(db);
+            const moving = active
+              .filter((t) => idSet.has(t.id) && t.listId !== listId)
+              .sort((a, b) => a.order - b.order);
+            if (moving.length === 0) return db;
+            let order = active.reduce(
+              (max, t) => (t.listId === listId ? Math.max(max, t.order) : max),
+              -1,
+            );
+            const orders = new Map(moving.map((t) => [t.id, (order += 1)]));
+            return {
+              ...db,
+              tasks: db.tasks.map((t) =>
+                orders.has(t.id)
+                  ? {
+                      ...t,
+                      listId,
+                      order: orders.get(t.id)!,
+                      ...touch(db.deviceId, t.updatedAt),
+                      ...touchOrder(db.deviceId, t),
+                    }
+                  : t,
+              ),
+            };
+          });
+        }),
+
+      batchDelete: (ids) =>
+        undoable("undo.deleted", () => {
+          if (ids.length === 0) return;
+          const idSet = new Set(ids);
+          const now = nowMs();
+          commit((db) => ({
             ...db,
             tasks: db.tasks.map((t) =>
-              orders.has(t.id)
+              idSet.has(t.id) && !t.deletedAt
+                ? { ...t, deletedAt: now, purged: undefined, ...touch(db.deviceId) }
+                : t,
+            ),
+          }));
+          if (get().selectedTaskId && idSet.has(get().selectedTaskId!)) {
+            set({ selectedTaskId: null });
+          }
+        }),
+
+      batchSetPriority: (ids, priority) =>
+        undoable("undo.starred", () => {
+          if (ids.length === 0) return;
+          const idSet = new Set(ids);
+          commit((db) => ({
+            ...db,
+            tasks: db.tasks.map((t) =>
+              idSet.has(t.id) && !t.deletedAt
                 ? {
                     ...t,
-                    listId,
-                    order: orders.get(t.id)!,
-                    ...touch(db.deviceId, t.updatedAt),
-                    ...touchOrder(db.deviceId, t),
+                    priority,
+                    importance: priority > 0 ? "high" : "normal",
+                    ...touch(db.deviceId),
                   }
                 : t,
             ),
-          };
-        });
-      },
-
-      batchDelete: (ids) => {
-        if (ids.length === 0) return;
-        const idSet = new Set(ids);
-        const now = nowMs();
-        commit((db) => ({
-          ...db,
-          tasks: db.tasks.map((t) =>
-            idSet.has(t.id) && !t.deletedAt
-              ? { ...t, deletedAt: now, purged: undefined, ...touch(db.deviceId) }
-              : t,
-          ),
-        }));
-        if (get().selectedTaskId && idSet.has(get().selectedTaskId!)) {
-          set({ selectedTaskId: null });
-        }
-      },
-
-      batchSetPriority: (ids, priority) => {
-        if (ids.length === 0) return;
-        const idSet = new Set(ids);
-        commit((db) => ({
-          ...db,
-          tasks: db.tasks.map((t) =>
-            idSet.has(t.id) && !t.deletedAt
-              ? {
-                  ...t,
-                  priority,
-                  importance: priority > 0 ? "high" : "normal",
-                  ...touch(db.deviceId),
-                }
-              : t,
-          ),
-        }));
-      },
+          }));
+        }),
 
       reorderTasks: (listId, ids) => {
         commit((db) => {
@@ -1768,21 +1827,22 @@ export function createTodoStore(adapter: PlatformAdapter) {
         });
       },
 
-      moveTask: (id, listId) => {
-        const db = get().db;
-        const order =
-          Math.max(
-            -1,
-            ...activeTasks(db).filter((t) => t.listId === listId).map((t) => t.order),
-          ) + 1;
-        updateTaskWith(id, (t, deviceId) => ({
-          ...t,
-          listId,
-          order,
-          ...touch(deviceId, t.updatedAt),
-          ...touchOrder(deviceId, t),
-        }));
-      },
+      moveTask: (id, listId) =>
+        undoable("undo.moved", () => {
+          const db = get().db;
+          const order =
+            Math.max(
+              -1,
+              ...activeTasks(db).filter((t) => t.listId === listId).map((t) => t.order),
+            ) + 1;
+          updateTaskWith(id, (t, deviceId) => ({
+            ...t,
+            listId,
+            order,
+            ...touch(deviceId, t.updatedAt),
+            ...touchOrder(deviceId, t),
+          }));
+        }),
 
       duplicateTask: (id) => {
         const db = get().db;
@@ -1897,19 +1957,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }
       },
 
-      setTaskTimeblock: (id, timeblock) => {
-        updateTaskWith(id, (t, deviceId) =>
-          isEventTask(t)
-            ? t
-            : {
-                ...t,
-                timeblock: timeblock
-                  ? sanitizeTaskTimeblock(timeblock)
-                  : undefined,
-                ...touch(deviceId),
-              },
-        );
-      },
+      setTaskTimeblock: (id, timeblock) =>
+        undoable("undo.rescheduled", () => {
+          updateTaskWith(id, (t, deviceId) =>
+            isEventTask(t)
+              ? t
+              : {
+                  ...t,
+                  timeblock: timeblock
+                    ? sanitizeTaskTimeblock(timeblock)
+                    : undefined,
+                  ...touch(deviceId),
+                },
+          );
+        }),
 
       addStep: (taskId, title) => {
         const trimmed = title.trim();
@@ -2149,6 +2210,24 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }
         return plan.added;
       },
+
+      undoLast: () => {
+        const entry = undoStack.pop();
+        if (!entry) return false;
+        commit((db) => applyUndo(db, entry.patch, db.deviceId, nowMs()));
+        const tasks = entry.patch.changed.filter((c) => c.kind === "tasks").length;
+        set({
+          undoNotice: {
+            id: ++undoNoticeId,
+            label: entry.label,
+            count: Math.max(1, tasks),
+            undone: true,
+          },
+        });
+        return true;
+      },
+
+      dismissUndoNotice: () => set({ undoNotice: null }),
 
       syncNow: () => runSync(),
 

@@ -7488,6 +7488,30 @@ html[data-window="widget"] #root {
   font-size: 13px;
 }
 
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  transform: translateX(-50%);
+  z-index: 82;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-main);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.undo-toast-action {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .update-toast-text {
   max-width: 280px;
 }

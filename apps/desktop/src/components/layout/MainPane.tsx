@@ -140,6 +140,8 @@ const SMART_TITLE_ICONS = {
   trash: TrashIcon,
 } as const;
 
+const BATCH_DELETE_CONFIRM_ABOVE = 5;
+
 export function MainPane({
   onOpenSidebar,
   narrow,
@@ -1539,8 +1541,23 @@ export function MainPane({
                     className="batch-bar-btn danger"
                     disabled={batchIds.size === 0}
                     onClick={() => {
-                      batchDelete([...batchIds]);
-                      setBatchIds(new Set());
+                      const ids = [...batchIds];
+                      const remove = () => {
+                        batchDelete(ids);
+                        setBatchIds(new Set());
+                      };
+                      // 少量删除可以直接撤销，数量多时再确认
+                      if (ids.length <= BATCH_DELETE_CONFIRM_ABOVE) {
+                        remove();
+                        return;
+                      }
+                      confirmDelete({
+                        title: t("batch.deleteTitle"),
+                        message: t("batch.deleteMessage", { count: ids.length }),
+                        confirmLabel: t("common.delete"),
+                        danger: true,
+                        onConfirm: remove,
+                      });
                     }}
                   >
                     {t("batch.delete")}
