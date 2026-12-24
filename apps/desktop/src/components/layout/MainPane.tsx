@@ -1868,13 +1868,22 @@ function SortableTaskRow(
 ) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: props.task.id });
+  const transformCss = CSS.Transform.toString(transform);
+  const style = useMemo(
+    () => ({ transform: transformCss, transition }),
+    [transformCss, transition],
+  );
+  const dragHandleProps = useMemo(
+    () => ({ ...attributes, ...listeners }),
+    [attributes, listeners],
+  );
   return (
     <TaskRow
       {...props}
       setNodeRef={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={style}
       isDragging={isDragging}
-      dragHandleProps={{ ...attributes, ...listeners }}
+      dragHandleProps={dragHandleProps}
     />
   );
 }

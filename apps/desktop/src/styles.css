@@ -1886,6 +1886,9 @@ select {
 
 .task-row {
   position: relative;
+  /* 屏幕外的行不参与布局和绘制，长列表才不会卡 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
   display: flex;
   align-items: center;
   gap: 14px;

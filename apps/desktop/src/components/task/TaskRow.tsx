@@ -1,5 +1,8 @@
 import {
   Fragment,
+  memo,
+  useMemo,
+  useRef,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -65,7 +68,40 @@ export interface TaskRowProps {
   rowDragProps?: Record<string, unknown>;
 }
 
-export function TaskRow({
+/**
+ * 任务列表每次改动都会重新渲染。回调在这里固定下来（始终转给最新的那个），
+ * 只有任务或显示状态真的变化的行才重画。
+ */
+export function TaskRow(props: TaskRowProps) {
+  const latest = useRef(props);
+  latest.current = props;
+  const stable = useMemo(
+    () => ({
+      onSelect: () => latest.current.onSelect(),
+      onToggle: () => latest.current.onToggle(),
+      onToggleStar: () => latest.current.onToggleStar(),
+      onSetPriority: (priority: TaskPriority) => latest.current.onSetPriority?.(priority),
+      onTagClick: (tag: string) => latest.current.onTagClick?.(tag),
+      onLocate: () => latest.current.onLocate?.(),
+      onToggleBatch: () => latest.current.onToggleBatch?.(),
+      onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) =>
+        latest.current.onContextMenu?.(event),
+    }),
+    [],
+  );
+  return (
+    <TaskRowView
+      {...props}
+      {...stable}
+      onSetPriority={props.onSetPriority && stable.onSetPriority}
+      onLocate={props.onLocate && stable.onLocate}
+      onToggleBatch={props.onToggleBatch && stable.onToggleBatch}
+      today={todayISO()}
+    />
+  );
+}
+
+const TaskRowView = memo(function TaskRowView({
   task,
   selected,
   listName,
@@ -86,9 +122,9 @@ export function TaskRow({
   isDragging,
   dragHandleProps,
   rowDragProps,
-}: TaskRowProps) {
+  today,
+}: TaskRowProps & { today: string }) {
   const { locale, t } = useI18n();
-  const today = todayISO();
   const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
   const isEvent = isEventTask(task);
@@ -430,4 +466,4 @@ export function TaskRow({
       )}
     </div>
   );
-}
+});
