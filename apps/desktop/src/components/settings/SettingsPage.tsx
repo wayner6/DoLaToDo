@@ -274,6 +274,7 @@ export function SettingsPage() {
   const confirmDelete = useStore((s) => s.confirmDelete);
   const exportCsv = useStore((s) => s.exportCsv);
   const importCsv = useStore((s) => s.importCsv);
+  const previewCsvImport = useStore((s) => s.previewCsvImport);
   const syncNow = useStore((s) => s.syncNow);
   const sync = useStore((s) => s.sync);
   const { avatarUrl, hasCustomAvatar, pickAvatar, clearAvatar } = useAvatar();
@@ -420,7 +421,7 @@ export function SettingsPage() {
       },
     });
     if (!visible && view.type === "smart" && view.id === id) {
-      setView({ type: "smart", id: "myday" });
+      setView({ type: "smart", id: "all" });
     }
   };
 
@@ -534,6 +535,7 @@ export function SettingsPage() {
         const plan = prepareBackupRestore(currentDb, normalizeDb(parsed));
         setBusy(null);
         confirmDelete({
+          always: true,
           title: t("backup.restore"),
           message: t("backup.restoreConfirmDiff", {
             name,
@@ -663,6 +665,21 @@ export function SettingsPage() {
     }
   };
 
+  const runCsvImport = async (path: string, skipDuplicates: boolean) => {
+    setBusy("import-csv");
+    try {
+      const count = await importCsv(path, { skipDuplicates });
+      setMessage({ kind: "ok", text: t("settings.importedCsv", { count }) });
+    } catch (err) {
+      setMessage({
+        kind: "err",
+        text: t("settings.importFailed", { err: String(err) }),
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const doImportCsv = async () => {
     try {
       const path = await open({
@@ -671,8 +688,25 @@ export function SettingsPage() {
       });
       if (typeof path !== "string") return;
       setBusy("import-csv");
-      await importCsv(path);
-      setMessage({ kind: "ok", text: t("settings.importedCsv") });
+      const { total, duplicates } = await previewCsvImport(path);
+      if (total === 0) {
+        setMessage({ kind: "err", text: t("csv.importEmpty") });
+        return;
+      }
+      confirmDelete({
+        always: true,
+        title: t("csv.importTitle"),
+        message:
+          duplicates > 0
+            ? t("csv.importDuplicates", { total, duplicates })
+            : t("csv.importNew", { count: total }),
+        confirmLabel: duplicates > 0 ? t("csv.skipDuplicates") : t("csv.import"),
+        secondary:
+          duplicates > 0
+            ? { label: t("csv.importAll"), onClick: () => void runCsvImport(path, false) }
+            : undefined,
+        onConfirm: () => void runCsvImport(path, true),
+      });
     } catch (err) {
       setMessage({
         kind: "err",

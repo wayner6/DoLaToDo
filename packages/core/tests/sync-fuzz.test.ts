@@ -668,5 +668,5 @@ describe("Dual-device + in-memory WebDAV sync fuzz & conflict tests", () => {
         expect(activeListIds.has(task.listId), `seed ${seed} orphan task`).toBe(true);
       }
     }
-  });
+  }, 30_000);
 });

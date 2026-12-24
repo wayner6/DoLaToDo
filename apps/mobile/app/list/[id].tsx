@@ -222,7 +222,7 @@ function parseViewParam(raw: string): TodoView {
   if (raw.startsWith("list:")) {
     return { type: "list", id: raw.slice(5) };
   }
-  return { type: "smart", id: "myday" };
+  return { type: "smart", id: "all" };
 }
 
 export default function TaskListScreen() {
@@ -306,7 +306,7 @@ export default function TaskListScreen() {
   }, [quickAdd]);
 
   const routeView = useMemo(
-    () => parseViewParam(String(id ?? "smart:myday")),
+    () => parseViewParam(String(id ?? "smart:all")),
     [id],
   );
   const isDayRoute =
@@ -1777,6 +1777,7 @@ export default function TaskListScreen() {
             isEventTask(target)
               ? shiftEventStartDate(target, dueDate)
               : { dueDate },
+            { keepRecurrenceAnchor: true },
           )
         }
         onPickDueDate={(target) => setDueEditTask(target)}

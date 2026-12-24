@@ -16,9 +16,11 @@ import {
   createLogger,
   formatLogError,
   isVersionSkipped,
+  resolveStartupView,
   resolveUpdateMirrorUrl,
   shouldAutoCheckUpdate,
   validateDB,
+  viewKey,
 } from "@macrohard-todo/core";
 import {
   backupRawMobileDbFile,
@@ -143,33 +145,7 @@ export default function RootLayout() {
         if (startupNavDoneRef.current) return;
         startupNavDoneRef.current = true;
         const st = useMobileStore.getState();
-        const startup = st.db.settings.startupView;
-        if (!startup || startup === "myday" || startup === "planned" || startup === "all") {
-          router.push("/list/smart:all");
-          return;
-        }
-        if (
-          startup === "calendar" ||
-          startup === "important" ||
-          startup === "tags"
-        ) {
-          router.push(`/list/smart:${startup}`);
-          return;
-        }
-        if (startup === "last" && st.db.settings.lastViewKey) {
-          const key = st.db.settings.lastViewKey;
-          if (key.startsWith("list:")) {
-            const listId = key.slice(5);
-            if (st.db.lists.some((l) => l.id === listId && !l.deletedAt)) {
-              router.push(`/list/${key}`);
-              return;
-            }
-          } else if (key.startsWith("smart:")) {
-            router.push(`/list/${key}`);
-            return;
-          }
-        }
-        router.push("/list/smart:all");
+        router.push(`/list/${viewKey(resolveStartupView(st.db))}`);
       })
       .catch(() => {});
 

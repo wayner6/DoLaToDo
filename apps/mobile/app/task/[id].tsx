@@ -870,7 +870,7 @@ export default function TaskDetailScreen() {
                   shifted.setHours(reminder.getHours(), reminder.getMinutes(), 0, 0);
                   patch.reminderAt = shifted.getTime();
                 }
-                updateTask(task.id, patch);
+                updateTask(task.id, patch, { keepRecurrenceAnchor: true });
               }}
             >
               <Text style={[styles.warnBtnText, { color: palette.warnText }]}>

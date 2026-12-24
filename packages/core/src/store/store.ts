@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import Papa from "papaparse";
 import type { PlatformAdapter } from "./adapter";
 import {
   isValidLanguageSetting,
@@ -45,7 +44,9 @@ import {
   type TaskReminder,
   type TaskTimeblock,
 } from "../domain/model";
-import { buildNextTask, nextDateForTask } from "../domain/recurrence";
+import { completeTaskInDb } from "../domain/completion";
+import { planCsvImport, tasksToCsv } from "../domain/csv";
+import { anchorAfterDateChange } from "../domain/recurrence";
 import {
   isEventTask,
   isValidHHmm,
@@ -80,6 +81,10 @@ export interface ConfirmRequest {
   message: string;
   confirmLabel?: string;
   danger?: boolean;
+  /** 与删除无关的确认（恢复、导入）不受「删除前确认」设置影响 */
+  always?: boolean;
+  /** 第二个可选操作，例如「全部导入」 */
+  secondary?: { label: string; onClick: () => void };
   onConfirm: () => void;
 }
 
@@ -159,7 +164,12 @@ export interface StoreState {
     importance?: "normal" | "high";
     priority?: TaskPriority;
   }) => string | null;
-  updateTask: (id: string, patch: Partial<Task>) => void;
+  /** keepRecurrenceAnchor：只改本次日期（推迟、程序推算），不改变每月/每年规则的日号 */
+  updateTask: (
+    id: string,
+    patch: Partial<Task>,
+    options?: { keepRecurrenceAnchor?: boolean },
+  ) => void;
   toggleComplete: (id: string) => void;
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
@@ -195,7 +205,10 @@ export interface StoreState {
   exportJson: (path: string) => Promise<void>;
   importJson: (path: string) => Promise<void>;
   exportCsv: (path: string) => Promise<void>;
-  importCsv: (path: string) => Promise<void>;
+  /** 只解析不写入，供导入前显示条数 */
+  previewCsvImport: (path: string) => Promise<{ total: number; duplicates: number }>;
+  /** 返回实际导入的条数 */
+  importCsv: (path: string, options?: { skipDuplicates?: boolean }) => Promise<number>;
 
   syncNow: () => Promise<void>;
   replaceDb: (db: DB) => void;
@@ -593,7 +606,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
     return {
       db: createDB(initialDeviceId),
       ready: false,
-      view: { type: "smart", id: "myday" },
+      view: { type: "smart", id: "all" },
       selectedTaskId: null,
       query: "",
       saving: "idle",
@@ -936,7 +949,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       closeSettings: () => set({ settingsOpen: false }),
       openDialog: (dialog) => set({ dialog }),
       confirmDelete: (req) => {
-        if (!get().db.settings.confirmBeforeDelete) {
+        if (!req.always && !get().db.settings.confirmBeforeDelete) {
           req.onConfirm();
           return;
         }
@@ -1041,7 +1054,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           set({
             view: first
               ? { type: "list", id: first.id }
-              : { type: "smart", id: "myday" },
+              : { type: "smart", id: "all" },
             selectedTaskId: null,
           });
         }
@@ -1245,7 +1258,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         return task.id;
       },
 
-      updateTask: (id, patch) => {
+      updateTask: (id, patch, options) => {
         updateTaskWith(id, (t, deviceId) => {
           // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成且不带时间块
           const kind: TaskKind = isEventTask(t) ? "event" : "todo";
@@ -1283,62 +1296,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
           const next = touchesSchedule
             ? { ...merged, ...normalizeTaskSchedule(merged, t, { kind }) }
             : merged;
-          return { ...next, ...touch(deviceId) };
+          const anchored = anchorAfterDateChange(t, next, {
+            patchedRule: patch.recurrence,
+            keep: options?.keepRecurrenceAnchor,
+          });
+          return { ...anchored, ...touch(deviceId) };
         });
       },
 
       toggleComplete: (id) => {
-        const db = get().db;
-        const task = db.tasks.find((t) => t.id === id && !t.deletedAt);
-        if (!task) return;
+        const before = get().db;
+        const task = before.tasks.find((t) => t.id === id && !t.deletedAt);
         // 日程没有完成语义，忽略完成切换
-        if (isEventTask(task)) return;
-        const now = nowMs();
-        if (!task.completed) {
-          let nextTask: Task | null = null;
-          const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
-          if (nextDate) {
-            const key = `${task.seriesId ?? task.id}:${nextDate}`;
-            const exists = db.tasks.some(
-              (t) => !t.deletedAt && t.occurrenceKey === key,
-            );
-            if (!exists) nextTask = buildNextTask(db.deviceId, task, nextDate);
-          }
-          commit((d) => ({
-            ...d,
-            tasks: [
-              ...d.tasks.map((t) =>
-                t.id === id
-                  ? {
-                      ...t,
-                      completed: true,
-                      completedAt: now,
-                      ...touch(d.deviceId),
-                    }
-                  : t,
-              ),
-              ...(nextTask ? [nextTask] : []),
-            ],
-          }));
-          adapter.onFeedback?.("task-complete", db.settings);
-          if (db.settings.playCompletionSound) {
-            adapter.playCompletionSound?.();
-          }
-        } else {
-          commit((d) => ({
-            ...d,
-            tasks: d.tasks.map((t) =>
-              t.id === id
-                ? {
-                    ...t,
-                    completed: false,
-                    completedAt: undefined,
-                    ...touch(d.deviceId),
-                  }
-                : t,
-            ),
-          }));
-          adapter.onFeedback?.("task-uncomplete", db.settings);
+        if (!task || isEventTask(task)) return;
+        const completing = !task.completed;
+        commit((db) => completeTaskInDb(db, id, completing, db.deviceId, nowMs()).db);
+        adapter.onFeedback?.(
+          completing ? "task-complete" : "task-uncomplete",
+          before.settings,
+        );
+        if (completing && before.settings.playCompletionSound) {
+          adapter.playCompletionSound?.();
         }
       },
 
@@ -1397,34 +1375,45 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       batchComplete: (ids, completed) => {
         if (ids.length === 0) return;
-        const idSet = new Set(ids);
         const now = nowMs();
-        commit((db) => ({
-          ...db,
-          tasks: db.tasks.map((t) =>
-            idSet.has(t.id) && !t.deletedAt
-              ? {
-                  ...t,
-                  completed,
-                  completedAt: completed ? now : undefined,
-                  ...touch(db.deviceId),
-                }
-              : t,
+        commit((db) =>
+          ids.reduce(
+            (acc, id) => completeTaskInDb(acc, id, completed, db.deviceId, now).db,
+            db,
           ),
-        }));
+        );
       },
 
       batchMoveToList: (ids, listId) => {
         if (ids.length === 0) return;
         const idSet = new Set(ids);
-        commit((db) => ({
-          ...db,
-          tasks: db.tasks.map((t) =>
-            idSet.has(t.id) && !t.deletedAt
-              ? { ...t, listId, ...touch(db.deviceId) }
-              : t,
-          ),
-        }));
+        commit((db) => {
+          if (!db.lists.some((l) => l.id === listId && !l.deletedAt)) return db;
+          const active = activeTasks(db);
+          const moving = active
+            .filter((t) => idSet.has(t.id) && t.listId !== listId)
+            .sort((a, b) => a.order - b.order);
+          if (moving.length === 0) return db;
+          let order = active.reduce(
+            (max, t) => (t.listId === listId ? Math.max(max, t.order) : max),
+            -1,
+          );
+          const orders = new Map(moving.map((t) => [t.id, (order += 1)]));
+          return {
+            ...db,
+            tasks: db.tasks.map((t) =>
+              orders.has(t.id)
+                ? {
+                    ...t,
+                    listId,
+                    order: orders.get(t.id)!,
+                    ...touch(db.deviceId, t.updatedAt),
+                    ...touchOrder(db.deviceId, t),
+                  }
+                : t,
+            ),
+          };
+        });
       },
 
       batchDelete: (ids) => {
@@ -1855,179 +1844,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       exportCsv: async (path) => {
-        const db = get().db;
-        const listById = new Map(db.lists.map((l) => [l.id, l]));
-        const colList = t("csv.list");
-        const colKind = t("csv.kind");
-        const colTitle = t("csv.title");
-        const colNotes = t("csv.notes");
-        const colStartDate = t("csv.startDate");
-        const colStartTime = t("csv.startTime");
-        const colDueDate = t("csv.dueDate");
-        const colDueTime = t("csv.dueTime");
-        const colAllDay = t("csv.allDay");
-        const colTimeblock = t("csv.timeblock");
-        const colImportant = t("csv.important");
-        const colCompleted = t("csv.completed");
-        const colSteps = t("csv.steps");
-        const yesLabel = t("common.yes");
-        const eventLabel = t("task.kind.event");
-        const todoLabel = t("task.kind.todo");
-        const rows = activeTasks(db).map((task) => {
-          const list = listById.get(task.listId);
-          const isEvent = isEventTask(task);
-          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
-          return {
-            [colList]: list ? displayListName(list) : "",
-            [colKind]: isEvent ? eventLabel : todoLabel,
-            [colTitle]: task.title,
-            [colNotes]: task.notes ?? "",
-            [colStartDate]: task.startDate ?? "",
-            [colStartTime]: task.startTime ?? "",
-            [colDueDate]: task.dueDate ?? "",
-            [colDueTime]: task.dueTime ?? "",
-            [colAllDay]: isEvent && task.isAllDay ? yesLabel : "",
-            [colTimeblock]: tb ? `${tb.date} ${tb.startTime}-${tb.endTime}` : "",
-            [colImportant]: task.importance === "high" ? yesLabel : "",
-            [colCompleted]: !isEvent && task.completed ? yesLabel : "",
-            [colSteps]: task.steps
-              .filter((s) => !s.deletedAt)
-              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-              .map((s) => `${s.completed ? "[x]" : "[ ]"} ${s.title}`)
-              .join(" | "),
-          };
-        });
-        const csv = Papa.unparse(rows);
-        await adapter.exportData(path, "\uFEFF" + csv);
+        await adapter.exportData(path, tasksToCsv(get().db));
       },
 
-      importCsv: async (path) => {
+      previewCsvImport: async (path) => {
         const text = await adapter.importData(path);
-        const parsed = Papa.parse<Record<string, string>>(text, {
-          header: true,
-          skipEmptyLines: true,
-        });
-        if (parsed.errors.length > 0 && parsed.data.length === 0) {
-          throw new Error(t("csv.parseError", { msg: parsed.errors[0].message }));
-        }
-        let db = get().db;
-        const now = nowMs();
-        const lists = [...db.lists];
-        const tasks = [...db.tasks];
-        const findOrCreateList = (name: string): string => {
-          const target = name.trim();
-          if (!target || target === "任务" || target === "Tasks") {
-            const def = lists.find((l) => l.id === DEFAULT_LIST_ID && !l.deletedAt);
-            if (def) return def.id;
-          }
-          const finalName = target || t("list.defaultName");
-          const existing = lists.find((l) => !l.deletedAt && l.name === finalName);
-          if (existing) return existing.id;
-          const id = uid("list");
-          lists.push({
-            id,
-            name: finalName,
-            order: activeLists({ ...db, lists }).length,
-            createdAt: now,
-            updatedAt: now,
-            updatedBy: db.deviceId,
-          });
-          return id;
-        };
-        for (const row of parsed.data) {
-          const title = (row["标题"] ?? row["Title"] ?? row["title"] ?? "").trim();
-          if (!title) continue;
-          const listId = findOrCreateList(row["列表"] ?? row["List"] ?? row["list"] ?? "");
-          const kindRaw = (row["类型"] ?? row["Kind"] ?? row["kind"] ?? "").trim().toLowerCase();
-          const startRaw = (row["开始日期"] ?? row["Start Date"] ?? row["startDate"] ?? "").trim();
-          const startDate = /^\d{4}-\d{2}-\d{2}$/.test(startRaw) ? startRaw : undefined;
-          const startTimeRaw = (row["开始时间"] ?? row["Start Time"] ?? row["startTime"] ?? "").trim();
-          const startTime = /^\d{2}:\d{2}$/.test(startTimeRaw) ? startTimeRaw : undefined;
-          const dueRaw = (row["截止日期"] ?? row["Due Date"] ?? row["due"] ?? "").trim();
-          const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : undefined;
-          const dueTimeRaw = (row["截止时间"] ?? row["Due Time"] ?? row["dueTime"] ?? "").trim();
-          const dueTime = /^\d{2}:\d{2}$/.test(dueTimeRaw) ? dueTimeRaw : undefined;
-          const isEvent =
-            kindRaw === "event" ||
-            kindRaw === "日程" ||
-            (kindRaw === "" && Boolean(startDate));
-          const allDayRaw = (row["全天"] ?? row["All Day"] ?? row["allDay"] ?? "").trim().toLowerCase();
-          const isAllDay = isEvent
-            ? allDayRaw
-              ? ["是", "true", "yes", "1"].includes(allDayRaw)
-              : !startTime && !dueTime
-            : undefined;
-          const tbRaw = (
-            row["专注时段"] ??
-            row["Focus Timeblock"] ??
-            row["timeblock"] ??
-            ""
-          ).trim();
-          const tbMatch = !isEvent
-            ? tbRaw.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})[-–](\d{2}:\d{2})$/)
-            : null;
-          const timeblock = tbMatch
-            ? sanitizeTaskTimeblock({
-                date: tbMatch[1],
-                startTime: tbMatch[2],
-                endTime: tbMatch[3],
-              })
-            : undefined;
-          const important = ["是", "true", "yes", "1", "high"].includes(
-            (row["重要"] ?? row["Important"] ?? row["important"] ?? "").trim().toLowerCase(),
-          );
-          const completed =
-            !isEvent &&
-            ["是", "true", "yes", "1"].includes(
-              (row["已完成"] ?? row["Completed"] ?? row["completed"] ?? "").trim().toLowerCase(),
-            );
-          const steps = (row["步骤"] ?? row["Steps"] ?? row["steps"] ?? "")
-            .split("|")
-            .map((part) => part.trim())
-            .filter(Boolean)
-            .map((part, index) => {
-              const isDone = /^\[x\]/i.test(part);
-              const step = createStep(
-                db.deviceId,
-                part.replace(/^\[[ x]\]\s*/i, ""),
-                index,
-              );
-              step.completed = isDone;
-              return step;
-            });
-          const order =
-            Math.max(
-              -1,
-              ...tasks.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.order),
-            ) + 1;
-          const schedule = normalizeTaskSchedule(
-            {
-              startDate: isEvent ? (startDate ?? dueDate) : undefined,
-              startTime: isEvent ? startTime : undefined,
-              dueDate: isEvent ? (dueDate ?? startDate) : dueDate,
-              dueTime,
-              isAllDay,
-            },
-            undefined,
-            { kind: isEvent ? "event" : "todo" },
-          );
-          const task = createTask(db.deviceId, {
-            listId,
-            kind: isEvent ? "event" : "todo",
-            title,
-            notes: (row["备注"] ?? row["Notes"] ?? row["notes"] ?? "").trim() || undefined,
-            ...schedule,
-            timeblock,
-            importance: important ? "high" : "normal",
-            completed,
-            completedAt: completed ? now : undefined,
-            steps,
-            order,
-          });
-          tasks.push(task);
-        }
-        db = { ...db, lists, tasks };
-        get().replaceDb(db);
+        const { added, duplicates } = planCsvImport(get().db, text);
+        return { total: added, duplicates };
+      },
+
+      importCsv: async (path, options) => {
+        const text = await adapter.importData(path);
+        const plan = planCsvImport(get().db, text, options);
+        if (plan.added > 0) get().replaceDb(plan.db);
+        return plan.added;
       },
 
       syncNow: async () => {

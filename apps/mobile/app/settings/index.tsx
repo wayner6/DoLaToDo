@@ -214,6 +214,7 @@ export default function SettingsScreen() {
   const importJson = useMobileStore((s) => s.importJson);
   const exportCsv = useMobileStore((s) => s.exportCsv);
   const importCsv = useMobileStore((s) => s.importCsv);
+  const previewCsvImport = useMobileStore((s) => s.previewCsvImport);
   const { avatarUri } = useAvatar();
 
   const profile = useMemo(() => profileDisplay(db), [db]);
@@ -294,8 +295,43 @@ export default function SettingsScreen() {
         await importJson(picked.assets[0].uri);
         Alert.alert(t("settings.section.syncData"), t("settings.importedJson"));
       } else {
-        await importCsv(picked.assets[0].uri);
-        Alert.alert(t("settings.section.syncData"), t("settings.importedCsv"));
+        const uri = picked.assets[0].uri;
+        const { total, duplicates } = await previewCsvImport(uri);
+        if (total === 0) {
+          Alert.alert(t("csv.importTitle"), t("csv.importEmpty"));
+          return;
+        }
+        const run = (skipDuplicates: boolean) => {
+          setDataBusy("import-csv");
+          void importCsv(uri, { skipDuplicates })
+            .then((count) =>
+              Alert.alert(t("csv.importTitle"), t("settings.importedCsv", { count })),
+            )
+            .catch((err) => {
+              settingsLog.warn("Import data failed", { format, error: formatLogError(err) });
+              Alert.alert(
+                t("csv.importTitle"),
+                t("settings.importFailed", { err: err instanceof Error ? err.message : String(err) }),
+              );
+            })
+            .finally(() => setDataBusy(null));
+        };
+        Alert.alert(
+          t("csv.importTitle"),
+          duplicates > 0
+            ? t("csv.importDuplicates", { total, duplicates })
+            : t("csv.importNew", { count: total }),
+          [
+            { text: t("common.cancel"), style: "cancel" },
+            ...(duplicates > 0
+              ? [{ text: t("csv.importAll"), onPress: () => run(false) }]
+              : []),
+            {
+              text: duplicates > 0 ? t("csv.skipDuplicates") : t("csv.import"),
+              onPress: () => run(true),
+            },
+          ],
+        );
       }
     } catch (err) {
       settingsLog.warn("Import data failed", {

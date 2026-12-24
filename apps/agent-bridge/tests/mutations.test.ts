@@ -285,6 +285,52 @@ describe("task mutations", () => {
     expect(undone.db.tasks).toHaveLength(done.db.tasks.length);
   });
 
+  it("removes the untouched next occurrence when uncompleting, but keeps an edited one", () => {
+    const created = createTask(
+      seedDb(),
+      { listId: DEFAULT_LIST_ID, title: "Daily", dueDate: todayISO() },
+      AGENT_ID,
+    );
+    const id = created.result.id;
+    const db: DB = {
+      ...created.db,
+      tasks: created.db.tasks.map((task) =>
+        task.id === id ? { ...task, recurrence: { freq: "daily", interval: 1 } } : task,
+      ),
+    };
+    const done = completeTask(db, id, true, AGENT_ID);
+    const nextId = done.summary.details!.nextOccurrenceId as string;
+    const next = taskIn(done.db, nextId);
+    expect(next.updatedAt).toBe(next.createdAt);
+
+    const undone = completeTask(done.db, id, false, AGENT_ID);
+    expect(taskIn(undone.db, nextId).deletedAt).toBeDefined();
+    expect(undone.summary.details).toEqual({ removedOccurrenceId: nextId });
+
+    const edited = updateTask(done.db, nextId, { notes: "mine" }, AGENT_ID);
+    const kept = completeTask(edited.db, id, false, AGENT_ID);
+    expect(taskIn(kept.db, nextId).deletedAt).toBeUndefined();
+  });
+
+  it("moves the monthly anchor when the agent changes the due date", () => {
+    const created = createTask(
+      seedDb(),
+      { listId: DEFAULT_LIST_ID, title: "Rent", dueDate: "2027-01-15" },
+      AGENT_ID,
+    );
+    const id = created.result.id;
+    const db: DB = {
+      ...created.db,
+      tasks: created.db.tasks.map((task) =>
+        task.id === id
+          ? { ...task, recurrence: { freq: "monthly", interval: 1, anchorDay: 15 } }
+          : task,
+      ),
+    };
+    const moved = updateTask(db, id, { dueDate: "2027-01-20" }, AGENT_ID);
+    expect(taskIn(moved.db, id).recurrence?.anchorDay).toBe(20);
+  });
+
   it("shifts the reminder onto the next recurring occurrence", () => {
     const db = seedDb();
     const reminder = new Date(2026, 11, 1, 9, 0, 0, 0);

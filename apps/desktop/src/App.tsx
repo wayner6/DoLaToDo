@@ -25,11 +25,11 @@ import {
   isVersionSkipped,
   matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
+  resolveStartupView,
   resolveTaskReminderTimestamps,
   resolveUpdateMirrorUrl,
   shouldAutoCheckUpdate,
   t as coreT,
-  todayISO,
   validateDB,
 } from "@macrohard-todo/core";
 import {
@@ -236,40 +236,7 @@ export default function App() {
     if (!ready || startupAppliedRef.current) return;
     startupAppliedRef.current = true;
     const st = useStore.getState();
-    const startup = st.db.settings.startupView ?? "all";
-    if (
-      startup === "calendar" ||
-      startup === "all" ||
-      startup === "important" ||
-      startup === "tags"
-    ) {
-      st.setView({ type: "smart", id: startup });
-    } else if (startup === "myday" || startup === "planned") {
-      st.setView({ type: "smart", id: "all" });
-    } else if (startup === "last" && st.db.settings.lastViewKey) {
-      const key = st.db.settings.lastViewKey;
-      if (key.startsWith("list:")) {
-        const listId = key.slice(5);
-        if (st.db.lists.some((l) => l.id === listId && !l.deletedAt)) {
-          st.setView({ type: "list", id: listId });
-        }
-      } else if (key.startsWith("smart:")) {
-        const smartId = key.slice(6);
-        if (
-          smartId === "myday" ||
-          smartId === "tomorrow" ||
-          smartId === "important" ||
-          smartId === "planned" ||
-          smartId === "calendar" ||
-          smartId === "all" ||
-          smartId === "tags" ||
-          smartId === "completed" ||
-          smartId === "trash"
-        ) {
-          st.setView({ type: "smart", id: smartId });
-        }
-      }
-    }
+    st.setView(resolveStartupView(st.db));
     if (st.db.settings.startMinimized) {
       void api.hideMainWindow().catch((err) => {
         runtimeLog.debug("hideMainWindow on startup failed", {
@@ -448,11 +415,7 @@ export default function App() {
       if (!task) return;
 
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && key === "t") {
-        e.preventDefault();
-        const today = todayISO();
-        st.setMyDay(task.id, task.myDay === today ? null : today);
-      } else if ((e.ctrlKey || e.metaKey) && key === "d") {
+      if ((e.ctrlKey || e.metaKey) && key === "d") {
         e.preventDefault();
         st.toggleComplete(task.id);
       } else if (e.key === "Delete") {

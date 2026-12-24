@@ -468,7 +468,7 @@ describe("event semantics", () => {
       tasks: [pastEvent, todayEvent, futureEvent],
     };
 
-    // 待办视图 tasksForView 保持仅返回待办；侧栏计数 smartCounts/listCounts 汇总未完成待办 + 未结束日程（已完成汇总已完成待办 + 已过去日程）
+    // 待办视图 tasksForView 保持仅返回待办；侧栏计数与页面一致，日程只计入日历
     expect(tasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toEqual([]);
     expect(tasksForView(db, { type: "smart", id: "all" })).toEqual([]);
     expect(tasksForView(db, { type: "smart", id: "important" })).toEqual([]);
@@ -476,10 +476,10 @@ describe("event semantics", () => {
     expect(tasksForView(db, { type: "smart", id: "completed" })).toEqual([]);
     expect(sectionsForView(db, { type: "smart", id: "planned" }, db.tasks)).toEqual([]);
     expect(completedTasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toEqual([]);
-    expect(listCounts(db)[DEFAULT_LIST_ID] ?? 0).toBe(2); // todayEvent + futureEvent
-    expect(smartCounts(db).all).toBe(2);
-    expect(smartCounts(db).planned).toBe(2);
-    expect(smartCounts(db).completed).toBe(1); // pastEvent
+    expect(listCounts(db)[DEFAULT_LIST_ID] ?? 0).toBe(0);
+    expect(smartCounts(db).all).toBe(0);
+    expect(smartCounts(db).planned).toBe(0);
+    expect(smartCounts(db).completed).toBe(0);
     expect(smartCounts(db).calendar).toBe(2); // todayEvent + futureEvent
 
     // 我的一天 / 明天只展示当天生效的日程，过去日程即使开启逾期包含也绝不泄漏

@@ -207,7 +207,6 @@ export function TaskContextMenu({
           >
             <SunIcon size={18} strokeWidth={1.4} />
             <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
-            <span className="menu-hint">Ctrl+T</span>
           </button>
           <button
             role="menuitem"
@@ -243,7 +242,11 @@ export function TaskContextMenu({
           <button
             role="menuitem"
             onClick={() => {
-              updateTask(task.id, { dueDate: today, dueTime: undefined });
+              updateTask(
+                task.id,
+                { dueDate: today, dueTime: undefined },
+                { keepRecurrenceAnchor: true },
+              );
               onClose();
             }}
           >
@@ -254,7 +257,11 @@ export function TaskContextMenu({
           <button
             role="menuitem"
             onClick={() => {
-              updateTask(task.id, { dueDate: tomorrow, dueTime: undefined });
+              updateTask(
+                task.id,
+                { dueDate: tomorrow, dueTime: undefined },
+                { keepRecurrenceAnchor: true },
+              );
               onClose();
             }}
           >

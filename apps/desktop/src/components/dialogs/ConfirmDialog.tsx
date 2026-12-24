@@ -9,8 +9,7 @@ export function ConfirmDialog() {
 
   if (!confirm) return null;
 
-  const proceed = () => {
-    const action = confirm.onConfirm;
+  const run = (action: () => void) => {
     closeConfirm();
     action();
   };
@@ -26,10 +25,19 @@ export function ConfirmDialog() {
           <button type="button" className="btn" onClick={closeConfirm}>
             {t("common.cancel")}
           </button>
+          {confirm.secondary ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => run(confirm.secondary!.onClick)}
+            >
+              {confirm.secondary.label}
+            </button>
+          ) : null}
           <button
             type="button"
             className={`btn ${confirm.danger ? "danger-solid" : "primary"}`}
-            onClick={proceed}
+            onClick={() => run(confirm.onConfirm)}
             autoFocus
           >
             {confirm.confirmLabel ?? t("common.delete")}

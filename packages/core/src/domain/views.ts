@@ -60,6 +60,27 @@ export function viewKey(view: View): string {
   return `${view.type}:${view.id}`;
 }
 
+const RESTORABLE_SMART_VIEWS: readonly SmartViewId[] = [
+  "important",
+  "calendar",
+  "all",
+  "tags",
+  "completed",
+  "trash",
+];
+
+/** 启动时进入的页面。已移除的「我的一天 / 明天 / 计划内」、已删除的列表都回到待办页。 */
+export function resolveStartupView(db: DB): View {
+  const { startupView, lastViewKey } = db.settings;
+  const key = startupView === "last" ? (lastViewKey ?? "") : `smart:${startupView ?? "all"}`;
+  if (key.startsWith("list:")) {
+    const id = key.slice(5);
+    if (db.lists.some((l) => l.id === id && !l.deletedAt)) return { type: "list", id };
+  }
+  const smartId = RESTORABLE_SMART_VIEWS.find((id) => key === `smart:${id}`);
+  return { type: "smart", id: smartId ?? "all" };
+}
+
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
@@ -681,44 +702,28 @@ function isUpcomingEvent(task: Task, today: string): boolean {
   return Boolean(endDate && endDate >= today);
 }
 
-function isPastEvent(task: Task, today: string): boolean {
-  if (!isEventTask(task)) return false;
-  const endDate = task.dueDate ?? task.startDate;
-  return Boolean(endDate && endDate < today);
-}
-
 export function smartCounts(db: DB): Record<SmartViewId, number> {
   const all = activeTasks(db);
   const today = todayISO();
   const tomorrow = tomorrowISO(today);
   const myDayOpts = myDayOptionsFromSettings(db.settings);
   const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
+  const openTodos = all.filter((t) => !isEventTask(t) && !t.completed);
   return {
     myday: all.filter((t) => !t.completed && isTaskInMyDay(t, today, myDayOpts))
       .length,
     tomorrow: all.filter(
       (t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
     ).length,
-    important: all.filter(
-      (t) =>
-        taskPriority(t) > 0 &&
-        (isEventTask(t) ? isUpcomingEvent(t, today) : !t.completed),
-    ).length,
-    planned: all.filter(
-      (t) =>
-        isUpcomingEvent(t, today) ||
-        (!isEventTask(t) &&
-          !t.completed &&
-          Boolean(t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0)),
+    // 这些页面只显示待办，计数也只数待办；日程只计入日历
+    important: openTodos.filter((t) => taskPriority(t) > 0).length,
+    planned: openTodos.filter((t) =>
+      Boolean(t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
     ).length,
     calendar: all.filter((t) => isUpcomingEvent(t, today)).length,
     tags: tagCounts(db).length,
-    all: all.filter(
-      (t) => isUpcomingEvent(t, today) || (!isEventTask(t) && !t.completed),
-    ).length,
-    completed: all.filter(
-      (t) => isPastEvent(t, today) || (!isEventTask(t) && t.completed),
-    ).length,
+    all: openTodos.length,
+    completed: all.filter((t) => !isEventTask(t) && t.completed).length,
     trash: trashedTasks(db).length,
   };
 }
@@ -748,9 +753,8 @@ export function tagCounts(db: DB): TagCountItem[] {
 
 export function listCounts(db: DB): Record<string, number> {
   const counts: Record<string, number> = {};
-  const today = todayISO();
   for (const t of activeTasks(db)) {
-    if (isUpcomingEvent(t, today) || (!isEventTask(t) && !t.completed)) {
+    if (!isEventTask(t) && !t.completed) {
       counts[t.listId] = (counts[t.listId] ?? 0) + 1;
     }
   }

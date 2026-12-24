@@ -226,6 +226,7 @@ export default function SearchScreen() {
             isEventTask(target)
               ? shiftEventStartDate(target, dueDate)
               : { dueDate },
+            { keepRecurrenceAnchor: true },
           )
         }
         onPickDueDate={(t) => setDueEditTask(t)}

@@ -2,14 +2,13 @@ import {
   activeGroups,
   activeLists,
   activeTasks,
-  buildNextTask,
+  anchorAfterDateChange,
+  completeTaskInDb,
   createTask as coreCreateTask,
-  dateToISO,
   isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
   matchesQuery,
-  nextDateForTask,
   normalizeTaskSchedule,
   resolveTaskKind,
   sanitizeTaskReminders,
@@ -704,7 +703,10 @@ export function updateTask(
       );
     }
   }
-  const updated = touch(applyTaskPatch(task, patch), agentId);
+  const updated = touch(
+    anchorAfterDateChange(task, applyTaskPatch(task, patch)),
+    agentId,
+  );
   return {
     db: replaceTask(db, updated),
     result: updated,
@@ -735,46 +737,23 @@ export function completeTask(
       },
     };
   }
-  const now = Date.now();
-
-  // Match the app's toggleComplete: completing a recurring task creates the
-  // next occurrence, unless it already exists. Uncompleting never removes it.
-  let nextTask: Task | null = null;
-  if (completed && !task.completed) {
-    const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
-    if (nextDate) {
-      const key = `${task.seriesId ?? task.id}:${nextDate}`;
-      const exists = db.tasks.some(
-        (candidate) => !candidate.deletedAt && candidate.occurrenceKey === key,
-      );
-      if (!exists) {
-        nextTask = touch(buildNextTask(db.deviceId, task, nextDate), agentId, now);
-      }
-    }
-  }
-
-  const updated = touch(
-    {
-      ...task,
-      completed,
-      completedAt: completed ? now : undefined,
-    },
-    agentId,
-    now,
-  );
-  const tasks = nextTask
-    ? [...db.tasks.map((candidate) => (candidate.id === id ? updated : candidate)), nextTask]
-    : db.tasks.map((candidate) => (candidate.id === id ? updated : candidate));
+  // Shared with the app: completing a recurring task creates the next
+  // occurrence; uncompleting removes it again if nobody has touched it.
+  const outcome = completeTaskInDb(db, id, completed, agentId, Date.now());
+  const updated = outcome.task ?? task;
+  const { nextTask, removedTask } = outcome;
 
   return {
-    db: { ...db, tasks },
+    db: outcome.db,
     result: updated,
     summary: {
       action: completed ? "task.complete" : "task.uncomplete",
-      taskIds: nextTask ? [updated.id, nextTask.id] : [updated.id],
+      taskIds: [updated.id, ...(nextTask ? [nextTask.id] : []), ...(removedTask ? [removedTask.id] : [])],
       details: nextTask
         ? { nextOccurrenceId: nextTask.id, nextDueDate: nextTask.dueDate }
-        : undefined,
+        : removedTask
+          ? { removedOccurrenceId: removedTask.id }
+          : undefined,
     },
   };
 }

@@ -217,6 +217,34 @@ export function nextDateForTask(
   });
 }
 
+/**
+ * 改日期后处理每月/每年规则的锚点。
+ * 默认视为用户换了日期，锚点跟着新日期走；`keep` 表示只改本次（推迟、程序推算），锚点留在原日期。
+ * 日期没变、或 patch 里明确给了锚点时不动，避免 31 日在短月被固定成 28 日。
+ */
+export function anchorAfterDateChange(
+  prev: Task,
+  next: Task,
+  options: { patchedRule?: RecurrenceRule; keep?: boolean } = {},
+): Task {
+  const rule = next.recurrence;
+  if (!rule || (rule.freq !== "monthly" && rule.freq !== "yearly")) return next;
+  if (options.patchedRule?.anchorDay !== undefined) return next;
+  const before = prev.startDate ?? prev.dueDate;
+  const after = next.startDate ?? next.dueDate;
+  if (!after || after === before) return next;
+  if (options.keep && (rule.anchorDay !== undefined || !before)) return next;
+  const date = isoToDate(options.keep ? before! : after);
+  return {
+    ...next,
+    recurrence: {
+      ...rule,
+      anchorDay: date.getDate(),
+      anchorMonth: rule.freq === "yearly" ? date.getMonth() : undefined,
+    },
+  };
+}
+
 const RRULE_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 
 /** 将 RecurrenceRule 序列化为兼容 RFC 5545 的 RRULE 字符串（cn_workday 使用扩展标记） */
@@ -244,6 +272,9 @@ export function toRRule(rule: RecurrenceRule): string {
   if (rule.basis === "completion") {
     parts.push("X-MHT-BASIS=COMPLETION");
   }
+  if (rule.anchorDay !== undefined) parts.push(`X-MHT-ANCHOR-DAY=${rule.anchorDay}`);
+  if (rule.anchorMonth !== undefined) parts.push(`X-MHT-ANCHOR-MONTH=${rule.anchorMonth + 1}`);
+  if (rule.occurrenceIndex !== undefined) parts.push(`X-MHT-INDEX=${rule.occurrenceIndex}`);
   return parts.join(";");
 }
 
@@ -292,6 +323,16 @@ export function fromRRule(raw: string): RecurrenceRule | null {
   if (kv.get("X-MHT-BASIS") === "COMPLETION") {
     rule.basis = "completion";
   }
+  const intIn = (key: string, min: number, max: number): number | undefined => {
+    const n = Number(kv.get(key) || NaN);
+    return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+  };
+  const anchorDay = intIn("X-MHT-ANCHOR-DAY", 1, 31);
+  if (anchorDay !== undefined) rule.anchorDay = anchorDay;
+  const anchorMonth = intIn("X-MHT-ANCHOR-MONTH", 1, 12);
+  if (anchorMonth !== undefined) rule.anchorMonth = anchorMonth - 1;
+  const index = intIn("X-MHT-INDEX", 0, 1_000_000);
+  if (index !== undefined) rule.occurrenceIndex = index;
   return rule;
 }
 
