@@ -355,6 +355,74 @@ describe("Phase 1 review fixes (1..6)", () => {
     expect(mockImport.saved.length).toBe(savesBeforeImport);
   });
 
+  describe("importJson and settings", () => {
+    const backup = () => {
+      const db = createDB("dev_old");
+      db.lists.push({ ...db.lists[0], id: "work", name: "Work", order: 1 });
+      db.tasks.push(createTask("dev_old", { listId: "work", title: "kept", order: 0 }));
+      db.settings = {
+        ...db.settings,
+        theme: "dark",
+        language: "en",
+        webdavUrl: "https://dav.example.com/dav",
+        webdavUser: "me",
+        lastSyncAt: BASE,
+        lastUpdateCheckAt: BASE,
+      };
+      return db;
+    };
+    const open = async (loaded: DB | null) => {
+      const mock = makeAdapter({
+        importData: async () => JSON.stringify(backup()),
+        loadDb: async () => ({
+          db: loaded,
+          path: "/mem/todo-data.json",
+          warning: null,
+          status: loaded ? "ok" : "not_found",
+        }),
+      });
+      const store = createTodoStore(mock.adapter);
+      await store.getState().init();
+      return { store, mock };
+    };
+
+    it("restores settings on a fresh install but keeps this device's identity", async () => {
+      const { store, mock } = await open(null);
+      const deviceId = store.getState().db.deviceId;
+      await store.getState().importJson("/tmp/backup.json");
+      await store.getState().flushSave();
+
+      const { db } = store.getState();
+      expect(db.tasks.map((t) => t.title)).toEqual(["kept"]);
+      expect(db.lists.map((l) => l.id)).toContain("work");
+      expect(db.settings).toMatchObject({
+        theme: "dark",
+        language: "en",
+        webdavUrl: "https://dav.example.com/dav",
+        webdavUser: "me",
+      });
+      expect(db.settings.lastSyncAt).toBeUndefined();
+      expect(db.settings.lastUpdateCheckAt).toBeUndefined();
+      expect(db.deviceId).toBe(deviceId);
+      expect(mock.saved[mock.saved.length - 1]?.settings.theme).toBe("dark");
+    });
+
+    it.each([
+      ["a task", (db: DB) => db.tasks.push(createTask("d", { listId: DEFAULT_LIST_ID, title: "mine", order: 0 }))],
+      ["an extra list", (db: DB) => db.lists.push({ ...db.lists[0], id: "mine", order: 1 })],
+      ["sync configured", (db: DB) => { db.settings.webdavUrl = "https://other.example.com"; }],
+    ])("keeps current settings when the app already has %s", async (_name, change) => {
+      const current = createDB("dev_now");
+      current.settings.theme = "light";
+      change(current);
+      const { store } = await open(current);
+      const before = store.getState().db.settings;
+      await store.getState().importJson("/tmp/backup.json");
+      expect(store.getState().db.settings).toEqual(before);
+      expect(store.getState().db.tasks.some((t) => t.title === "kept")).toBe(true);
+    });
+  });
+
   it("Tie-break convergence: pickNewer prefers non-DEFAULT_LIST_ID and defined groupId when updatedAt/updatedBy tie, and mergeSteps sorts equal orders by id", () => {
     const base = createDB("dev_a");
     const listL = {

@@ -2187,8 +2187,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const text = await adapter.importData(path);
         const parsed = JSON.parse(text) as unknown;
         const validated = validateDB(parsed);
-        const merged = mergeDB(get().db, normalizeDb(validated)).db;
-        get().replaceDb(merged);
+        const current = get().db;
+        const incoming = normalizeDb(validated);
+        const merged = mergeDB(current, incoming).db;
+        // 刚装好、还没用过时，连同设置一起恢复；已在使用则只合并数据
+        const unused =
+          current.tasks.length === 0 &&
+          current.groups.length === 0 &&
+          current.lists.every((l) => l.id === DEFAULT_LIST_ID) &&
+          !current.settings.webdavUrl;
+        get().replaceDb(
+          unused
+            ? {
+                ...merged,
+                settings: {
+                  ...incoming.settings,
+                  lastSyncAt: undefined,
+                  lastUpdateCheckAt: undefined,
+                },
+              }
+            : merged,
+        );
       },
 
       exportCsv: async (path) => {
