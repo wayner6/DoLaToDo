@@ -103,7 +103,8 @@ const names = (tag: string) => releases.find((r) => r.tag_name === tag)!.files.m
 describe("publish to Gitee", () => {
   it("creates the release and uploads the checksums last", async () => {
     await publish(options());
-    expect(uploads).toEqual(["a.apk", "z-setup.exe", "SHA256SUMS.txt.minisig", "SHA256SUMS.txt"]);
+    expect(uploads.slice(0, 2).sort()).toEqual(["a.apk", "z-setup.exe"]);
+    expect(uploads.slice(2)).toEqual(["SHA256SUMS.txt.minisig", "SHA256SUMS.txt"]);
     expect(releases[0].prerelease).toBe("false");
   });
 
@@ -122,7 +123,15 @@ describe("publish to Gitee", () => {
     expect(names("v0.8.0").sort()).toEqual(
       ["SHA256SUMS.txt", "SHA256SUMS.txt.minisig", "a.apk", "z-setup.exe"].sort(),
     );
-    expect(uploads.filter((n) => n === "a.apk")).toHaveLength(1);
+    // 已收下的那个不重传，被拒的那个重传一次
+    expect(uploads.filter((n) => !n.startsWith("SHA256SUMS"))).toHaveLength(3);
+  });
+
+  it("does not publish checksums when a package fails to upload", async () => {
+    failUpload = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, "reject" as const]));
+    await expect(publish(options())).rejects.toThrow("502");
+    expect(names("v0.8.0")).toEqual([]);
+    expect(uploads.some((n) => n.startsWith("SHA256SUMS"))).toBe(false);
   });
 
   it("frees space from old versions but keeps their release entries", async () => {

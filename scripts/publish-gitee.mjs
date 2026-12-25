@@ -10,6 +10,9 @@ const CHECKSUMS = "SHA256SUMS.txt";
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const KEEP_RELEASES = 5;
 const ATTEMPTS = 3;
+const REQUEST_TIMEOUT_MS = 5 * 60_000;
+/** GitHub 的机器在美国，v0.8.0 实测约 20 KB/s，50 MB 的安装包要 45 分钟左右 */
+const UPLOAD_TIMEOUT_MS = 100 * 60_000;
 
 /** AppImage 体积大且国内用户少，只在 GitHub 提供。校验文件最后传：客户端以它判断是否传完 */
 export function filesToUpload(dir) {
@@ -28,14 +31,14 @@ export function filesToUpload(dir) {
 
 export async function publish({ api, repo, token, dir, release, retryDelayMs = 5000 }) {
   const base = `${api}/repos/${repo}`;
-  const call = async (method, path, form) => {
+  const call = async (method, path, form, timeoutMs = REQUEST_TIMEOUT_MS) => {
     const url = new URL(`${base}${path}`);
     if (form) form.set("access_token", token);
     else url.searchParams.set("access_token", token);
     const resp = await fetch(url, {
       method,
       body: form,
-      signal: AbortSignal.timeout(20 * 60_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await resp.text();
     // 不输出 url：里面有令牌
@@ -84,7 +87,7 @@ export async function publish({ api, repo, token, dir, release, retryDelayMs = 5
   stale.sort((a, b) => Number(b.name === CHECKSUMS) - Number(a.name === CHECKSUMS));
   for (const file of stale) await removeAttachment(target.id, file);
 
-  for (const file of files) {
+  const upload = async (file) => {
     await retry(async () => {
       // 上一次尝试可能已经传到了，只是没收到回应
       const uploaded = (await attachments(target.id)).filter((a) => a.name === file.name);
@@ -92,10 +95,16 @@ export async function publish({ api, repo, token, dir, release, retryDelayMs = 5
       for (const partial of uploaded) await removeAttachment(target.id, partial);
       const form = new FormData();
       form.set("file", await openAsBlob(file.path), file.name);
-      await call("POST", `/releases/${target.id}/attach_files`, form);
+      await call("POST", `/releases/${target.id}/attach_files`, form, UPLOAD_TIMEOUT_MS);
     });
     console.log(`Uploaded ${file.name} (${(file.size / 1e6).toFixed(1)} MB)`);
-  }
+  };
+  // 线路慢，安装包同时传；全部传完才轮到校验文件
+  const isChecksum = (f) => f.name.startsWith(CHECKSUMS);
+  const results = await Promise.allSettled(files.filter((f) => !isChecksum(f)).map(upload));
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+  for (const file of files.filter(isChecksum)) await upload(file);
 
   // 只清理旧版本的附件以腾出空间，发布记录保留
   const old = (await listReleases())
