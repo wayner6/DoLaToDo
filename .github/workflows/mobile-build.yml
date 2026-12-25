@@ -32,6 +32,11 @@ jobs:
           java-version: 17
       - name: Install dependencies
         run: npm --prefix apps/mobile ci
+      - name: Install Android CMake 3.31.6
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "cmake;3.31.6"
+
       - name: Prebuild Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install --clean
