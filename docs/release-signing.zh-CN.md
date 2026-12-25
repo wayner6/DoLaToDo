@@ -12,7 +12,7 @@
 ## 第一次设置
 
 1. 注册 [Gitee](https://gitee.com) 账号，新建一个公开仓库（例如 `DoLaToDo`），勾选添加 README。它只用来放安装包，代码仍在 GitHub。
-2. 在 Gitee 的“设置 → 私人令牌”生成一个令牌，权限只勾选 `projects`（`user_info` 是默认必选）。
+2. 在 Gitee 的“设置 → 私人令牌”生成一个“仓库级私人令牌”，只选这个仓库，权限只勾选 `projects`（`user_info` 是默认必选）。
 3. 双击 `scripts/setup-release.cmd`，按提示设置密码、粘贴仓库地址和令牌。脚本会：
    - 在 `C:\Users\你的用户名\DoLaToDo-Keys` 生成两把密钥；
    - 把密钥、密码和令牌加密存到 GitHub 仓库的 Secrets；
