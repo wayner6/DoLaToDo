@@ -43,7 +43,7 @@ flowchart TB
     WD <--> Mob
 ```
 
-- **前置条件**：在 MacroHard Todo 桌面端或手机端开启 **设置 → WebDAV 多端同步** 并同步一次，让远端生成 `MacroHardTodo/data.json`。
+- **前置条件**：在 DoLaToDo 桌面端或手机端开启 **设置 → WebDAV 多端同步** 并同步一次，让远端生成 `MacroHardTodo/data.json`。
 - **绝不触碰本地文件与设置**：桥接不编辑电脑本地的 `todo-data.json`，也不会改动 `settings`、`deviceId` 或 `lastSyncAt`。
 - **运行环境**：需要 **Node.js 20 及以上版本**。
 
@@ -68,7 +68,7 @@ https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> 原样使用
 ```
 
 > [!TIP]
-> 在 MacroHard Todo **设置 → 同步与数据 → AI Agent 接入** 中可直接检查 WebDAV 状态，并一键复制已填好地址和用户名的脱敏配置：
+> 在 DoLaToDo **设置 → 同步与数据 → AI Agent 接入** 中可直接检查 WebDAV 状态，并一键复制已填好地址和用户名的脱敏配置：
 >
 > ![软件内 AI Agent 接入弹窗](screenshots/desktop-agent-bridge.png)
 
@@ -275,7 +275,7 @@ todo group add "生活" --confirm
 | `CONFIG_MISSING` | `2` | 未设置 WebDAV 环境变量，或 URL 非 http(s) | 在 App **设置 → WebDAV 多端同步** 启用并配置 3 个 `TODO_WEBDAV_*` 变量 |
 | `AUTH_FAILED` | `5` | 用户名/密码错误，或填了登录主密码 | 改用专用 **WebDAV 应用密码** 并核对用户名 |
 | `NETWORK_ERROR` | `5` | 网络不通、DNS、超时（30s）或服务端非 2xx | 检查网络、代理与服务器地址可达性 |
-| `REMOTE_NOT_FOUND` | `4` | 远端还没有 `data.json` | 在 MacroHard Todo 中手动同步一次以创建远端文档 |
+| `REMOTE_NOT_FOUND` | `4` | 远端还没有 `data.json` | 在 DoLaToDo 中手动同步一次以创建远端文档 |
 | `REMOTE_INVALID` | `4` | URL 指向了非待办 JSON 文件 | 核对 `TODO_WEBDAV_URL` 是否正确 |
 | `ENCRYPTED_OR_INVALID_REMOTE` | `4` | 远端是旧版加密文档或损坏的 JSON | 关闭旧加密开关并在 App 重新同步一次明文 JSON |
 | `CONFLICT` | `3` | 并发写入触发两次 HTTP 412 冲突 | 重新读取后拆小批次重试 |

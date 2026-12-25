@@ -649,7 +649,7 @@ export function SettingsPage() {
   const doExportCsv = async () => {
     try {
       const path = await save({
-        defaultPath: "macrohard-todo.csv",
+        defaultPath: "DoLaToDo.csv",
         filters: [{ name: "CSV", extensions: ["csv"] }],
       });
       if (!path) return;

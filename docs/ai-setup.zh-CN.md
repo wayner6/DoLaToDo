@@ -15,15 +15,15 @@ flowchart LR
 
 ---
 
-## 第 1 步：在 MacroHard Todo 中开启 WebDAV 同步
+## 第 1 步：在 DoLaToDo 中开启 WebDAV 同步
 
-MacroHard Todo 坚持本地优先，AI 工具不会经过任何第三方中转服务器，而是通过你自己的 **WebDAV 网盘**（`MacroHardTodo/data.json`）与电脑、手机同步待办。
+DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务器，而是通过你自己的 **WebDAV 网盘**（`MacroHardTodo/data.json`）与电脑、手机同步待办。
 
 1. 在你的 WebDAV 网盘中新建一个同步文件夹（例如 `Todo` 或 `MyTasks`）。
 2. 在网盘安全设置中生成一个专用的 **应用密码**（不要直接填登录主密码）：
    - **坚果云**：登录网页版 → **账户信息 → 安全选项 → 添加应用密码**。
    - **Nextcloud / 群晖 NAS**：在安全选项中创建应用密码或专用 WebDAV 账号。
-3. 打开 **MacroHard Todo**（桌面端或移动端）→ **设置 → WebDAV 多端同步**，选择预设并填入：
+3. 打开 **DoLaToDo**（桌面端或移动端）→ **设置 → WebDAV 多端同步**，选择预设并填入：
    - **服务器地址**：例如 `https://dav.jianguoyun.com/dav/Todo`
    - **用户名**：网盘登录邮箱 / 用户名
    - **密码**：刚才生成的**应用密码**
@@ -36,9 +36,9 @@ MacroHard Todo 坚持本地优先，AI 工具不会经过任何第三方中转�
 
 ## 第 2 步：在软件内一键复制脱敏配置
 
-不需要手写 JSON —— MacroHard Todo 已经内置了配置生成器，会自动把你的 WebDAV 地址和用户名填好，并把密码安全脱敏。
+不需要手写 JSON —— DoLaToDo 已经内置了配置生成器，会自动把你的 WebDAV 地址和用户名填好，并把密码安全脱敏。
 
-1. 在 MacroHard Todo（桌面端或移动端）打开 **设置 → 同步与数据 → AI Agent 接入**。
+1. 在 DoLaToDo（桌面端或移动端）打开 **设置 → 同步与数据 → AI Agent 接入**。
 2. 确认顶部状态为 **「WebDAV 已就绪」**（绿色）；若提示未配置，直接点击弹窗里的引导按钮返回第 1 步。
 3. 按你使用的工具切换上方标签页：
    - **MCP 客户端**（推荐：适用于 Claude Code、Cursor、Claude Desktop、Cherry Studio 等）
@@ -120,7 +120,7 @@ npm install -g macrohard-todo-mcp
 | --- | --- | --- |
 | AI 提示 `CONFIG_MISSING` | 环境变量未生效或 WebDAV 地址格式有误 | 检查是否已在 App 开启同步，并核对 3 个 `TODO_WEBDAV_*` 变量 |
 | AI 提示 `AUTH_FAILED` | 用户名/密码填错，或误填了网盘登录主密码 | 更换为网盘生成的专用 **WebDAV 应用密码** |
-| AI 提示 `REMOTE_NOT_FOUND` | App 尚未同步过，远端还没有 `data.json` | 在 MacroHard Todo 内点一次 **「立即同步」** 后重试 |
+| AI 提示 `REMOTE_NOT_FOUND` | App 尚未同步过，远端还没有 `data.json` | 在 DoLaToDo 内点一次 **「立即同步」** 后重试 |
 | 手机或电脑还没看到 AI 刚加的任务 | 尚未到达自动同步周期 | 在软件内手动点击同步，或稍等下一次自动同步 |
 
 更多进阶配置（HTTP 模式、完整 MCP 工具列表、CLI 参数与全部错误码）请阅读 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。

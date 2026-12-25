@@ -1,6 +1,6 @@
 # Testing & Quality Gate Specification
 
-> Executable testing standard, coverage threshold contract, and verification workflow for MacroHard Todo.
+> Executable testing standard, coverage threshold contract, and verification workflow for DoLaToDo.
 
 ---
 

@@ -1,6 +1,6 @@
 # Release, Versioning & Hotfix Guide
 
-> Standard workflow for Semantic Versioning, multi-package lockstep bumps, and isolated hotfix releases in MacroHard Todo.
+> Standard workflow for Semantic Versioning, multi-package lockstep bumps, and isolated hotfix releases in DoLaToDo.
 
 ---
 

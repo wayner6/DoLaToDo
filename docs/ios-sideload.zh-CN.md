@@ -2,7 +2,7 @@
 
 [English](ios-sideload.md) · **简体中文** · [AI 接入入门 →](ai-setup.zh-CN.md) · [MCP 完整配置 →](mcp-setup.zh-CN.md)
 
-由于 MacroHard Todo 是个人独立开源项目，暂未购买苹果付费开发者账号上架 App Store，因此 iOS 正式版在 GitHub Releases 中以 **未签名 `.ipa`**（由 GitHub Actions 公开源码自动构建）的形式提供。
+由于 DoLaToDo 是个人独立开源项目，暂未购买苹果付费开发者账号上架 App Store，因此 iOS 正式版在 GitHub Releases 中以 **未签名 `.ipa`**（由 GitHub Actions 公开源码自动构建）的形式提供。
 
 无论使用 Windows 还是 macOS，你都可以用任意**免费 Apple ID** 在几分钟内将它装到 iPhone 上——无需越狱，也无需付费开发者账号。
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ## 第 1 步：下载 IPA 与准备工具
 
-1. 前往 [**GitHub Releases**](https://github.com/lei-ctyh/MacroHardTodo/releases) 下载最新版本的 `*_ios_unsigned.ipa`（可用同目录的 `SHA256SUMS.txt` 校验文件完整性）。
+1. 前往 [**GitHub Releases**](https://github.com/wayner6/DoLaToDo/releases) 下载最新版本的 `*_ios_unsigned.ipa`（可用同目录的 `SHA256SUMS.txt` 校验文件完整性）。
 2. 在电脑上安装 [**Sideloadly**](https://sideloadly.io/)（推荐，Windows / macOS 通用；也支持 AltStore / SideStore）：
    - **Windows**：先安装**非微软商店版**的 **iTunes** 和 **iCloud**（Sideloadly 官网首页直接提供了苹果官方下载链接），再安装 Sideloadly。
    - **macOS**：下载后直接把 Sideloadly 拖入「应用程序」文件夹即可。
@@ -38,7 +38,7 @@ flowchart LR
 2. 将下载好的 `*_ios_unsigned.ipa` 拖进左侧 **IPA** 图标区域。
 3. 在 **Apple Account** 中输入你的 **Apple ID**（免费普通账号即可，也可使用备用 Apple ID）。
 4. 点击 **Start**，按提示输入密码并完成双重认证。
-5. 等待进度条显示 **Done**，iPhone 桌面上就会出现 **MacroHard Todo** 图标。
+5. 等待进度条显示 **Done**，iPhone 桌面上就会出现 **DoLaToDo** 图标。
 
 > [!TIP]
 > **习惯用 AltStore / SideStore？**
@@ -54,7 +54,7 @@ flowchart LR
 2. 在 **开发者 App** 下点击你的 Apple ID 邮箱。
 3. 点击 **「信任 "你的 Apple ID"」** 并确认。
 4. *（仅 iOS 16 及以上，如系统弹出提示）* 前往 **设置 → 隐私与安全性 → 开发者模式** 开启开关，按提示重启手机并确认。
-5. 回到桌面，即可正常打开 **MacroHard Todo**。
+5. 回到桌面，即可正常打开 **DoLaToDo**。
 
 ---
 
@@ -72,7 +72,7 @@ flowchart LR
 - 配置好 WebDAV 后，后台同步会自动注册，无需额外开关。
 - **前台同步**：每次回到 App（距上次同步超过 60 秒）会自动同步，也可随时手动点同步。
 - **后台同步**：基于 iOS 系统 `BGTaskScheduler`，由系统根据电量与网络状况择机唤醒执行。
-- **请勿强杀后台**：如果在多任务界面把 MacroHard Todo 上滑彻底划掉，iOS 会暂停它的后台任务，直到下次手动打开。
+- **请勿强杀后台**：如果在多任务界面把 DoLaToDo 上滑彻底划掉，iOS 会暂停它的后台任务，直到下次手动打开。
 
 ---
 

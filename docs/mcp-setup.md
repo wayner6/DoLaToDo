@@ -2,7 +2,7 @@
 
 **English** · [简体中文](mcp-setup.zh-CN.md) · [← AI Integration Quickstart](ai-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
 
-Complete configuration and reference guide for **`macrohard-todo-mcp`** — the standalone zero-dependency MCP server (`macrohard-todo-mcp` / `todo-mcp`) and CLI (`todo`) for MacroHard Todo.
+Complete configuration and reference guide for **`macrohard-todo-mcp`** — the standalone zero-dependency MCP server (`macrohard-todo-mcp` / `todo-mcp`) and CLI (`todo`) for DoLaToDo.
 
 > [!TIP]
 > First time connecting an AI assistant? Start with the 3-minute [**AI Integration Quickstart**](ai-setup.md) to copy a pre-filled config right out of the app.
@@ -43,7 +43,7 @@ flowchart TB
     WD <--> Mob
 ```
 
-- **Prerequisite**: Enable **Settings → WebDAV Multi-Device Sync** in MacroHard Todo and run one sync so `MacroHardTodo/data.json` exists remotely.
+- **Prerequisite**: Enable **Settings → WebDAV Multi-Device Sync** in DoLaToDo and run one sync so `MacroHardTodo/data.json` exists remotely.
 - **No Local File Edits**: The bridge never edits local `todo-data.json` and never touches `settings`, `deviceId`, or `lastSyncAt`.
 - **Node.js Requirement**: Node.js **20 or higher**.
 
@@ -275,7 +275,7 @@ todo group add "Personal" --confirm
 | `CONFIG_MISSING` | `2` | Missing WebDAV env vars or non-http(s) URL | Enable WebDAV in the app and set `TODO_WEBDAV_URL`, `TODO_WEBDAV_USER`, `TODO_WEBDAV_PASSWORD` |
 | `AUTH_FAILED` | `5` | Wrong credentials or main login password used | Use a dedicated **WebDAV App Password** and verify username |
 | `NETWORK_ERROR` | `5` | DNS failure, proxy issue, timeout (30s), or non-2xx status | Check network/URL reachability |
-| `REMOTE_NOT_FOUND` | `4` | Remote `data.json` does not exist yet | Sync once in MacroHard Todo to initialize remote file |
+| `REMOTE_NOT_FOUND` | `4` | Remote `data.json` does not exist yet | Sync once in DoLaToDo to initialize remote file |
 | `REMOTE_INVALID` | `4` | URL points to a non-Todo file | Verify `TODO_WEBDAV_URL` |
 | `ENCRYPTED_OR_INVALID_REMOTE` | `4` | Remote file is encrypted or corrupted JSON | Disable legacy encryption and re-sync plain JSON from the app |
 | `CONFLICT` | `3` | Repeated HTTP 412 concurrent writes | Re-read tasks and retry in smaller batches |

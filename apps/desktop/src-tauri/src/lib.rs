@@ -972,7 +972,7 @@ pub fn run() {
         .run(tauri::generate_context!())
     {
         logging::error(None, "rust.runtime", &format!("Fatal runtime error: {err}"));
-        panic!("error while running MacroHard Todo: {err}");
+        panic!("error while running DoLaToDo: {err}");
     }
 }
 

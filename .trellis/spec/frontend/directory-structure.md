@@ -1,6 +1,6 @@
 # Directory Structure
 
-> How code is organized across the MacroHard Todo monorepo (shared core + Tauri desktop + Expo mobile + AI agent bridge).
+> How code is organized across the DoLaToDo monorepo (shared core + Tauri desktop + Expo mobile + AI agent bridge).
 
 ---
 

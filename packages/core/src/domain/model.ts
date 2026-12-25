@@ -603,7 +603,7 @@ export interface Settings {
   sidebarCollapsed?: boolean;
   /** 本地头像；仅本地保存 */
   avatar?: ThemeImage;
-  /** 本地自定义显示名称；未填时回退为 MacroHard Todo */
+  /** 本地自定义显示名称；未填时回退为 DoLaToDo */
   profileName?: string;
   /** 本地自定义副标题/签名；未填时回退为 WebDAV 用户名 */
   profileSubtitle?: string;

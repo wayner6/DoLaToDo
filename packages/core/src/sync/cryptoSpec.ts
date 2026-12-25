@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 
 /**
- * MacroHard Todo 端到端加密协议规范（MHT1）
+ * DoLaToDo 端到端加密协议规范（MHT1）
  *
  * 与 Rust 后端 `src-tauri/src/crypto.rs` 字节级保持一致：
  *   Payload = Base64( "MHT1" (4B) || salt (16B) || nonce (12B) || AES-256-GCM(ciphertext + 16B tag) )

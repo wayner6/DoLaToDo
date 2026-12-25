@@ -1,6 +1,6 @@
 # Frontend Development Guidelines
 
-> Conventions for the MacroHard Todo desktop frontend (React 18 + TypeScript + Tauri 2).
+> Conventions for the DoLaToDo desktop frontend (React 18 + TypeScript + Tauri 2).
 
 ---
 

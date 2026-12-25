@@ -239,8 +239,8 @@ export default function SettingsScreen() {
       if (!baseDir) throw new Error("No writable cache directory");
       const filename =
         format === "json"
-          ? `macrohard-todo-backup-${todayISO()}.json`
-          : `macrohard-todo-${todayISO()}.csv`;
+          ? `DoLaToDo-backup-${todayISO()}.json`
+          : `DoLaToDo-${todayISO()}.csv`;
       const targetUri = `${baseDir}${filename}`;
       if (format === "json") {
         await exportJson(targetUri);

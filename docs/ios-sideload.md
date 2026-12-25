@@ -2,7 +2,7 @@
 
 **English** · [简体中文](ios-sideload.zh-CN.md) · [AI Quickstart →](ai-setup.md) · [MCP Setup →](mcp-setup.md)
 
-MacroHard Todo is an independent open-source project without a paid Apple Developer Program subscription, so the iOS release is distributed as an **unsigned `.ipa`** file built transparently from public source via GitHub Actions.
+DoLaToDo is an independent open-source project without a paid Apple Developer Program subscription, so the iOS release is distributed as an **unsigned `.ipa`** file built transparently from public source via GitHub Actions.
 
 You can install it on your iPhone using any **free Apple ID** on Windows or macOS — no jailbreak and no paid developer account required.
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ## Step 1: Download the IPA & Prepare Tools
 
-1. Download the latest `*_ios_unsigned.ipa` from [**GitHub Releases**](https://github.com/lei-ctyh/MacroHardTodo/releases) (you can optionally verify its checksum against `SHA256SUMS.txt`).
+1. Download the latest `*_ios_unsigned.ipa` from [**GitHub Releases**](https://github.com/wayner6/DoLaToDo/releases) (you can optionally verify its checksum against `SHA256SUMS.txt`).
 2. Install [**Sideloadly**](https://sideloadly.io/) on your computer (recommended for both Windows and macOS — AltStore / SideStore also work):
    - **Windows**: Install the **non-Microsoft Store** versions of **iTunes** and **iCloud** (Sideloadly's homepage provides direct Apple links), then install Sideloadly.
    - **macOS**: Download and drag Sideloadly into `Applications`.
@@ -38,7 +38,7 @@ flowchart LR
 2. Drag and drop `*_ios_unsigned.ipa` into the **IPA** icon area.
 3. Enter your **Apple ID** (any free Apple account works; you can also use a spare Apple ID if you prefer).
 4. Click **Start** and complete Apple ID password / 2FA verification if prompted.
-5. Wait until the status shows **Done** — the **MacroHard Todo** icon will now appear on your iPhone home screen.
+5. Wait until the status shows **Done** — the **DoLaToDo** icon will now appear on your iPhone home screen.
 
 > [!TIP]
 > **Using AltStore / SideStore instead?**
@@ -54,7 +54,7 @@ Before launching the app for the first time, iOS requires you to trust your own 
 2. Under **Developer App**, tap your Apple ID email.
 3. Tap **Trust "<your Apple ID>"** and confirm.
 4. *(iOS 16+ only, if prompted)* Enable **Settings → Privacy & Security → Developer Mode**, restart your iPhone, and confirm.
-5. Return to the home screen and open **MacroHard Todo**.
+5. Return to the home screen and open **DoLaToDo**.
 
 ---
 
@@ -72,7 +72,7 @@ To keep tasks synced with Windows / macOS / Linux / Android:
 - Background sync registers automatically once WebDAV is configured.
 - **Foreground sync**: Automatically checks for updates when you return to the app (>60 seconds since last sync), or pull/tap sync anytime.
 - **Background sync**: Powered by iOS `BGTaskScheduler`, which runs **opportunistically** when iOS decides power/network conditions are suitable.
-- **Don't force-swipe-kill the app**: Swiping MacroHard Todo out of the iOS app switcher disables system background execution until you open it again.
+- **Don't force-swipe-kill the app**: Swiping DoLaToDo out of the iOS app switcher disables system background execution until you open it again.
 
 ---
 

@@ -17,13 +17,13 @@ flowchart LR
 
 ## Step 1: Turn On WebDAV Sync in the App
 
-MacroHard Todo is local-first, so AI tools talk to your tasks through your own **WebDAV** drive (`MacroHardTodo/data.json`) — never through any third-party cloud service.
+DoLaToDo is local-first, so AI tools talk to your tasks through your own **WebDAV** drive (`MacroHardTodo/data.json`) — never through any third-party cloud service.
 
 1. Create a folder in your WebDAV drive (for example, `Todo` or `MyTasks`).
 2. Generate an **App Password** in your WebDAV provider's security settings (do **not** use your account's main login password).
    - **Jianguoyun**: Web dashboard → **Account Info → Security Options → Add App Password**.
    - **Nextcloud / Synology NAS**: Create an app password / dedicated WebDAV user in security settings.
-3. Open **MacroHard Todo** (Desktop or Mobile) → **Settings → WebDAV Multi-Device Sync**, choose a preset, and enter:
+3. Open **DoLaToDo** (Desktop or Mobile) → **Settings → WebDAV Multi-Device Sync**, choose a preset, and enter:
    - **Server URL**: e.g. `https://dav.jianguoyun.com/dav/Todo`
    - **Username**: your WebDAV login email / username
    - **Password**: the App Password you just generated
@@ -36,9 +36,9 @@ MacroHard Todo is local-first, so AI tools talk to your tasks through your own *
 
 ## Step 2: Copy Your Pre-Filled Config Inside the App
 
-You don't have to write the configuration from scratch — MacroHard Todo generates it for you with your WebDAV URL and username already filled in (and your password safely redacted).
+You don't have to write the configuration from scratch — DoLaToDo generates it for you with your WebDAV URL and username already filled in (and your password safely redacted).
 
-1. In MacroHard Todo (Desktop or Mobile), go to **Settings → Sync & Data → AI Agent Integration**.
+1. In DoLaToDo (Desktop or Mobile), go to **Settings → Sync & Data → AI Agent Integration**.
 2. Confirm the status banner shows **WebDAV Ready** (green). If it shows **WebDAV Not Configured**, click the button inside the dialog to finish Step 1 first.
 3. Choose the tab matching your tool:
    - **MCP Client** (recommended for Claude Code, Cursor, Claude Desktop, Cherry Studio, etc.)
@@ -120,7 +120,7 @@ Once connected, just talk to your AI normally:
 | --- | --- | --- |
 | AI reports `CONFIG_MISSING` | WebDAV environment variables aren't set or URL is invalid | Complete Step 1 in the app and verify all three `TODO_WEBDAV_*` variables |
 | AI reports `AUTH_FAILED` | Wrong username/password, or main account password used | Generate and use a dedicated **WebDAV App Password** |
-| AI reports `REMOTE_NOT_FOUND` | WebDAV sync hasn't run in the app yet | Click **Sync Now** once in MacroHard Todo to create `MacroHardTodo/data.json` |
+| AI reports `REMOTE_NOT_FOUND` | WebDAV sync hasn't run in the app yet | Click **Sync Now** once in DoLaToDo to create `MacroHardTodo/data.json` |
 | Phone / PC hasn't shown AI's new task yet | Normal sync interval hasn't elapsed | Trigger manual sync in the app, or wait for the next auto-sync cycle |
 
 For detailed error codes and advanced MCP / HTTP / CLI options, continue to [**MCP Setup & Full Reference**](mcp-setup.md).

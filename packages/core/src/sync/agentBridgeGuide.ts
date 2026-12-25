@@ -9,7 +9,7 @@ export const AGENT_USER_PLACEHOLDER = "you@example.com";
 export const AGENT_PASSWORD_PLACEHOLDER = "<YOUR_WEBDAV_APP_PASSWORD>";
 export const AGENT_MCP_NPM_PACKAGE = "macrohard-todo-mcp";
 export const AGENT_MCP_PATH_PLACEHOLDER =
-  "/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js";
+  "/path/to/DoLaToDo/apps/agent-bridge/dist/mcp.js";
 
 export type AgentBridgeStatus =
   | "missing_webdav"
