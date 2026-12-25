@@ -1,4 +1,5 @@
 import type { Settings } from "../domain/model";
+import giteeRepo from "./giteeRepo.json";
 
 export const GITHUB_REPO_OWNER = "wayner6";
 export const GITHUB_REPO_NAME = "DoLaToDo";
@@ -6,6 +7,21 @@ export const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_
 export const GITHUB_RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases`;
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_UPDATE_MIRROR_URL = "https://update.wayner6.top/";
+
+/** Gitee 上只放安装包的仓库，供访问 GitHub 困难的用户下载；giteeRepo.json 留空表示未启用 */
+const GITEE_REPO_PATH =
+  giteeRepo.owner && giteeRepo.repo ? `${giteeRepo.owner}/${giteeRepo.repo}` : "";
+
+export function giteeLatestReleaseApi(repoPath = GITEE_REPO_PATH): string | undefined {
+  return repoPath
+    ? `https://gitee.com/api/v5/repos/${repoPath}/releases/latest`
+    : undefined;
+}
+
+/** 用户没有指定加速源时才自动使用 Gitee */
+export function isGiteeUpdateEnabled(setting?: string, repoPath = GITEE_REPO_PATH): boolean {
+  return Boolean(repoPath) && !(setting ?? "").trim();
+}
 
 /** 解析实际生效的镜像前缀：默认及留空均使用内置加速源，仅 `"direct"` 表示强制直连 */
 export function resolveUpdateMirrorUrl(setting?: string): string | undefined {
@@ -175,6 +191,93 @@ export function parseGitHubRelease(raw: unknown): ReleaseInfo | null {
     prerelease: Boolean(obj.prerelease),
     assets,
   };
+}
+
+/** Gitee 接口与 GitHub 相近。校验文件最后上传，没有它说明还没传完，不能使用 */
+export function parseGiteeRelease(
+  raw: unknown,
+  platform: RuntimePlatform,
+  repoPath = GITEE_REPO_PATH,
+): ReleaseInfo | null {
+  const release = parseGitHubRelease(raw);
+  if (!release || release.prerelease) return null;
+  const { recommended, checksums } = selectReleaseAsset(release.assets, platform);
+  if (!recommended || !checksums) return null;
+  return {
+    ...release,
+    htmlUrl: `https://gitee.com/${repoPath}/releases/tag/${release.tagName}`,
+  };
+}
+
+/** 同一个发布文件的全部下载地址；内容是否一致由校验文件保证 */
+export function releaseDownloadUrls(
+  tagName: string,
+  fileName: string,
+  setting?: string,
+  repoPath = GITEE_REPO_PATH,
+): string[] {
+  const suffix = `releases/download/${encodeURIComponent(tagName)}/${encodeURIComponent(fileName)}`;
+  const github = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/${suffix}`;
+  const urls = [github, applyUpdateMirror(github, resolveUpdateMirrorUrl(setting))];
+  if (isGiteeUpdateEnabled(setting, repoPath)) {
+    urls.unshift(`https://gitee.com/${repoPath}/${suffix}`);
+  }
+  return [...new Set(urls)];
+}
+
+/** 并发执行，最先被接受的结果立即返回；都不被接受时等全部结束 */
+function firstAccepted<T>(
+  tasks: readonly (() => Promise<T>)[],
+  accept: (value: T) => boolean,
+): Promise<{ hit?: T; values: T[]; errors: unknown[] }> {
+  return new Promise((resolve) => {
+    const values: T[] = [];
+    const errors: unknown[] = [];
+    let left = tasks.length;
+    if (left === 0) resolve({ values, errors });
+    for (const [index, task] of tasks.entries()) {
+      task()
+        .then((value) => {
+          if (accept(value)) resolve({ hit: value, values, errors });
+          else values.push(value);
+        })
+        .catch((err: unknown) => {
+          errors[index] = err;
+        })
+        .finally(() => {
+          left -= 1;
+          if (left === 0) resolve({ values, errors });
+        });
+    }
+  });
+}
+
+/**
+ * 同时查询各发布源：任何一个有新版本就立即采用，不等较慢的源；
+ * 都没有时取其中最新的，避免某个源落后造成误判。全部失败时抛出最后一个源的错误。
+ */
+export async function findLatestRelease(
+  sources: readonly (() => Promise<ReleaseInfo>)[],
+  currentVersion: string,
+): Promise<ReleaseInfo> {
+  const { hit, values, errors } = await firstAccepted(sources, (r) =>
+    isUpdateAvailable(currentVersion, r.version),
+  );
+  if (hit) return hit;
+  if (values.length === 0) throw errors[sources.length - 1];
+  return values.reduce((a, b) => (compareSemver(b.version, a.version) > 0 ? b : a));
+}
+
+/** 返回最先连通的地址；都连不上时退回最后一个 */
+export async function fastestUrl(
+  urls: readonly string[],
+  probe: (url: string) => Promise<void>,
+): Promise<string> {
+  const { hit } = await firstAccepted(
+    urls.map((url) => () => probe(url).then(() => url)),
+    () => true,
+  );
+  return hit ?? urls[urls.length - 1];
 }
 
 export function selectReleaseAsset(

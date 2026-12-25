@@ -18,12 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **上传内容**：不再上传 WebDAV 账号和界面偏好。
 - **退出**：有未同步的编辑时，最多多等约 5 秒。
 - **Android 安装包**：不再包含只给模拟器用的 x86 代码，预计从约 100 MB 减到约 53 MB。
+- **更新下载**：电脑版同时连接多个下载源，用最快的一个，中途断开会自动换源；下载大文件不再限时 5 分钟。
 
 ### Added
 - 撤销完成、删除、移动等操作（`Ctrl+Z` 或提示条）；键盘操作任务列表；设置中的快捷键一览。
 - 移动端可以查看并恢复每日备份。
 - 桌面提醒卡片，可直接完成或 10 分钟后再提醒；电脑睡眠或软件关闭期间错过的提醒会汇总显示。
-- 更新包签名校验（填入公钥后生效），见 [docs/release-signing.zh-CN.md](docs/release-signing.zh-CN.md)。
+- 更新包签名校验、Android 正式签名和 Gitee 下载源（运行一次设置脚本后生效），见 [docs/release-signing.zh-CN.md](docs/release-signing.zh-CN.md)。
 
 ### Fixed
 - 数据文件读取失败或损坏时，不再用空库覆盖原文件；恢复备份后不会再被远端旧数据盖回。

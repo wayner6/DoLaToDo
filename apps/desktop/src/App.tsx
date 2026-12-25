@@ -19,7 +19,6 @@ import {
   matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
   resolveStartupView,
-  resolveUpdateMirrorUrl,
   shouldAutoCheckUpdate,
   t as coreT,
   validateDB,
@@ -821,9 +820,7 @@ export default function App() {
     const timer = setTimeout(() => {
       const st = useStore.getState();
       if (!shouldAutoCheckUpdate(st.db.settings)) return;
-      void checkForDesktopUpdate(
-        resolveUpdateMirrorUrl(st.db.settings.updateMirrorUrl),
-      )
+      void checkForDesktopUpdate(st.db.settings.updateMirrorUrl)
         .then((res) => {
           if (!alive) return;
           const latestState = useStore.getState();

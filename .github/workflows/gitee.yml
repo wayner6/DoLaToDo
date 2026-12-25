@@ -1,0 +1,41 @@
+name: Publish to Gitee
+
+# 发版时自动调用；上传失败时可在 Actions 页面填入 tag 单独重跑
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.8.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitee-release
+
+jobs:
+  publish:
+    name: Copy release assets to Gitee
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download from GitHub and upload to Gitee
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "${TAG}" -R "${{ github.repository }}" --dir release-assets
+          gh release view "${TAG}" -R "${{ github.repository }}" --json tagName,name,body,isPrerelease > release.json
+          node scripts/publish-gitee.mjs release-assets release.json

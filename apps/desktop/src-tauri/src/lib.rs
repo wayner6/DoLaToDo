@@ -963,6 +963,7 @@ pub fn run() {
             graph::graph_list_tasks,
             updater::get_runtime_platform,
             updater::check_latest_release,
+            updater::check_gitee_release,
             updater::download_update_asset,
             confirm_quit,
             set_close_behavior,

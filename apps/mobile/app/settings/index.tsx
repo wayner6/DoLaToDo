@@ -47,7 +47,6 @@ import {
   X,
 } from "lucide-react-native";
 import {
-  resolveUpdateMirrorUrl,
   appBadgeModeLabel,
   createLogger,
   formatLogError,
@@ -364,8 +363,7 @@ export default function SettingsScreen() {
     setCheckingUpdate(true);
     setUpdateStatus(null);
     try {
-      const mirrorUrl = resolveUpdateMirrorUrl(settings.updateMirrorUrl);
-      const res = await checkForMobileUpdate(mirrorUrl);
+      const res = await checkForMobileUpdate(settings.updateMirrorUrl);
       updateSettings({ lastUpdateCheckAt: Date.now() });
       if (res.hasUpdate) {
         setUpdateStatus({
@@ -374,7 +372,6 @@ export default function SettingsScreen() {
         });
         showMobileUpdateAlert(res, {
           t,
-          mirrorUrl,
           onSkip: (version) =>
             updateSettings({ skippedUpdateVersion: version }),
         });

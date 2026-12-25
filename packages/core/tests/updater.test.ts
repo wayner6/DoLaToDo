@@ -6,17 +6,23 @@ import {
   resolveUpdateMirrorUrl,
   compareSemver,
   extractReleaseNotes,
+  fastestUrl,
+  findLatestRelease,
   formatAssetSize,
+  isGiteeUpdateEnabled,
   isUpdateAvailable,
   isVersionSkipped,
   normalizeDb,
   normalizeVersion,
   parseGitHubRelease,
+  parseGiteeRelease,
   parseSemver,
   parseSha256Sums,
+  releaseDownloadUrls,
   selectReleaseAsset,
   shouldAutoCheckUpdate,
   type ReleaseAsset,
+  type ReleaseInfo,
 } from "../src";
 
 const SAMPLE_ASSETS: ReleaseAsset[] = [
@@ -255,5 +261,68 @@ describe("updater core", () => {
     expect(applyUpdateMirror(raw, DEFAULT_UPDATE_MIRROR_URL)).toBe(
       `${DEFAULT_UPDATE_MIRROR_URL}${raw}`,
     );
+  });
+
+  const WINDOWS = { os: "windows", arch: "x64", installKind: "installer" } as const;
+  const giteeAsset = (name: string) => ({
+    name,
+    browser_download_url: `https://gitee.com/me/app/releases/download/v0.8.0/${name}`,
+  });
+
+  it("uses a Gitee release only when everything this platform needs is uploaded", () => {
+    const parse = (names: string[], extra = {}) =>
+      parseGiteeRelease(
+        { tag_name: "v0.8.0", body: "notes", assets: names.map(giteeAsset), ...extra },
+        WINDOWS,
+        "me/app",
+      );
+    const all = ["DoLaToDo_0.8.0_x64-setup.exe", "SHA256SUMS.txt"];
+    expect(parse(all)?.htmlUrl).toBe("https://gitee.com/me/app/releases/tag/v0.8.0");
+    expect(parse(all.slice(0, 1))).toBeNull();
+    expect(parse(["DoLaToDo_0.8.0_android.apk", "SHA256SUMS.txt"])).toBeNull();
+    expect(parse(all, { prerelease: true })).toBeNull();
+  });
+
+  it("lists Gitee only in automatic mode", () => {
+    const urls = (setting?: string, repo = "me/app") =>
+      releaseDownloadUrls("v0.8.0", "a.exe", setting, repo).map((u) => new URL(u).host);
+    const proxy = new URL(DEFAULT_UPDATE_MIRROR_URL).host;
+    expect(urls()).toEqual(["gitee.com", "github.com", proxy]);
+    expect(urls("", "")).toEqual(["github.com", proxy]);
+    expect(urls("direct")).toEqual(["github.com"]);
+    expect(urls("https://custom.example/")).toEqual(["github.com", "custom.example"]);
+    expect(isGiteeUpdateEnabled("direct", "me/app")).toBe(false);
+  });
+
+  it("takes the first source with an update and never trusts a lagging one", async () => {
+    const release = (version: string) => ({ version }) as ReleaseInfo;
+    const after = (ms: number, version: string) => async () => {
+      await new Promise((r) => setTimeout(r, ms));
+      return release(version);
+    };
+    const fail = (message: string) => () => Promise.reject(new Error(message));
+    const never = () => new Promise<ReleaseInfo>(() => {});
+
+    // 有新版本就不等卡住的源
+    expect((await findLatestRelease([after(1, "0.8.0"), never], "0.7.6")).version).toBe("0.8.0");
+    // Gitee 还停在旧版本时，以较慢的 GitHub 为准
+    expect(
+      (await findLatestRelease([after(1, "0.7.6"), after(20, "0.8.0")], "0.7.6")).version,
+    ).toBe("0.8.0");
+    expect((await findLatestRelease([fail("gitee"), after(1, "0.7.6")], "0.7.6")).version).toBe(
+      "0.7.6",
+    );
+    await expect(findLatestRelease([fail("gitee"), fail("github")], "0.7.6")).rejects.toThrow(
+      "github",
+    );
+  });
+
+  it("picks the first reachable download and falls back to the last one", async () => {
+    const probe = async (url: string) => {
+      if (url === "blocked") throw new Error("timeout");
+      await new Promise((r) => setTimeout(r, url === "slow" ? 30 : 1));
+    };
+    expect(await fastestUrl(["blocked", "slow", "fast"], probe)).toBe("fast");
+    expect(await fastestUrl(["blocked", "blocked"], probe)).toBe("blocked");
   });
 });

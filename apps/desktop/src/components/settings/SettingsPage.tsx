@@ -7,7 +7,6 @@ import { Keyboard } from "lucide-react";
 import { useI18n } from "../../hooks/useI18n";
 import { SHORTCUTS } from "../../utils/shortcuts";
 import {
-  resolveUpdateMirrorUrl,
   createLogger,
   formatLogError,
   getAgentBridgeReadiness,
@@ -445,9 +444,7 @@ export function SettingsPage() {
     setUpdateChecking(true);
     setUpdateStatus(null);
     try {
-      const res = await checkForDesktopUpdate(
-        resolveUpdateMirrorUrl(settings.updateMirrorUrl),
-      );
+      const res = await checkForDesktopUpdate(settings.updateMirrorUrl);
       updateSettings({ lastUpdateCheckAt: Date.now() });
       if (res.hasUpdate) {
         setUpdateInfo(res);

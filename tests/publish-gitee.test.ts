@@ -1,0 +1,152 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { filesToUpload, publish } from "../scripts/publish-gitee.mjs";
+
+interface FakeRelease {
+  id: number;
+  tag_name: string;
+  created_at: string;
+  prerelease?: string;
+  files: { id: number; name: string; size: number }[];
+}
+
+const TOKEN = "secret-token";
+let dir: string;
+let server: Server;
+let releases: FakeRelease[];
+let uploads: string[];
+let defaultBranch: string | null;
+/** 对第几次上传怎样出错：lost = 已收下但回应 502 */
+let failUpload: Record<number, "lost" | "reject">;
+let nextId: number;
+
+const options = () => ({
+  api: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+  repo: "me/app",
+  token: TOKEN,
+  dir,
+  release: { tagName: "v0.8.0", name: "DoLaToDo v0.8.0", body: "notes", isPrerelease: false },
+  retryDelayMs: 1,
+});
+
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), "gitee-"));
+  for (const name of ["SHA256SUMS.txt", "SHA256SUMS.txt.minisig", "a.apk", "z-setup.exe", "x.AppImage"]) {
+    writeFileSync(join(dir, name), name);
+  }
+  releases = [];
+  uploads = [];
+  defaultBranch = "master";
+  failUpload = {};
+  nextId = 1;
+  server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://x");
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const form = req.method === "POST"
+      ? await new Response(Buffer.concat(chunks), {
+          headers: { "content-type": req.headers["content-type"]! },
+        }).formData()
+      : null;
+    const reply = (status: number, body?: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(body === undefined ? "" : JSON.stringify(body));
+    };
+    if ((form?.get("access_token") ?? url.searchParams.get("access_token")) !== TOKEN) {
+      return reply(401, { message: "401" });
+    }
+    const path = url.pathname.replace("/repos/me/app", "");
+    if (path === "" || path === "/") return reply(200, { default_branch: defaultBranch });
+    if (path === "/releases" && !form) return reply(200, releases);
+    if (path === "/releases" && form) {
+      const made: FakeRelease = {
+        id: nextId++,
+        tag_name: String(form.get("tag_name")),
+        prerelease: String(form.get("prerelease")),
+        created_at: "2026-12-25T00:00:00+08:00",
+        files: [],
+      };
+      releases.push(made);
+      return reply(201, made);
+    }
+    const [, id, fileId] = /^\/releases\/(\d+)\/attach_files(?:\/(\d+))?$/.exec(path)!;
+    const release = releases.find((r) => r.id === Number(id))!;
+    if (req.method === "GET") return reply(200, release.files);
+    if (req.method === "DELETE") {
+      release.files = release.files.filter((f) => f.id !== Number(fileId));
+      return reply(204);
+    }
+    const file = form!.get("file") as File;
+    uploads.push(file.name);
+    const failure = failUpload[uploads.length];
+    if (failure !== "reject") release.files.push({ id: nextId++, name: file.name, size: file.size });
+    return failure ? reply(502, { message: "bad gateway" }) : reply(201, {});
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  server.closeAllConnections();
+  await new Promise((r) => server.close(r));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const names = (tag: string) => releases.find((r) => r.tag_name === tag)!.files.map((f) => f.name);
+
+describe("publish to Gitee", () => {
+  it("creates the release and uploads the checksums last", async () => {
+    await publish(options());
+    expect(uploads).toEqual(["a.apk", "z-setup.exe", "SHA256SUMS.txt.minisig", "SHA256SUMS.txt"]);
+    expect(releases[0].prerelease).toBe("false");
+  });
+
+  it("replaces old attachments when run again", async () => {
+    await publish(options());
+    writeFileSync(join(dir, "a.apk"), "rebuilt package");
+    await publish(options());
+    expect(releases).toHaveLength(1);
+    expect(names("v0.8.0")).toHaveLength(4);
+    expect(releases[0].files.find((f) => f.name === "a.apk")!.size).toBe(15);
+  });
+
+  it("retries failed uploads without leaving duplicates", async () => {
+    failUpload = { 1: "lost", 2: "reject" };
+    await publish(options());
+    expect(names("v0.8.0").sort()).toEqual(
+      ["SHA256SUMS.txt", "SHA256SUMS.txt.minisig", "a.apk", "z-setup.exe"].sort(),
+    );
+    expect(uploads.filter((n) => n === "a.apk")).toHaveLength(1);
+  });
+
+  it("frees space from old versions but keeps their release entries", async () => {
+    releases = [1, 2, 3, 4, 5].map((n) => ({
+      id: 100 + n,
+      tag_name: `v0.7.${n}`,
+      created_at: `2026-0${n}-01T00:00:00+08:00`,
+      files: [{ id: 200 + n, name: "a.apk", size: 1 }],
+    }));
+    await publish(options());
+    expect(releases).toHaveLength(6);
+    expect(releases.filter((r) => r.files.length === 0).map((r) => r.tag_name)).toEqual(["v0.7.1"]);
+  });
+
+  it("explains an empty repository and never prints the token", async () => {
+    defaultBranch = null;
+    await expect(publish(options())).rejects.toThrow("README");
+    const err = await publish({ ...options(), token: "wrong-token" }).catch((e: Error) => e);
+    expect(String(err)).toContain("401");
+    expect(String(err)).not.toContain("wrong-token");
+  });
+
+  it("refuses to publish without checksums", () => {
+    rmSync(join(dir, "SHA256SUMS.txt"));
+    expect(() => filesToUpload(dir)).toThrow("SHA256SUMS.txt");
+  });
+});

@@ -1,4 +1,5 @@
 use crate::{logging, msg};
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
@@ -11,7 +12,9 @@ const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/wayner6/DoLaToDo/
 
 /// 更新文件必须来自本项目的发布页；版本信息可能经过加速源，不能相信其中的任意 GitHub 地址
 const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/wayner6/dolatodo/releases/download/";
-const DIRECT_FETCH_TIMEOUT: Duration = Duration::from_secs(12);
+const TEXT_FETCH_TIMEOUT: Duration = Duration::from_secs(12);
+/// 各来源先传完这么多数据的获胜，既比延迟也比速度
+const RACE_BYTES: usize = 256 * 1024;
 
 const ALLOWED_DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
@@ -30,10 +33,17 @@ pub struct RuntimePlatformInfo {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DownloadUpdateRequest {
-    pub download_url: String,
-    pub file_name: String,
+pub struct UpdateSource {
+    pub asset_url: String,
     pub checksums_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadUpdateRequest {
+    /// 同一个文件的各个来源（Gitee、GitHub、加速源）
+    pub sources: Vec<UpdateSource>,
+    pub file_name: String,
     pub launch_installer: bool,
     #[serde(default)]
     pub mirror_url: Option<String>,
@@ -80,10 +90,8 @@ fn extract_mirror_host(mirror_url: Option<&str>) -> Result<Option<String>, Strin
     Ok(Some(host))
 }
 
-fn build_http_client(
-    timeout_secs: u64,
-    extra_host: Option<String>,
-) -> Result<reqwest::Client, String> {
+/// 下载大文件时不限总时长，只要还在传就继续；30 秒没有数据才算断开
+fn build_http_client(extra_host: Option<String>) -> Result<reqwest::Client, String> {
     let policy = reqwest::redirect::Policy::custom(move |attempt| {
         if attempt.previous().len() >= 5 {
             return attempt.error("too many redirects");
@@ -94,7 +102,8 @@ fn build_http_client(
         attempt.follow()
     });
     reqwest::Client::builder()
-        .timeout(Duration::from_secs(timeout_secs))
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
         .redirect(policy)
         .user_agent(format!(
             "DoLaToDo/{} ({}; {})",
@@ -117,6 +126,8 @@ fn validate_github_url_with_mirror(
     }
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     let allowed = ALLOWED_DOWNLOAD_HOSTS.iter().any(|h| *h == host)
+        || host == "gitee.com"
+        || host.ends_with(".gitee.com")
         || extra_host.map(|h| h == host).unwrap_or(false);
     if !allowed {
         return Err(msg(
@@ -187,22 +198,41 @@ fn verify_checksums_signature(public_key: &str, sums: &str, signature: &str) -> 
         .map_err(|e| e.to_string())
 }
 
-/// 去掉加速源前缀后的 GitHub 原始地址，并确认它属于本项目的发布页
-fn official_release_url(raw: &str, mirror_url: Option<&str>) -> Result<String, String> {
-    let direct = strip_mirror_prefix(raw, mirror_url).unwrap_or_else(|| raw.to_string());
-    let url = validate_github_url(&direct)?;
-    if !url
-        .as_str()
-        .to_ascii_lowercase()
-        .starts_with(RELEASE_DOWNLOAD_PREFIX)
-    {
-        return Err(msg(
-            "更新地址不属于 DoLaToDo 的发布页，已拒绝下载",
-            "Update URL is not from the DoLaToDo release page",
-        )
-        .to_string());
+/// 只放安装包的 Gitee 仓库（与前端共用同一份配置），留空时返回 None
+fn gitee_repo() -> Option<String> {
+    let raw: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../packages/core/src/sync/giteeRepo.json"
+    ))
+    .ok()?;
+    let part = |key: &str| raw[key].as_str().filter(|s| !s.is_empty());
+    Some(format!("{}/{}", part("owner")?, part("repo")?))
+}
+
+/// 更新文件必须来自本项目在 GitHub 或 Gitee 的发布页（允许套加速源前缀）。返回是否直连 GitHub
+fn check_release_origin(
+    raw: &str,
+    mirror_url: Option<&str>,
+    gitee_repo: Option<&str>,
+) -> Result<bool, String> {
+    let unmirrored = strip_mirror_prefix(raw, mirror_url);
+    let url = validate_github_url(unmirrored.as_deref().unwrap_or(raw))?;
+    let url = url.as_str().to_ascii_lowercase();
+    if url.starts_with(RELEASE_DOWNLOAD_PREFIX) {
+        return Ok(unmirrored.is_none());
     }
-    Ok(url.to_string())
+    let from_gitee = gitee_repo.is_some_and(|repo| {
+        url.starts_with(
+            &format!("https://gitee.com/{repo}/releases/download/").to_ascii_lowercase(),
+        )
+    });
+    if from_gitee && unmirrored.is_none() {
+        return Ok(false);
+    }
+    Err(msg(
+        "更新地址不属于 DoLaToDo 的发布页，已拒绝下载",
+        "Update URL is not from the DoLaToDo release page",
+    )
+    .to_string())
 }
 
 fn version_triple(raw: &str) -> Option<[u64; 3]> {
@@ -221,14 +251,10 @@ fn is_downgrade(asset_name: &str, current: &str) -> bool {
     }
 }
 
-async fn fetch_text(
-    client: &reqwest::Client,
-    url: &str,
-    timeout: Duration,
-) -> Result<String, String> {
+async fn fetch_text(client: &reqwest::Client, url: &str) -> Result<String, String> {
     let resp = client
         .get(url)
-        .timeout(timeout)
+        .timeout(TEXT_FETCH_TIMEOUT)
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -238,18 +264,126 @@ async fn fetch_text(
     resp.text().await.map_err(|e| e.to_string())
 }
 
-/// 小文件优先直连 GitHub，连不上再用加速源。返回内容和是否直接来自 GitHub
-async fn fetch_release_text(
+/// 依次尝试各来源的校验文件。有公钥时只认签名有效的，来源不重要；
+/// 没有公钥时应把直连 GitHub 的排在最前。返回内容和采用的来源序号
+async fn fetch_checksums(
     client: &reqwest::Client,
-    direct_url: &str,
-    mirrored_url: &str,
-) -> Result<(String, bool), String> {
-    match fetch_text(client, direct_url, DIRECT_FETCH_TIMEOUT).await {
-        Ok(text) => Ok((text, true)),
-        Err(err) if direct_url == mirrored_url => Err(err),
-        Err(_) => fetch_text(client, mirrored_url, Duration::from_secs(60))
-            .await
-            .map(|text| (text, false)),
+    urls: &[String],
+    public_key: Option<&str>,
+) -> Result<(String, usize), String> {
+    let mut last_err = String::new();
+    for (index, url) in urls.iter().enumerate() {
+        let attempt = async {
+            let sums = fetch_text(client, url).await?;
+            if let Some(key) = public_key {
+                let signature = fetch_text(client, &format!("{url}.minisig")).await?;
+                verify_checksums_signature(key, &sums, &signature)?;
+            }
+            Ok::<_, String>(sums)
+        };
+        match attempt.await {
+            Ok(sums) => return Ok((sums, index)),
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
+}
+
+struct RaceWinner {
+    index: usize,
+    resp: reqwest::Response,
+    head: Vec<u8>,
+}
+
+/// 同时向各来源请求，最先传完开头一段的继续下载，其余连接随即断开
+async fn race_sources(client: &reqwest::Client, urls: &[String]) -> Result<RaceWinner, String> {
+    let mut attempts: FuturesUnordered<_> = urls
+        .iter()
+        .enumerate()
+        .map(|(index, url)| async move {
+            let mut resp = client.get(url).send().await.map_err(|e| e.to_string())?;
+            if !resp.status().is_success() {
+                return Err(format!("HTTP {}", resp.status().as_u16()));
+            }
+            // 登录页、验证页也是 200，不能当成安装包
+            let is_page = resp
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.starts_with("text/html"));
+            if is_page {
+                return Err("unexpected web page".to_string());
+            }
+            let mut head = Vec::new();
+            while head.len() < RACE_BYTES {
+                match resp.chunk().await.map_err(|e| e.to_string())? {
+                    Some(chunk) => head.extend_from_slice(&chunk),
+                    None => break,
+                }
+            }
+            Ok(RaceWinner { index, resp, head })
+        })
+        .collect();
+    let mut last_err = String::from("no source");
+    while let Some(result) = attempts.next().await {
+        match result {
+            Ok(winner) => return Ok(winner),
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
+}
+
+/// 用最快的来源下载到 `tmp_path`；中途断开就换剩下的来源重来。返回 SHA-256 和采用的来源序号
+async fn download_fastest(
+    client: &reqwest::Client,
+    urls: &[String],
+    tmp_path: &Path,
+    mut on_progress: impl FnMut(u64, u64),
+) -> Result<(String, usize), String> {
+    let mut remaining: Vec<(usize, String)> = urls.iter().cloned().enumerate().collect();
+    loop {
+        let candidates: Vec<String> = remaining.iter().map(|(_, url)| url.clone()).collect();
+        let RaceWinner {
+            index,
+            mut resp,
+            head,
+        } = race_sources(client, &candidates).await?;
+        let (source, _) = remaining.remove(index);
+
+        let write_err = |e: std::io::Error| {
+            let _ = fs::remove_file(tmp_path);
+            format!("{}: {e}", msg("写入文件失败", "Failed to write file"))
+        };
+        let total = resp.content_length().unwrap_or(0);
+        let mut file = File::create(tmp_path).map_err(write_err)?;
+        let mut hasher = Sha256::new();
+        file.write_all(&head).map_err(write_err)?;
+        hasher.update(&head);
+        let mut downloaded = head.len() as u64;
+        on_progress(downloaded, total);
+        let interrupted = loop {
+            match resp.chunk().await {
+                Ok(Some(chunk)) => {
+                    file.write_all(&chunk).map_err(write_err)?;
+                    hasher.update(&chunk);
+                    downloaded += chunk.len() as u64;
+                    on_progress(downloaded, total);
+                }
+                Ok(None) => break None,
+                Err(e) => break Some(e.to_string()),
+            }
+        };
+        file.flush().map_err(write_err)?;
+        drop(file);
+        match interrupted {
+            None => return Ok((encode_hex_lower(&hasher.finalize()), source)),
+            Some(e) if remaining.is_empty() => {
+                let _ = fs::remove_file(tmp_path);
+                return Err(e);
+            }
+            Some(_) => {}
+        }
     }
 }
 
@@ -352,9 +486,17 @@ pub fn get_runtime_platform() -> RuntimePlatformInfo {
 }
 
 #[tauri::command]
+pub async fn check_gitee_release() -> Result<serde_json::Value, String> {
+    let repo = gitee_repo().ok_or("Gitee is not configured")?;
+    let url = format!("https://gitee.com/api/v5/repos/{repo}/releases/latest");
+    let text = fetch_text(&build_http_client(None)?, &url).await?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn check_latest_release(mirror_url: Option<String>) -> Result<serde_json::Value, String> {
     let mirror_host = extract_mirror_host(mirror_url.as_deref())?;
-    let client = build_http_client(15, mirror_host)?;
+    let client = build_http_client(mirror_host)?;
 
     // 优先走内置加速源（带边缘缓存，国内无需等待直连超时），失败时自动回退直连 GitHub API
     let mirror_base = mirror_url
@@ -372,6 +514,7 @@ pub async fn check_latest_release(mirror_url: Option<String>) -> Result<serde_js
         match client
             .get(&proxied_url)
             .header("Accept", "application/vnd.github+json")
+            .timeout(Duration::from_secs(15))
             .send()
             .await
         {
@@ -379,6 +522,7 @@ pub async fn check_latest_release(mirror_url: Option<String>) -> Result<serde_js
             _ => client
                 .get(LATEST_RELEASE_URL)
                 .header("Accept", "application/vnd.github+json")
+                .timeout(Duration::from_secs(15))
                 .send()
                 .await
                 .map_err(|e| {
@@ -392,6 +536,7 @@ pub async fn check_latest_release(mirror_url: Option<String>) -> Result<serde_js
         client
             .get(LATEST_RELEASE_URL)
             .header("Accept", "application/vnd.github+json")
+            .timeout(Duration::from_secs(15))
             .send()
             .await
             .map_err(|e| {
@@ -439,9 +584,26 @@ pub async fn download_update_asset(
     req: DownloadUpdateRequest,
 ) -> Result<DownloadUpdateResult, String> {
     let mirror_host = extract_mirror_host(req.mirror_url.as_deref())?;
-    let url = validate_github_url_with_mirror(&req.download_url, mirror_host.as_deref())?;
     let safe_name = sanitize_asset_name(&req.file_name)?;
-    official_release_url(&req.download_url, req.mirror_url.as_deref())?;
+    let gitee_repo = gitee_repo();
+    let origin =
+        |url: &str| check_release_origin(url, req.mirror_url.as_deref(), gitee_repo.as_deref());
+    let mut asset_urls = Vec::new();
+    // 直连 GitHub 的排在前面：没有签名可验时，只有它能证明校验值没被改过
+    let mut checksums_urls = Vec::new();
+    let mut direct_checksums = 0;
+    for source in &req.sources {
+        origin(&source.asset_url)?;
+        asset_urls.push(source.asset_url.clone());
+        if let Some(url) = &source.checksums_url {
+            if origin(url)? {
+                checksums_urls.insert(direct_checksums, url.clone());
+                direct_checksums += 1;
+            } else {
+                checksums_urls.push(url.clone());
+            }
+        }
+    }
     if is_downgrade(&safe_name, env!("CARGO_PKG_VERSION")) {
         return Err(msg(
             "安装包版本低于当前版本，已拒绝下载",
@@ -449,18 +611,8 @@ pub async fn download_update_asset(
         )
         .to_string());
     }
-    let checksums_url = match req.checksums_url.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => {
-            validate_github_url_with_mirror(raw, mirror_host.as_deref())?;
-            Some((
-                official_release_url(raw, req.mirror_url.as_deref())?,
-                raw.trim().to_string(),
-            ))
-        }
-        _ => None,
-    };
     let public_key = update_public_key();
-    if public_key.is_some() && checksums_url.is_none() {
+    if public_key.is_some() && checksums_urls.is_empty() {
         return Err(msg(
             "该版本没有提供签名校验文件，已拒绝下载",
             "This release has no signed checksums; refusing to download",
@@ -478,137 +630,69 @@ pub async fn download_update_asset(
     let dest_path = updates_dir.join(&safe_name);
     let tmp_path = updates_dir.join(format!("{safe_name}.part"));
 
-    let client = build_http_client(300, mirror_host)?;
-    let primary_resp = client.get(url).send().await;
-    let mut resp = match primary_resp {
-        Ok(r) if r.status().is_success() => r,
-        primary_err => {
-            if let Some(direct_raw) =
-                strip_mirror_prefix(&req.download_url, req.mirror_url.as_deref())
-            {
-                let direct_url = validate_github_url(&direct_raw)?;
-                client.get(direct_url).send().await.map_err(|e| {
-                    format!(
-                        "{}: {e}",
-                        msg("下载安装包失败", "Failed to download update")
-                    )
-                })?
-            } else {
-                match primary_err {
-                    Ok(r) => r,
-                    Err(e) => {
-                        return Err(format!(
-                            "{}: {e}",
-                            msg("下载安装包失败", "Failed to download update")
-                        ));
-                    }
-                }
-            }
-        }
-    };
-
-    if !resp.status().is_success() {
-        return Err(format!(
-            "{} (HTTP {})",
-            msg("下载安装包失败", "Download failed"),
-            resp.status().as_u16()
-        ));
-    }
-
-    let total = resp.content_length().unwrap_or(0);
-    let mut downloaded: u64 = 0;
-    let mut hasher = Sha256::new();
-    let mut file = File::create(&tmp_path).map_err(|e| {
-        format!(
-            "{}: {e}",
-            msg("无法创建临时文件", "Failed to create temp file")
-        )
-    })?;
-
-    let mut last_emit = std::time::Instant::now()
-        .checked_sub(Duration::from_secs(1))
-        .unwrap_or_else(std::time::Instant::now);
-
-    while let Some(chunk) = resp.chunk().await.map_err(|e| {
-        let _ = fs::remove_file(&tmp_path);
-        format!("{}: {e}", msg("下载中断", "Download interrupted"))
-    })? {
-        file.write_all(&chunk).map_err(|e| {
-            let _ = fs::remove_file(&tmp_path);
-            format!("{}: {e}", msg("写入文件失败", "Failed to write file"))
-        })?;
-        hasher.update(&chunk);
-        downloaded += chunk.len() as u64;
-        if last_emit.elapsed() >= Duration::from_millis(100) || (total > 0 && downloaded >= total) {
-            last_emit = std::time::Instant::now();
-            let _ = app.emit(
-                "update:download-progress",
-                DownloadProgressPayload {
-                    downloaded,
-                    total,
-                    stage: "downloading",
-                },
-            );
-        }
-    }
-    file.flush()
-        .map_err(|e| format!("{}: {e}", msg("写入文件失败", "Failed to flush file")))?;
-    drop(file);
-
-    let actual_sha = encode_hex_lower(&hasher.finalize());
-    let mut verified = false;
-    let mut untrusted_source = false;
-
-    if let Some((direct_url, mirrored_url)) = checksums_url {
+    let client = build_http_client(mirror_host)?;
+    let emit_progress = |downloaded: u64, total: u64, stage: &'static str| {
         let _ = app.emit(
             "update:download-progress",
             DownloadProgressPayload {
                 downloaded,
                 total,
-                stage: "verifying",
+                stage,
             },
         );
-        let discard = |e: String| {
-            let _ = fs::remove_file(&tmp_path);
-            e
-        };
-        let (sums_text, from_github) = fetch_release_text(&client, &direct_url, &mirrored_url)
+    };
+    let mut last_emit: Option<std::time::Instant> = None;
+    let mut downloaded = 0;
+    let (actual_sha, source) = download_fastest(&client, &asset_urls, &tmp_path, |done, total| {
+        downloaded = done;
+        if last_emit.is_none_or(|at| at.elapsed() >= Duration::from_millis(100)) || done == total {
+            last_emit = Some(std::time::Instant::now());
+            emit_progress(done, total, "downloading");
+        }
+    })
+    .await
+    .map_err(|e| {
+        format!(
+            "{}: {e}",
+            msg("下载安装包失败", "Failed to download update")
+        )
+    })?;
+    logging::info(
+        Some(&app),
+        "rust.updater",
+        &format!("Downloaded {safe_name} from {}", asset_urls[source]),
+    );
+
+    let mut verified = false;
+    let mut untrusted_source = false;
+
+    if !checksums_urls.is_empty() {
+        emit_progress(downloaded, downloaded, "verifying");
+        if public_key.is_some() {
+            // 刚才最快的来源最可能马上连通
+            if let Some(url) = &req.sources[source].checksums_url {
+                checksums_urls.retain(|u| u != url);
+                checksums_urls.insert(0, url.clone());
+            }
+        }
+        let (sums_text, sums_source) = fetch_checksums(&client, &checksums_urls, public_key)
             .await
             .map_err(|e| {
-                discard(format!(
-                    "{}: {e}",
-                    msg("获取 SHA256SUMS.txt 失败", "Failed to fetch SHA256SUMS.txt")
-                ))
-            })?;
-        if let Some(key) = public_key {
-            let (signature, _) = fetch_release_text(
-                &client,
-                &format!("{direct_url}.minisig"),
-                &format!("{mirrored_url}.minisig"),
-            )
-            .await
-            .map_err(|e| {
-                discard(format!(
-                    "{}: {e}",
-                    msg("获取更新签名失败", "Failed to fetch the update signature")
-                ))
-            })?;
-            verify_checksums_signature(key, &sums_text, &signature).map_err(|e| {
+                let _ = fs::remove_file(&tmp_path);
                 logging::error(
                     Some(&app),
                     "rust.updater",
-                    &format!("Update signature rejected for {safe_name}: {e}"),
+                    &format!("No valid checksums for {safe_name}: {e}"),
                 );
-                discard(
+                format!(
+                    "{}: {e}",
                     msg(
-                        "更新签名无效，已中止并删除下载文件",
-                        "Invalid update signature; downloaded file was removed",
+                        "没有取得有效的更新校验文件，已删除下载的安装包",
+                        "Could not get valid update checksums; downloaded file was removed"
                     )
-                    .to_string(),
                 )
             })?;
-        }
-        untrusted_source = public_key.is_none() && !from_github;
+        untrusted_source = public_key.is_none() && sums_source >= direct_checksums;
         let Some(expected_sha) = parse_sha256_for_asset(&sums_text, &safe_name) else {
             let _ = fs::remove_file(&tmp_path);
             return Err(msg(
@@ -759,19 +843,120 @@ mod tests {
     #[test]
     fn update_urls_must_belong_to_this_project() {
         let ok = "https://github.com/wayner6/DoLaToDo/releases/download/v9.9.9/SHA256SUMS.txt";
-        assert_eq!(official_release_url(ok, None).unwrap(), ok);
+        let gitee = "https://gitee.com/me/dolatodo/releases/download/v9.9.9/SHA256SUMS.txt";
         let mirror = "https://mirror.example/";
-        assert_eq!(
-            official_release_url(&format!("{mirror}{ok}"), Some(mirror)).unwrap(),
-            ok
-        );
+        let check = |url: &str| check_release_origin(url, Some(mirror), Some("me/DoLaToDo"));
+        // 只有直连 GitHub 才算可信来源
+        assert_eq!(check(ok), Ok(true));
+        assert_eq!(check(&format!("{mirror}{ok}")), Ok(false));
+        assert_eq!(check(gitee), Ok(false));
+        assert!(check_release_origin(gitee, None, None).is_err());
         for bad in [
             "https://github.com/someone/DoLaToDo/releases/download/v9.9.9/SHA256SUMS.txt",
             "https://github.com/wayner6/DoLaToDo/releases/download/../../../../someone/x/a.exe",
+            "https://gitee.com/someone/dolatodo/releases/download/v9.9.9/SHA256SUMS.txt",
+            "https://gitee.com/me/dolatodo/releases/download/../../../../someone/x/a.exe",
+            "https://foruda.gitee.com/attach_file/1/a.exe",
             "https://mirror.example/other/SHA256SUMS.txt",
         ] {
-            assert!(official_release_url(bad, Some(mirror)).is_err(), "{bad}");
+            assert!(check(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn gitee_repo_config_is_empty_or_valid() {
+        let raw = include_str!("../../../../packages/core/src/sync/giteeRepo.json");
+        let config: serde_json::Value = serde_json::from_str(raw).expect("valid JSON");
+        let parts = ["owner", "repo"].map(|k| config[k].as_str().expect("string"));
+        assert!(parts
+            .concat()
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')));
+        assert_eq!(
+            parts[0].is_empty(),
+            parts[1].is_empty(),
+            "both or neither must be set"
+        );
+    }
+
+    /// 只回应一次请求的本地服务器。`delay` 后才开始传；`cut` 表示声明的长度比实际发送的多
+    fn serve(body: Vec<u8>, status: &str, delay: u64, cut: bool) -> String {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let status = status.to_string();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(2) {
+                let mut stream = stream.unwrap();
+                let mut request = [0u8; 2048];
+                let size = stream.read(&mut request).unwrap_or(0);
+                let body = if String::from_utf8_lossy(&request[..size]).contains(".minisig") {
+                    TEST_SIGNATURE.as_bytes()
+                } else {
+                    &body
+                };
+                let length = body.len() + if cut { 1000 } else { 0 };
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n"
+                );
+                std::thread::sleep(Duration::from_millis(delay));
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(body);
+            }
+        });
+        format!("http://{addr}/file")
+    }
+
+    fn test_client() -> reqwest::Client {
+        reqwest::Client::builder().no_proxy().build().unwrap()
+    }
+
+    #[test]
+    fn downloads_from_the_fastest_working_source() {
+        let body: Vec<u8> = (0..RACE_BYTES * 2).map(|i| (i % 251) as u8).collect();
+        let sha = encode_hex_lower(&Sha256::digest(&body));
+        let path = std::env::temp_dir().join(format!("dolatodo-race-{}", std::process::id()));
+        let run = |urls: Vec<String>| {
+            tauri::async_runtime::block_on(download_fastest(
+                &test_client(),
+                &urls,
+                &path,
+                |_, _| {},
+            ))
+        };
+
+        let missing = serve(b"no".to_vec(), "404 Not Found", 0, false);
+        let slow = serve(body.clone(), "200 OK", 1500, false);
+        let fast = serve(body.clone(), "200 OK", 50, false);
+        assert_eq!(run(vec![missing, slow, fast]), Ok((sha.clone(), 2)));
+
+        // 最快的来源中途断开时，换下一个来源从头下载
+        let broken = serve(body[..RACE_BYTES + 10].to_vec(), "200 OK", 0, true);
+        let backup = serve(body.clone(), "200 OK", 300, false);
+        assert_eq!(run(vec![broken, backup]), Ok((sha, 1)));
+        assert_eq!(fs::read(&path).unwrap(), body);
+
+        let broken = serve(body[..RACE_BYTES + 10].to_vec(), "200 OK", 0, true);
+        assert!(run(vec![broken]).is_err());
+        assert!(!path.exists(), "partial file must be removed");
+    }
+
+    #[test]
+    fn checksums_from_a_tampered_source_are_skipped() {
+        let sums = format!("{}  DoLaToDo_9.9.9_x64-setup.exe\n", "a".repeat(64));
+        // 签名文件都是真的，只有第一个来源的校验值被改过
+        let tampered = || serve(sums.replacen('a', "b", 1).into_bytes(), "200 OK", 0, false);
+        let plain = || serve(sums.clone().into_bytes(), "200 OK", 0, false);
+        let fetch = |urls: Vec<String>, key: Option<&str>| {
+            tauri::async_runtime::block_on(fetch_checksums(&test_client(), &urls, key))
+        };
+        assert!(fetch(vec![tampered()], Some(TEST_PUBLIC_KEY)).is_err());
+        assert_eq!(
+            fetch(vec![tampered(), plain()], Some(TEST_PUBLIC_KEY)),
+            Ok((sums.clone(), 1))
+        );
+        let missing = serve(Vec::new(), "404 Not Found", 0, false);
+        assert_eq!(fetch(vec![missing, plain()], None), Ok((sums.clone(), 1)));
     }
 
     #[test]

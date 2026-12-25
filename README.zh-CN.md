@@ -97,7 +97,7 @@
 ### 数据主权、多端同步与自动更新
 - **本地备份中心**：桌面端自动保留最近 21 天每日快照，可在 **设置 → 同步与数据** 中一键恢复任意历史快照，并支持手动导出/导入本地 JSON 与 CSV 备份。
 - **WebDAV 改动即同步**：原生支持坚果云、Nextcloud、群晖等任意 WebDAV 服务，修改待办后自动即时触发同步；采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试，支持可选 **MHT1 端到端加密**（只加密任务数据，附件以明文上传）与移动端后台定时同步。
-- **内置加速源 & 自动更新**：应用内检查更新与下载自动启用国内加速通道并强制校验 SHA-256 指纹；Windows 端支持后台静默更新并自动重启。
+- **内置加速源 & 自动更新**：应用内检查更新时自动选用最快的下载源并强制校验 SHA-256 指纹；Windows 端支持后台静默更新并自动重启。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码只读授权，支持多清单预览勾选与重复导入自动去重。
 - **AI Agent 桥接（CLI / MCP）**：通过 `npx -y macrohard-todo-mcp` 或 `todo` CLI 经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；详细教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
 

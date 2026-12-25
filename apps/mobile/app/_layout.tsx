@@ -17,7 +17,6 @@ import {
   formatLogError,
   isVersionSkipped,
   resolveStartupView,
-  resolveUpdateMirrorUrl,
   shouldAutoCheckUpdate,
   validateDB,
   viewKey,
@@ -98,8 +97,7 @@ export default function RootLayout() {
     const timer = setTimeout(() => {
       const st = useMobileStore.getState();
       if (!shouldAutoCheckUpdate(st.db.settings)) return;
-      const mirrorUrl = resolveUpdateMirrorUrl(st.db.settings.updateMirrorUrl);
-      void checkForMobileUpdate(mirrorUrl)
+      void checkForMobileUpdate(st.db.settings.updateMirrorUrl)
         .then((res) => {
           if (!alive) return;
           const latestState = useMobileStore.getState();
@@ -111,9 +109,6 @@ export default function RootLayout() {
           ) {
             showMobileUpdateAlert(res, {
               t,
-              mirrorUrl: resolveUpdateMirrorUrl(
-                latestState.db.settings.updateMirrorUrl,
-              ),
               onSkip: (version) =>
                 useMobileStore
                   .getState()

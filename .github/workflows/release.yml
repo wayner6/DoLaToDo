@@ -253,11 +253,10 @@ jobs:
         run: npx expo prebuild --platform android --no-install --clean
 
       - name: Build release APK
-        working-directory: apps/mobile/android
-        run: |
-          chmod +x gradlew
-          # 只打包真手机用的架构；x86 仅供模拟器使用，会让安装包大将近一倍
-          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: bash scripts/build-android-release.sh
 
       - name: Upload Android APK to release
         env:
@@ -415,3 +414,12 @@ jobs:
 
           gh release upload "${TAG}" SHA256SUMS.txt -R "${{ github.repository }}" --clobber
           gh release edit "${TAG}" --draft=false -R "${{ github.repository }}"
+
+  gitee:
+    name: Publish to Gitee
+    needs: [create-release, checksums]
+    if: always() && needs.checksums.result == 'success'
+    uses: ./.github/workflows/gitee.yml
+    with:
+      tag: ${{ needs.create-release.outputs.tag }}
+    secrets: inherit

@@ -24,6 +24,8 @@ const BACKUPS = "file:///doc/macrohard-todo/backups/";
 
 function dbWith(...tasks: Partial<Task>[]): DB {
   const db = createDB("phone");
+  // 固定时间：两份数据可能在不同毫秒生成，否则默认列表会被算作有改动
+  for (const list of db.lists) list.createdAt = 1;
   tasks.forEach((patch, order) =>
     db.tasks.push({
       ...createTask("phone", { listId: DEFAULT_LIST_ID, title: `t${order}`, order }),

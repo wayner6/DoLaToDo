@@ -91,10 +91,11 @@ export const api = {
     invoke<unknown>("check_latest_release", {
       mirrorUrl: mirrorUrl?.trim() || null,
     }),
+  checkGiteeRelease: () => invoke<unknown>("check_gitee_release"),
   downloadUpdateAsset: (req: {
-    downloadUrl: string;
+    /** 同一个文件的各个来源，下载时用最快的 */
+    sources: { assetUrl: string; checksumsUrl?: string }[];
     fileName: string;
-    checksumsUrl?: string;
     launchInstaller: boolean;
     mirrorUrl?: string;
   }) =>

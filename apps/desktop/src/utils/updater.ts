@@ -1,8 +1,12 @@
 import {
   GITHUB_LATEST_RELEASE_API,
   applyUpdateMirror,
+  findLatestRelease,
+  isGiteeUpdateEnabled,
   isUpdateAvailable,
   parseGitHubRelease,
+  parseGiteeRelease,
+  resolveUpdateMirrorUrl,
   selectReleaseAsset,
   type ReleaseAsset,
   type ReleaseInfo,
@@ -28,16 +32,7 @@ const FALLBACK_PLATFORM: RuntimePlatform = {
   installKind: "installer",
 };
 
-export async function checkForDesktopUpdate(
-  mirrorUrl?: string,
-): Promise<DesktopUpdateCheckResult> {
-  let platform: RuntimePlatform = FALLBACK_PLATFORM;
-  try {
-    platform = await api.getRuntimePlatform();
-  } catch {
-    /* 浏览器预览模式使用默认平台 */
-  }
-
+async function fetchGitHubRelease(mirrorUrl?: string): Promise<ReleaseInfo> {
   let raw: unknown;
   try {
     raw = await api.checkLatestRelease(mirrorUrl);
@@ -56,11 +51,34 @@ export async function checkForDesktopUpdate(
     }
     raw = await resp.json();
   }
-
   const release = parseGitHubRelease(raw);
   if (!release) {
     throw new Error("Invalid GitHub release payload");
   }
+  return release;
+}
+
+export async function checkForDesktopUpdate(
+  mirrorSetting?: string,
+): Promise<DesktopUpdateCheckResult> {
+  let platform: RuntimePlatform = FALLBACK_PLATFORM;
+  try {
+    platform = await api.getRuntimePlatform();
+  } catch {
+    /* 浏览器预览模式使用默认平台 */
+  }
+
+  const sources = [
+    () => fetchGitHubRelease(resolveUpdateMirrorUrl(mirrorSetting)),
+  ];
+  if (isGiteeUpdateEnabled(mirrorSetting)) {
+    sources.unshift(async () => {
+      const release = parseGiteeRelease(await api.checkGiteeRelease(), platform);
+      if (!release) throw new Error("Gitee release is not ready");
+      return release;
+    });
+  }
+  const release = await findLatestRelease(sources, DESKTOP_APP_VERSION);
 
   const { recommended, checksums } = selectReleaseAsset(release.assets, platform);
   return {
