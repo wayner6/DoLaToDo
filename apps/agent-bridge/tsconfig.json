@@ -7,8 +7,8 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@macrohard-todo/core": ["../../packages/core/src/index.ts"],
-      "@macrohard-todo/core/*": ["../../packages/core/src/*"]
+      "@dolatodo/core": ["../../packages/core/src/index.ts"],
+      "@dolatodo/core/*": ["../../packages/core/src/*"]
     }
   },
   "include": ["src", "tests"]

@@ -6,7 +6,7 @@ import type {
   SortKey,
   TaskPriority,
   View,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 export const WIDGET_EVENT_STATE = "widget:state";
 export const WIDGET_EVENT_REQUEST_STATE = "widget:request-state";

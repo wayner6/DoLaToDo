@@ -8,7 +8,7 @@ import {
 import { createPortal } from "react-dom";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { TaskGroup } from "@macrohard-todo/core";
+import type { TaskGroup } from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import {
   ChevronDownIcon,

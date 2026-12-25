@@ -1,7 +1,7 @@
-import { createTodoStore } from "@macrohard-todo/core";
+import { createTodoStore } from "@dolatodo/core";
 import { mobileAdapter } from "../adapter/mobileAdapter";
 
-const MOBILE_STORE_SINGLETON_KEY = "__MACROHARD_TODO_MOBILE_STORE__";
+const MOBILE_STORE_SINGLETON_KEY = "__DOLATODO_MOBILE_STORE__";
 
 type MobileStore = ReturnType<typeof createTodoStore>;
 

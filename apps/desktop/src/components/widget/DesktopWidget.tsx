@@ -51,7 +51,7 @@ import {
   type SortKey,
   type Task,
   type TaskPriority,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { api } from "../../adapter/api";
 import {
   CalendarDaysIcon,

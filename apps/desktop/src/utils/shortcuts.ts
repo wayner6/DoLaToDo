@@ -1,4 +1,4 @@
-import type { MessageKey } from "@macrohard-todo/core";
+import type { MessageKey } from "@dolatodo/core";
 
 /** 设置里的快捷键说明；新增快捷键时同步更新 README 的表格 */
 export const SHORTCUTS: readonly { keys: string; labelKey: MessageKey }[] = [

@@ -59,7 +59,7 @@ export function resolveDataUrl(folderOrFile: string): string {
   const trimmed = folderOrFile.trim();
   if (/\.json$/i.test(trimmed)) return trimmed;
   const base = trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
-  return `${base}MacroHardTodo/data.json`;
+  return `${base}DoLaToDo/data.json`;
 }
 
 /** 本机、局域网、Tailscale 等私有地址 */

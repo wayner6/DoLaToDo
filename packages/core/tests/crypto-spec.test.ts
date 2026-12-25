@@ -10,7 +10,7 @@ import {
   setActiveLocale,
   t,
   unpackMht1Bytes,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 describe("MHT1 crypto envelope spec", () => {
   it("locks Argon2id parameters to match Rust argon2 0.5 Argon2::default()", () => {

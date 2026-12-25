@@ -6,7 +6,7 @@ import type {
   GlassBackdrop,
   GlassIntensity,
   UiDensity,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useMobileStore } from "../store/useMobileStore";
 
 export interface MobilePalette {

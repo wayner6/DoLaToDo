@@ -13,7 +13,7 @@ import {
   unpackMht1Bytes,
   type DB,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function createMemoryAdapter(initial?: DB | null): PlatformAdapter & {
   savedSnapshots: DB[];

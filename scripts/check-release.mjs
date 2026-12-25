@@ -34,7 +34,7 @@ export function parseCargoTomlVersion(tomlText) {
   return match ? match[1] : null;
 }
 
-export function parseCargoLockVersion(lockText, packageName = "macrohard-todo") {
+export function parseCargoLockVersion(lockText, packageName = "dolatodo") {
   const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(
     `\\[\\[package\\]\\]\\r?\\nname\\s*=\\s*"${escaped}"\\r?\\nversion\\s*=\\s*"([^"]+)"`,
@@ -116,7 +116,7 @@ export function checkVersionConsistency(rootDir, expectedTag) {
     );
     versions.set(
       "apps/desktop/src-tauri/Cargo.lock",
-      parseCargoLockVersion(cargoLock, "macrohard-todo"),
+      parseCargoLockVersion(cargoLock, "dolatodo"),
     );
   } catch (err) {
     errors.push(`Failed to read Cargo.lock: ${err.message}`);

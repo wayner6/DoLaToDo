@@ -8,7 +8,7 @@
 
 ## 1. Goal & User Value
 
-Make MacroHard Todo fully usable in both **English (`en`)** and **Simplified Chinese (`zh-CN`)** across the entire monorepo (`packages/core`, `apps/desktop`, and `apps/mobile`). Outside Chinese OS locales (including Linux `LANG=en_US.UTF-8` / `LANG=C` used in AppImageHub CI), the app launches in idiomatic English by default; under Chinese locales, it continues launching in Simplified Chinese by default; users on both desktop and mobile can switch languages immediately in Settings.
+Make DoLaToDo fully usable in both **English (`en`)** and **Simplified Chinese (`zh-CN`)** across the entire monorepo (`packages/core`, `apps/desktop`, and `apps/mobile`). Outside Chinese OS locales (including Linux `LANG=en_US.UTF-8` / `LANG=C` used in AppImageHub CI), the app launches in idiomatic English by default; under Chinese locales, it continues launching in Simplified Chinese by default; users on both desktop and mobile can switch languages immediately in Settings.
 
 ---
 
@@ -37,14 +37,14 @@ Make MacroHard Todo fully usable in both **English (`en`)** and **Simplified Chi
 ### R2. Built-In Default List & User Data Integrity
 - Never mutate user-created task titles, notes, group names, or custom list names when switching language.
 - For the fixed built-in default list (`id === DEFAULT_LIST_ID`), display `"Tasks"` in `en` and `"任务"` in `zh-CN` whenever its stored name is the default (`"任务"` or `"Tasks"`).
-- Default profile fallback display name remains `"MacroHard Todo"`.
+- Default profile fallback display name remains `"DoLaToDo"`.
 
 ### R3. Desktop App Localization (`apps/desktop`, React + Rust)
 - **Reliable OS locale detection on Linux/Windows/macOS**:
   - Add Tauri command `get_system_locale()` in `apps/desktop/src-tauri/src/lib.rs` that reads `LC_ALL` → `LC_MESSAGES` → `LANG` (Unix/Linux) or `sys-locale` / OS locale fallback, returning `Option<String>` so Linux AppImage under `LANG=en_US.UTF-8` or `LANG=C` deterministically resolves to `"en"` regardless of WebKitGTK's `navigator.language`.
   - Update `document.documentElement.lang` dynamically to `"en"` or `"zh-CN"`.
 - **Rust system tray localization**:
-  - Initialize tray menu labels (`Open MacroHard Todo` / `Quick Add` / `Quit` vs `打开主界面` / `快速添加` / `退出`) using detected system locale at startup.
+  - Initialize tray menu labels (`Open DoLaToDo` / `Quick Add` / `Quit` vs `打开主界面` / `快速添加` / `退出`) using detected system locale at startup.
   - Add Tauri command `set_tray_language(locale: String)` invoked by desktop frontend whenever resolved locale changes so tray menu updates live without restart.
 - **Full React UI localization**:
   - Translate every screen, sidebar, view header, suggestion panel, task row, task detail, context menu, quick add, view menu, repeat dialog, confirm dialog, sync dialog, migration wizard, notification title/body, and settings page.

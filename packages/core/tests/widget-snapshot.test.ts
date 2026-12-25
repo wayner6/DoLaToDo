@@ -5,7 +5,7 @@ import {
   createDB,
   createTask,
   type DB,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 describe("buildMyDayWidgetSnapshot", () => {
   it("aggregates myDay items, overdue count, step progress, and maxItems limit", () => {

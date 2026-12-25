@@ -61,7 +61,7 @@ import {
   type CalendarDayCell,
   type MessageKey,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette, type MobilePalette } from "../theme/colors";

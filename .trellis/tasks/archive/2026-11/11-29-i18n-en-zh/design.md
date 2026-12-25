@@ -2,7 +2,7 @@
 
 ## 1. Architecture & Boundaries
 
-Keep i18n **zero-dependency, strongly typed, and single-source-of-truth** inside `@macrohard-todo/core` so both React 18 (`apps/desktop`) and React 19 / Hermes (`apps/mobile`) share the exact same locale resolution, dictionary contract, and domain formatters without runtime library bloat or version conflicts.
+Keep i18n **zero-dependency, strongly typed, and single-source-of-truth** inside `@dolatodo/core` so both React 18 (`apps/desktop`) and React 19 / Hermes (`apps/mobile`) share the exact same locale resolution, dictionary contract, and domain formatters without runtime library bloat or version conflicts.
 
 ```text
 packages/core/src/i18n/
@@ -42,9 +42,9 @@ On Linux (AppImageHub's Ubuntu/Xvfb CI runner), WebKitGTK's `navigator.language`
      - On Unix/Linux: check env vars in POSIX precedence order `LC_ALL`, `LC_MESSAGES`, `LANG` (ignoring empty strings; treating `"C"` / `"POSIX"` as `"en"`).
      - On Windows/macOS: return `None` (WebView2 / WKWebView `navigator.language` reliably reflects OS display language; optionally read `LANG` env var if explicitly overridden for testing!).
    - Expose `#[tauri::command] fn get_system_locale() -> Option<String>`.
-   - During Tauri `.setup()`, compute initial `is_zh = detect_os_locale().is_some_and(is_chinese_locale)` to build initial tray menu labels (`打开主界面` / `快速添加` / `退出` vs `Open MacroHard Todo` / `Quick Add` / `Quit`), and store `TrayMenuHandles` in Tauri state so `#[tauri::command] fn set_tray_language(app, locale: String)` updates the tray `MenuItem` text live when the user switches language in Settings!
+   - During Tauri `.setup()`, compute initial `is_zh = detect_os_locale().is_some_and(is_chinese_locale)` to build initial tray menu labels (`打开主界面` / `快速添加` / `退出` vs `Open DoLaToDo` / `Quick Add` / `Quit`), and store `TrayMenuHandles` in Tauri state so `#[tauri::command] fn set_tray_language(app, locale: String)` updates the tray `MenuItem` text live when the user switches language in Settings!
 2. In `apps/desktop/src/App.tsx` (and `tauriAdapter.ts` / startup):
-   - Fetch `api.getSystemLocale()` before/during `init()` and feed it into `setSystemLocaleOverride(...)` in `@macrohard-todo/core` so `resolveLocale("system")` is authoritative from the very first frame (zero Chinese flash on English Linux launch!).
+   - Fetch `api.getSystemLocale()` before/during `init()` and feed it into `setSystemLocaleOverride(...)` in `@dolatodo/core` so `resolveLocale("system")` is authoritative from the very first frame (zero Chinese flash on English Linux launch!).
    - Keep `document.documentElement.lang` synced with the active locale and invoke `api.setTrayLanguage(locale)` whenever active locale changes.
 
 ### 2.3 Reactive UI Updates (Desktop & Mobile)
@@ -96,7 +96,7 @@ On Linux (AppImageHub's Ubuntu/Xvfb CI runner), WebKitGTK's `navigator.language`
 
 - **Backward compatibility**:
   - `settings.language` is optional on disk and defaults to `"system"` in `normalizeDb`. Older desktop/mobile versions ignore unknown fields in `settings`, and WebDAV `mergeDB` does not overwrite local `settings`.
-  - All existing `@macrohard-todo/core` function signatures remain backward-compatible (`locale` parameter is optional and defaults to `getActiveLocale()`).
+  - All existing `@dolatodo/core` function signatures remain backward-compatible (`locale` parameter is optional and defaults to `getActiveLocale()`).
   - Existing unit tests that assert Chinese strings will keep passing by explicitly ensuring test default or testing both locales (important: verify what `getActiveLocale()` defaults to in Node/Vitest where OS locale might be `zh-CN` or `en-US` on CI Ubuntu runners! **Crucial CI detail**: GitHub Actions Ubuntu CI runs with `en_US.UTF-8`! So existing tests asserting Chinese strings MUST either set `setActiveLocale("zh-CN")` in test setup or pass `"zh-CN"` explicitly so CI doesn't break on Ubuntu!).
 - **Trade-offs**:
   - Rust backend low-level I/O error strings (`storage.rs`, `crypto.rs`, `secret.rs`, `sync.rs`, `graph.rs`): switch error prefixes to English or pass `locale`? Better: keep Rust tray & locale detection fully bilingual in `lib.rs`, and localize user-facing error prefixes in Rust (`storage.rs`, `sync.rs`, `crypto.rs`, `secret.rs`, `graph.rs`) based on active locale (stored in a tiny `AtomicBool` `IS_ZH` in `lib.rs`, updated by `set_tray_language`!). That's only ~20 lines of Rust and guarantees zero Chinese error banners even on failures in English mode!

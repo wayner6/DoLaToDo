@@ -6,7 +6,7 @@ const coreSrc = fileURLToPath(new URL("../../packages/core/src", import.meta.url
 export default defineConfig({
   resolve: {
     alias: {
-      "@macrohard-todo/core": coreSrc,
+      "@dolatodo/core": coreSrc,
     },
   },
   test: {

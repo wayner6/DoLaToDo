@@ -5,7 +5,7 @@ import {
   setActiveLocale,
   t,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const encode = (pass: string, plain: string) =>
   btoa(`MHT1${encodeURIComponent(JSON.stringify([pass, plain]))}`);

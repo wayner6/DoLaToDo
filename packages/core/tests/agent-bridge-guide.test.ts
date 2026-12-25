@@ -8,7 +8,7 @@ import {
   buildAgentEnvSnippet,
   buildAgentMcpSnippet,
   getAgentBridgeReadiness,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 describe("agentBridgeGuide", () => {
   it("reports missing_webdav when url or user is absent", () => {
@@ -30,7 +30,7 @@ describe("agentBridgeGuide", () => {
     });
     expect(res.status).toBe("encrypted_unsupported");
     expect(res.dataUrl).toBe(
-      "https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json",
+      "https://dav.jianguoyun.com/dav/Todo/DoLaToDo/data.json",
     );
   });
 
@@ -43,7 +43,7 @@ describe("agentBridgeGuide", () => {
     expect(res).toEqual({
       status: "ready",
       webdavUrl: "https://dav.jianguoyun.com/dav/Todo/",
-      dataUrl: "https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json",
+      dataUrl: "https://dav.jianguoyun.com/dav/Todo/DoLaToDo/data.json",
       webdavUser: "alice@example.com",
     });
   });
@@ -55,14 +55,14 @@ describe("agentBridgeGuide", () => {
     });
     const parsed = JSON.parse(raw) as {
       mcpServers: {
-        "macrohard-todo": {
+        "dolatodo": {
           command: string;
           args: string[];
           env: Record<string, string>;
         };
       };
     };
-    const server = parsed.mcpServers["macrohard-todo"];
+    const server = parsed.mcpServers["dolatodo"];
     expect(server.command).toBe("npx");
     expect(server.args).toEqual(["-y", AGENT_MCP_NPM_PACKAGE]);
     expect(server.env.TODO_WEBDAV_URL).toBe("https://dav.example.com/dav/Todo");

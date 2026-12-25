@@ -12,7 +12,7 @@ import {
   type SyncTransport,
   type WebdavDownloadResult,
   type WebdavUploadResult,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function makeCfg(over: Partial<SyncConfig> = {}): SyncConfig {
   return {
@@ -120,19 +120,19 @@ describe("doSyncWith", () => {
     );
     expect(transport.webdavMkcol).toHaveBeenNthCalledWith(
       2,
-      "https://dav.example.com/root/MacroHardTodo/",
+      "https://dav.example.com/root/DoLaToDo/",
       "alice",
       "secret",
     );
     expect(transport.webdavMkcol).toHaveBeenNthCalledWith(
       3,
-      "https://dav.example.com/root/MacroHardTodo/attachments",
+      "https://dav.example.com/root/DoLaToDo/attachments",
       "alice",
       "secret",
     );
     expect(transport.webdavUpload).toHaveBeenCalledTimes(1);
     expect(transport.webdavUpload).toHaveBeenCalledWith(
-      "https://dav.example.com/root/MacroHardTodo/data.json",
+      "https://dav.example.com/root/DoLaToDo/data.json",
       "alice",
       "secret",
       expect.any(String),
@@ -253,7 +253,7 @@ describe("doSyncWith", () => {
       "桌面任务",
     ]);
     expect(transport.webdavUpload).toHaveBeenCalledWith(
-      "https://dav.example.com/root/MacroHardTodo/data.json",
+      "https://dav.example.com/root/DoLaToDo/data.json",
       "alice",
       "secret",
       expect.any(String),

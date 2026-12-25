@@ -42,7 +42,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: macrohard-todo-android-dev-client
+          name: dolatodo-android-dev-client
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -98,6 +98,6 @@ jobs:
           zip -r DoLaToDo-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: macrohard-todo-ios-unsigned
+          name: dolatodo-ios-unsigned
           path: apps/mobile/ios/DoLaToDo-unsigned.ipa
           if-no-files-found: error

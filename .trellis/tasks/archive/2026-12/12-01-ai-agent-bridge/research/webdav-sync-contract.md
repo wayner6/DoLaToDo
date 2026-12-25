@@ -4,7 +4,7 @@
 
 `doSyncWith(local, cfg, transport)`:
 
-1. Resolve the data URL with `resolveDataUrl(cfg.url)` (folder → `<folder>/MacroHardTodo/data.json`).
+1. Resolve the data URL with `resolveDataUrl(cfg.url)` (folder → `<folder>/DoLaToDo/data.json`).
 2. Best-effort `webdavMkcol` for the folder and `attachments/`.
 3. `webdavDownload(url, user, password)` → `{ body, etag } | null`.
 4. Decode: plain JSON first; if parsing fails and a passphrase exists, decrypt.

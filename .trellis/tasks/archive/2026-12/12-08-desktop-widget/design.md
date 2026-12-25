@@ -44,7 +44,7 @@ export interface DesktopWidgetSettings {
 - `open_widget_window(app, options)`:
   - If `"widget"` exists: apply options, `show()`, `unminimize()`, return `Ok(())`.
   - Otherwise build `WebviewWindowBuilder::new(&app, "widget", WebviewUrl::App("index.html?window=widget".into()))`:
-    - `.title("MacroHard Todo Widget")`
+    - `.title("DoLaToDo Widget")`
     - `.inner_size(w, h)` + optional `.position(x, y)`
     - `.min_inner_size(260.0, 260.0)`
     - `.decorations(false)`
@@ -130,12 +130,12 @@ widget-shell[data-widget-mode][data-widget-density]
 ## 8. 移动端小组件设计（分阶段）
 
 - **共享快照**：复用 `packages/core/src/store/widgetSnapshot.ts` 的 `buildMyDayWidgetSnapshot`，新增 `stats`（近 30 天完成统计）字段；返回 `{ dateISO, myDayCount, overdueCount, items[], stats }`，纯函数 + 单测。
-- **快照落盘**：移动端 `mobileAdapter.onDbSaved` 继续写入 `files/macrohard-todo/widget-snapshot.json`，随后调用 `NativeModules.TodoWidgetBridge.refresh()` 触发即时刷新。
-- **Android**：`TodoWidgetProvider` + RemoteViews 读取同一份 JSON（同进程可直接访问应用私有目录），按小组件高度显示 2/4/6 条今日任务；点击行通过 `macrohardtodo://task/<id>` 打开任务详情；`TodoWidgetModule` 暴露 `refresh()`。
-- **iOS**：新增 `apps/mobile/ios/` WidgetKit target（需 macOS 生成），通过 App Group `group.com.macrohardtodo.app` 读取快照 JSON；Windows 无法构建验证。
+- **快照落盘**：移动端 `mobileAdapter.onDbSaved` 继续写入 `files/dolatodo/widget-snapshot.json`，随后调用 `NativeModules.TodoWidgetBridge.refresh()` 触发即时刷新。
+- **Android**：`TodoWidgetProvider` + RemoteViews 读取同一份 JSON（同进程可直接访问应用私有目录），按小组件高度显示 2/4/6 条今日任务；点击行通过 `dolatodo://task/<id>` 打开任务详情；`TodoWidgetModule` 暴露 `refresh()`。
+- **iOS**：新增 `apps/mobile/ios/` WidgetKit target（需 macOS 生成），通过 App Group `group.com.dolatodo.app` 读取快照 JSON；Windows 无法构建验证。
 - **Android P0 任务类组件**：
   - 快照新增 `locale` 与 `lists[{id,name}]`，供配置页选择目标清单。
-  - `TodoAddWidgetProvider`：4×1 卡片，点击 `macrohardtodo://list/list:<id>?quickAdd=1`；列表页读取 `quickAdd=1` 自动展开 QuickAddBar。
+  - `TodoAddWidgetProvider`：4×1 卡片，点击 `dolatodo://list/list:<id>?quickAdd=1`；列表页读取 `quickAdd=1` 自动展开 QuickAddBar。
   - `TodoStatsWidgetProvider`：读取 `stats.days`，用 Canvas 生成 30 天柱状图 Bitmap，经 `setImageViewBitmap` 渲染。
   - `TodoWidgetConfigActivity` + 子类：按 `appWidgetId` 保存 theme/listId/showMeta 到 `todo_widget_prefs`；`TodoWidgetProvider` 读取主题与显示配置。
   - provider 背景/文字色改为显式浅色/深色调色板，避免依赖 `values-night` 的全局资源。

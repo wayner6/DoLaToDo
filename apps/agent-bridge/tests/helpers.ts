@@ -4,7 +4,7 @@ import {
   type SyncTransport,
   type WebdavDownloadResult,
   type WebdavUploadResult,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { expect } from "vitest";
 import { BridgeError, type BridgeErrorCode } from "../src/errors";
 

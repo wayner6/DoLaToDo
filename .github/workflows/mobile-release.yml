@@ -47,7 +47,7 @@ jobs:
         run: bash scripts/build-android-release.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: macrohard-todo-android-release
+          name: dolatodo-android-release
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -103,6 +103,6 @@ jobs:
           zip -r DoLaToDo-release-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: macrohard-todo-ios-release
+          name: dolatodo-ios-release
           path: apps/mobile/ios/DoLaToDo-release-unsigned.ipa
           if-no-files-found: error

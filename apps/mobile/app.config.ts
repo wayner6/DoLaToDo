@@ -1,17 +1,17 @@
 import type { ExpoConfig } from "expo/config";
 
-const APP_GROUP = "group.com.macrohardtodo.app";
+const APP_GROUP = "group.com.dolatodo.app";
 
 const config: ExpoConfig = {
   name: "DoLaToDo",
-  slug: "macrohard-todo",
+  slug: "dolatodo",
   version: "0.8.0",
   orientation: "portrait",
-  scheme: "macrohardtodo",
+  scheme: "dolatodo",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   ios: {
-    bundleIdentifier: "com.macrohardtodo.app",
+    bundleIdentifier: "com.dolatodo.app",
     supportsTablet: true,
     entitlements: {
       "com.apple.security.application-groups": [APP_GROUP],
@@ -22,7 +22,7 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    package: "com.macrohardtodo.app",
+    package: "com.dolatodo.app",
     versionCode: 3,
     softwareKeyboardLayoutMode: "resize",
     adaptiveIcon: {

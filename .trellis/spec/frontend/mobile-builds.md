@@ -78,8 +78,8 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 
 ## Artifacts
 
-- `mobile-build.yml`: `app-debug.apk`, `MacroHardTodo-unsigned.ipa`
-- `mobile-release.yml`: `app-release.apk` (debug keystore for testing), `MacroHardTodo-release-unsigned.ipa`
+- `mobile-build.yml`: `app-debug.apk`, `DoLaToDo-unsigned.ipa`
+- `mobile-release.yml`: `app-release.apk` (debug keystore for testing), `DoLaToDo-release-unsigned.ipa`
 - Release builds bundle the JS and need no Metro/FRP at runtime.
 
 ---

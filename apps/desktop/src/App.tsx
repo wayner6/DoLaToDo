@@ -22,7 +22,7 @@ import {
   shouldAutoCheckUpdate,
   t as coreT,
   validateDB,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   TRAY_EVENT_TOGGLE_CLICKTHROUGH,
   TRAY_EVENT_TOGGLE_WIDGET,

@@ -6,7 +6,7 @@ vi.mock("../src/adapter/api", () => ({
   },
 }));
 
-import { createDB } from "@macrohard-todo/core";
+import { createDB } from "@dolatodo/core";
 import { useStore } from "../src/store/useStore";
 
 describe("toggleSection", () => {

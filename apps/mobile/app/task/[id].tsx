@@ -86,7 +86,7 @@ import {
   type Task,
   tomorrowISO,
   type Attachment,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   mobileAdapter,
   resolveAttachmentUri,

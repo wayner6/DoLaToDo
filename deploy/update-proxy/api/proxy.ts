@@ -5,8 +5,6 @@ export const config = {
 const ALLOWED_PREFIXES = [
   "https://api.github.com/repos/wayner6/DoLaToDo/",
   "https://github.com/wayner6/DoLaToDo/",
-  "https://api.github.com/repos/wayner6/ATodoList/",
-  "https://github.com/wayner6/ATodoList/",
 ];
 
 function isAllowedTarget(target: string): boolean {

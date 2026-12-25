@@ -1,5 +1,5 @@
 import type { AddressInfo } from "node:net";
-import type { DB, SyncTransport } from "@macrohard-todo/core";
+import type { DB, SyncTransport } from "@dolatodo/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "../src/errors";
 import {

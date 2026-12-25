@@ -11,7 +11,7 @@ import {
   t,
   type GraphListRaw,
   type GraphTaskRaw,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 describe("htmlToText", () => {
   it("converts HTML tags and entities into clean plain text", () => {

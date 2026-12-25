@@ -1,8 +1,8 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.content.Context
 import android.content.res.Configuration
-import com.macrohardtodo.app.R
+import com.dolatodo.app.R
 
 /** 每个小组件实例的独立配置（按 appWidgetId 存储）。 */
 object WidgetPrefs {

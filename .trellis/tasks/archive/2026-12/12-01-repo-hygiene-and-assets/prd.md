@@ -10,11 +10,11 @@
 
 ## Requirements
 
-1. **清理移动端异常依赖**：从 `apps/mobile/package.json:36` 移除 `"macrohard-todo": "file:../.."`，同步更新 `apps/mobile/package-lock.json`，确保移动端类型检查与 Metro 配置不受影响。
+1. **清理移动端异常依赖**：从 `apps/mobile/package.json:36` 移除 `"dolatodo": "file:../.."`，同步更新 `apps/mobile/package-lock.json`，确保移动端类型检查与 Metro 配置不受影响。
 2. **对齐根 Workspace 与包命名**：
    - 将根 `package.json:7-11` 的 `workspaces` 从 `["packages/*", "apps/desktop", "apps/agent-bridge"]` 改为 `["packages/core", "apps/desktop", "apps/agent-bridge"]`。
-   - 将 `apps/agent-bridge/package.json:2` 的包名从 `"@macrohard-todo/agent"` 改为 `"@macrohard-todo/agent-bridge"`。
-   - 将根 `package.json:25-27` 的 `agent:build` / `agent:test` / `agent:typecheck` 统一改为 `npm --workspace @macrohard-todo/agent-bridge ...` 并同步根 `package-lock.json`。
+   - 将 `apps/agent-bridge/package.json:2` 的包名从 `"@dolatodo/agent"` 改为 `"@dolatodo/agent-bridge"`。
+   - 将根 `package.json:25-27` 的 `agent:build` / `agent:test` / `agent:typecheck` 统一改为 `npm --workspace @dolatodo/agent-bridge ...` 并同步根 `package-lock.json`。
 3. **补全 CI 与发版脚本覆盖**：
    - 在 `.github/workflows/ci.yml` 增加 `agent-bridge` 检查（或独立 job），执行 `npm run agent:typecheck`、`npm run agent:test`、`npm run agent:build`。
    - 在 `scripts/bump-version.mjs:23-29` 的 `jsonTargets` 中加入 `"apps/agent-bridge/package.json"`。
@@ -31,8 +31,8 @@
 
 ## Acceptance Criteria
 
-- [ ] `apps/mobile/package.json` 不再包含 `"macrohard-todo"`；`npm run mobile:typecheck` 通过。
-- [ ] 根 `package.json` 的 `workspaces` 为 `["packages/core", "apps/desktop", "apps/agent-bridge"]`，`apps/agent-bridge/package.json` 包名为 `@macrohard-todo/agent-bridge`，根 `agent:*` 脚本全部通过。
+- [ ] `apps/mobile/package.json` 不再包含 `"dolatodo"`；`npm run mobile:typecheck` 通过。
+- [ ] 根 `package.json` 的 `workspaces` 为 `["packages/core", "apps/desktop", "apps/agent-bridge"]`，`apps/agent-bridge/package.json` 包名为 `@dolatodo/agent-bridge`，根 `agent:*` 脚本全部通过。
 - [ ] `.github/workflows/ci.yml` 包含 `agent-bridge` 的 typecheck / test / build 步骤；`scripts/bump-version.mjs` 包含 `apps/agent-bridge/package.json`。
 - [ ] `npm run build` 后，`apps/desktop/dist/logo.png` 存在，`apps/desktop/dist/backgrounds/` 下仅含 14 个 `.svg` 文件，不包含 `mobile/` 与 `exports/`。
 - [ ] `apps/desktop/src-tauri/icons/android` 与 `ios` 已删除，`cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` 通过。

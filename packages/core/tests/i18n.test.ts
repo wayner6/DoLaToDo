@@ -35,7 +35,7 @@ import {
   weekStartsOnLabel,
   type DB,
   type MessageKey,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 afterEach(() => {
   setSystemLocaleOverride(null);

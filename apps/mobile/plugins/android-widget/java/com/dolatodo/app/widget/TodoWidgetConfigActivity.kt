@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
@@ -13,7 +13,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
-import com.macrohardtodo.app.R
+import com.dolatodo.app.R
 
 /**
  * 小组件长按「配置」入口。子类通过 [mode] 决定展示哪些选项。

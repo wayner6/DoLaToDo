@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -10,8 +10,8 @@ import android.net.Uri
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
-import com.macrohardtodo.app.MainActivity
-import com.macrohardtodo.app.R
+import com.dolatodo.app.MainActivity
+import com.dolatodo.app.R
 
 /** 桌面「我的一天」小组件：按组件高度展示 2–6 条今日任务，点击任务行直达任务详情。 */
 class TodoWidgetProvider : AppWidgetProvider() {
@@ -151,7 +151,7 @@ class TodoWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("macrohardtodo://task/$taskId"),
+                Uri.parse("dolatodo://task/$taskId"),
                 context,
                 MainActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -166,7 +166,7 @@ class TodoWidgetProvider : AppWidgetProvider() {
         private fun openAppPendingIntent(context: Context, requestCode: Int): PendingIntent {
             val intent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("macrohardtodo://"),
+                Uri.parse("dolatodo://"),
                 context,
                 MainActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

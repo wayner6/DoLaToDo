@@ -7,7 +7,7 @@ import {
   setActiveLocale,
   syncStatusView,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const URL_BASE = "https://dav.example.com/x/";
 

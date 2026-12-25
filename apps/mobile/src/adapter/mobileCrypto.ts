@@ -7,7 +7,7 @@ import {
   packMht1Bytes,
   t,
   unpackMht1Bytes,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 export interface NativeMht1Engine {
   randomBytes(length: number): Promise<Uint8Array>;

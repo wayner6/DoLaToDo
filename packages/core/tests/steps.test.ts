@@ -7,7 +7,7 @@ import {
   mergeDB,
   type DB,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function createMemoryAdapter(initial?: DB | null): PlatformAdapter {
   const kv = new Map<string, string>();

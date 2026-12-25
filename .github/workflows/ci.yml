@@ -56,7 +56,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             apps/mobile/package-lock.json
-      # The mobile tsconfig maps @macrohard-todo/core to packages/core/src, so
+      # The mobile tsconfig maps @dolatodo/core to packages/core/src, so
       # core's own deps (zustand/date-fns/papaparse) must come from the root
       # workspace; then install the Expo app's dependencies.
       - run: npm ci

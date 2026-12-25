@@ -9,7 +9,7 @@ import {
   todayISO,
   type TaskKind,
   type TaskPriority,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { DateTimePicker } from "../ui/DateTimePicker";
 import { GlassSelect } from "../ui/GlassSelect";
 import { StarRating } from "../ui/StarRating";

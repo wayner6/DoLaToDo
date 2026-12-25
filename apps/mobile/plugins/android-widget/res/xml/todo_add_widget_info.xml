@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="com.macrohardtodo.app.widget.TodoAddWidgetConfigActivity"
+    android:configure="com.dolatodo.app.widget.TodoAddWidgetConfigActivity"
     android:description="@string/widget_add_description"
     android:initialLayout="@layout/widget_add"
     android:minWidth="180dp"

@@ -11,7 +11,7 @@ import {
   type DB,
   type Locale,
   type MessageKey,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const notifyLog = createLogger("mobile.notifications");
 

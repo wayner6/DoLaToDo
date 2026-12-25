@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -8,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
-import com.macrohardtodo.app.MainActivity
-import com.macrohardtodo.app.R
+import com.dolatodo.app.MainActivity
+import com.dolatodo.app.R
 
 /** 「添加任务」组件：点击打开指定清单的快速添加条。 */
 class TodoAddWidgetProvider : AppWidgetProvider() {
@@ -78,7 +78,7 @@ class TodoAddWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("macrohardtodo://add?listId=${Uri.encode(listId)}"),
+                Uri.parse("dolatodo://add?listId=${Uri.encode(listId)}"),
                 context,
                 MainActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

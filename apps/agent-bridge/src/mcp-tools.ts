@@ -16,7 +16,7 @@ import {
   todayISO,
   type DB,
   type SyncTransport,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import * as z from "zod";
 import { mutateRemote, readRemote } from "./agent";
 import type { BridgeConfig } from "./config";

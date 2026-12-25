@@ -21,28 +21,28 @@ pub(crate) fn set_app_dir(dir: PathBuf) {
 fn fallback_app_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     if let Some(dir) = std::env::var_os("APPDATA") {
-        return PathBuf::from(dir).join("com.macrohardtodo.app");
+        return PathBuf::from(dir).join("com.dolatodo.app");
     }
     #[cfg(target_os = "macos")]
     if let Some(home) = std::env::var_os("HOME") {
         return PathBuf::from(home)
             .join("Library")
             .join("Application Support")
-            .join("com.macrohardtodo.app");
+            .join("com.dolatodo.app");
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-            return PathBuf::from(xdg).join("com.macrohardtodo.app");
+            return PathBuf::from(xdg).join("com.dolatodo.app");
         }
         if let Some(home) = std::env::var_os("HOME") {
             return PathBuf::from(home)
                 .join(".local")
                 .join("share")
-                .join("com.macrohardtodo.app");
+                .join("com.dolatodo.app");
         }
     }
-    std::env::temp_dir().join("com.macrohardtodo.app")
+    std::env::temp_dir().join("com.dolatodo.app")
 }
 
 fn resolve_app_dir(app: Option<&AppHandle>) -> PathBuf {

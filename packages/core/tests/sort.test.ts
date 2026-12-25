@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { setActiveLocale, sortTasks, viewKey } from "@macrohard-todo/core";
-import type { Task } from "@macrohard-todo/core";
+import { setActiveLocale, sortTasks, viewKey } from "@dolatodo/core";
+import type { Task } from "@dolatodo/core";
 
 beforeEach(() => {
   setActiveLocale("zh-CN");

@@ -1,4 +1,4 @@
-import { createTodoStore } from "@macrohard-todo/core";
+import { createTodoStore } from "@dolatodo/core";
 import { tauriAdapter } from "../adapter/tauriAdapter";
 
 export {
@@ -7,9 +7,9 @@ export {
   type DialogKind,
   type StoreState,
   type SyncStatus,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
-const STORE_SINGLETON_KEY = "__MACROHARD_TODO_DESKTOP_STORE__";
+const STORE_SINGLETON_KEY = "__DOLATODO_DESKTOP_STORE__";
 
 type DesktopStore = ReturnType<typeof createTodoStore>;
 

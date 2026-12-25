@@ -2,7 +2,7 @@
 
 ## Goal
 
-将 `packages/core/src/` 中平铺的 16 个模块按职责归入 `domain/`、`store/`、`sync/`、`theme/`、`i18n/` 五个子域目录，使核心包边界一目了然，同时保持 `@macrohard-todo/core`（`src/index.ts`）对外导出 100% 兼容。
+将 `packages/core/src/` 中平铺的 16 个模块按职责归入 `domain/`、`store/`、`sync/`、`theme/`、`i18n/` 五个子域目录，使核心包边界一目了然，同时保持 `@dolatodo/core`（`src/index.ts`）对外导出 100% 兼容。
 
 ## Dependencies
 
@@ -17,12 +17,12 @@
    - `theme/`：`themes.ts`
    - `i18n/`：保持现有 `index.ts`, `locale.ts`, `types.ts`, `en.ts`, `zh-CN.ts` 不变
 2. 更新 `packages/core/src/index.ts` 及包内跨子域的相对 import 路径。
-3. 保持 `@macrohard-todo/core` 全部对外导出的函数、常量、类型名与签名完全不变；检查无循环依赖恶化或行为改变。
+3. 保持 `@dolatodo/core` 全部对外导出的函数、常量、类型名与签名完全不变；检查无循环依赖恶化或行为改变。
 
 ## Out of Scope
 
 - 不修改任何核心算法、数据结构、函数签名或测试断言语义。
-- 不修改 `apps/desktop/src`、`apps/mobile/src`、`apps/agent-bridge/src` 的导入语句（全仓均只从 `@macrohard-todo/core` barrel 导入）。
+- 不修改 `apps/desktop/src`、`apps/mobile/src`、`apps/agent-bridge/src` 的导入语句（全仓均只从 `@dolatodo/core` barrel 导入）。
 
 ## Acceptance Criteria
 

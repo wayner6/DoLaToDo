@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { resolveDataUrl, resolveTestUrl } from "@macrohard-todo/core";
+import { resolveDataUrl, resolveTestUrl } from "@dolatodo/core";
 
 describe("WebDAV URL resolution", () => {
-  it("resolveDataUrl appends MacroHardTodo/data.json for folders and preserves .json paths", () => {
+  it("resolveDataUrl appends DoLaToDo/data.json for folders and preserves .json paths", () => {
     expect(resolveDataUrl("https://dav.jianguoyun.com/dav/todo")).toBe(
-      "https://dav.jianguoyun.com/dav/todo/MacroHardTodo/data.json",
+      "https://dav.jianguoyun.com/dav/todo/DoLaToDo/data.json",
     );
     expect(resolveDataUrl("https://dav.jianguoyun.com/dav/todo/")).toBe(
-      "https://dav.jianguoyun.com/dav/todo/MacroHardTodo/data.json",
+      "https://dav.jianguoyun.com/dav/todo/DoLaToDo/data.json",
     );
     expect(
       resolveDataUrl("https://dav.jianguoyun.com/dav/todo/custom.json"),

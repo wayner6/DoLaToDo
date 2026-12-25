@@ -7,7 +7,7 @@ import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { useMobileStore } from "../store/useMobileStore";
 
-export const BACKGROUND_SYNC_TASK = "macrohard-todo-background-sync";
+export const BACKGROUND_SYNC_TASK = "dolatodo-background-sync";
 
 TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
   try {

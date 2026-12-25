@@ -2,7 +2,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft } from "lucide-react-native";
-import type { AppBadgeMode, MessageKey } from "@macrohard-todo/core";
+import type { AppBadgeMode, MessageKey } from "@dolatodo/core";
 import { useI18n } from "../../src/hooks/useI18n";
 import {
   ensureNotificationPermissionWithAlert,

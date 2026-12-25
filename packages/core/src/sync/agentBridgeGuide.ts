@@ -7,7 +7,7 @@ export const AGENT_BRIDGE_DOCS_URL =
 export const AGENT_URL_PLACEHOLDER = "https://dav.jianguoyun.com/dav/Todo";
 export const AGENT_USER_PLACEHOLDER = "you@example.com";
 export const AGENT_PASSWORD_PLACEHOLDER = "<YOUR_WEBDAV_APP_PASSWORD>";
-export const AGENT_MCP_NPM_PACKAGE = "macrohard-todo-mcp";
+export const AGENT_MCP_NPM_PACKAGE = "dolatodo-mcp";
 export const AGENT_MCP_PATH_PLACEHOLDER =
   "/path/to/DoLaToDo/apps/agent-bridge/dist/mcp.js";
 
@@ -69,7 +69,7 @@ export function buildAgentMcpSnippet(
   return JSON.stringify(
     {
       mcpServers: {
-        "macrohard-todo": {
+        "dolatodo": {
           command: "npx",
           args: ["-y", AGENT_MCP_NPM_PACKAGE],
           env: {

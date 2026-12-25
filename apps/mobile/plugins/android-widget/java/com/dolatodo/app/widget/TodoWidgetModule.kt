@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.util.Log
 import com.facebook.react.bridge.ReactApplicationContext

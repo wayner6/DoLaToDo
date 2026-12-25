@@ -3,7 +3,7 @@ import type {
   WebdavDownloadResult,
   WebdavTestResult,
   WebdavUploadResult,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { BridgeError, ENCRYPTED_REMOTE_MESSAGE, redactUrl, toBridgeError } from "./errors";
 
 /** Minimal shape of the global `fetch`, injectable for tests. */

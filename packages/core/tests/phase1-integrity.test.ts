@@ -16,7 +16,7 @@ import {
   type SyncConfig,
   type SyncTransport,
   type TaskList,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function makeList(
   id: string,
@@ -526,7 +526,7 @@ describe("Phase 1.2: emergency KV cache merged on restart and cleared on save su
     store1.getState().addTask({ listId: DEFAULT_LIST_ID, title: "Saved In Emergency Cache" });
     await store1.getState().flushSave();
 
-    expect(kv.get("macrohard-todo-db")).toBeTruthy();
+    expect(kv.get("dolatodo-db")).toBeTruthy();
     expect(diskDb!.tasks.map((t) => t.title)).toEqual(["Old Task"]);
 
     // Session 2: disk is writable again; init() must merge emergency cache with main file and clear cache!
@@ -541,7 +541,7 @@ describe("Phase 1.2: emergency KV cache merged on restart and cleared on save su
       "Old Task",
       "Saved In Emergency Cache",
     ]);
-    expect(kv.get("macrohard-todo-db")).toBe("");
+    expect(kv.get("dolatodo-db")).toBe("");
   });
 });
 

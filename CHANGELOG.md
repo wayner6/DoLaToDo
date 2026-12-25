@@ -5,6 +5,17 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **内部名称统一为 DoLaToDo**：应用标识改为 `com.dolatodo.app`，WebDAV 文件夹改为 `DoLaToDo`，程序文件、npm 包、手机链接协议和默认导出文件名一并更改。
+- 软件不会自动读取旧标识下的本地数据、WebDAV 密码和旧 WebDAV 文件夹。升级前请先导出 JSON 备份，安装后导入，并重新填写同步设置；所有设备要一起升级。Android 会安装成一个新应用，确认数据无误后可卸载旧应用。
+
+### Fixed
+
+- iOS 安装说明的下载链接改为本项目的发布页。
+
 ## [0.8.0] - 2026-12-25
 
 集中修复数据安全、同步、重复任务和提醒方面的问题。建议所有设备（含 Agent 桥接）一起升级：新旧版本混用时，拖拽顺序传不到旧版，双方会反复重复上传。
@@ -157,7 +168,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **全自动内置更新加速 + 失败兜底**：移除关于页的手动加速源配置项；下载安装包默认走内置 Cloudflare 加速源，若加速源异常则自动无缝回退 GitHub 官方直连。
-- **全面清理旧仓库链接与名称**：将桌面端关于页、移动端资料页、官网、Agent Bridge 与构建脚本中全部 `lei-ctyh/MacroHardTodo` 链接和 `MacroHard Todo` 展示名称统一替换为 `wayner6/ATodoList` 与 `ATodoList`（保留内部存储 Key 不变，无缝继承现有数据与密码）。
+- **全面清理旧仓库链接与名称**：将桌面端关于页、移动端资料页、官网、Agent Bridge 与构建脚本中全部旧仓库链接和旧展示名称统一替换为 `wayner6/ATodoList` 与 `ATodoList`（保留内部存储 Key 不变，无缝继承现有数据与密码）。
 - **macOS 毛玻璃风格设置控件重构**：重做设置页所有分段切换器（主题、通透度、字体大小、列表密度等）为内凹磨砂轨道 + 悬浮圆角滑块；将设置页全部 9 处原生 Windows 下拉框替换为自定义毛玻璃悬浮弹出菜单 `GlassSelect`。
 
 ## [0.5.0] - 2026-12-16
@@ -178,7 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 全端支持改动后立即自动同步，桌面端新增快速添加属性栏并修复建议面板对齐，手机端全面优化默认启动页、设置入口、类别排序与毛玻璃卡片滑动体验，并新增国内更新加速源设置。
 
 ### Added
-- **全平台改动后立即自动同步**：在 `@macrohard-todo/core` 中新增数据变更后的即时自动同步（0.6 秒微防抖合并连续编辑，同步期间的新改动自动顺延补推），增删改任务后无需再手动点同步。
+- **全平台改动后立即自动同步**：在 core 包 中新增数据变更后的即时自动同步（0.6 秒微防抖合并连续编辑，同步期间的新改动自动顺延补推），增删改任务后无需再手动点同步。
 - **桌面端快速添加快捷工具栏**：在 `QuickAdd` 输入框下方新增所属列表、截止日期、提醒时间、重要标星与添加按钮，与移动端体验对齐。
 - **更新加速源设置（国内可选）**：桌面端与移动端设置页均新增「更新加速源」开关与自定义 HTTPS 代理前缀（仍强制校验官方 `SHA256SUMS.txt` 指纹），解决国内直连 GitHub 下载更新缓慢的问题。
 
@@ -263,7 +274,7 @@ Android 与 iOS 手机端同步升级为桌面端同源「毛玻璃通透风」�
 ### Added
 - **移动端「我的一天」建议面板（#5）**：新增 `SuggestionSheet`，复用共享内核 `myDaySuggestionGroups`（已逾期 / 今天 / 稍后 / 最近添加分组），支持一键 `+` 加入「我的一天」、直接勾选完成或点击查看详情，支持按住顶部拖动条在**半屏 ↔ 全屏**间丝滑伸缩与下拉关闭；同时为「我的一天」补齐日期副标题与空态悬浮「建议」胶囊入口。
 - **双端任务步骤调序（#6）**：桌面端 `TaskDetail` 接入 `@dnd-kit` 步骤拖拽句柄并在 `...` 菜单补充「上移 / 下移」；移动端 `TaskDetailScreen` 新增 `DraggableStepList` 拖拽句柄支持直接上下拖拽重排步骤；补充 `packages/core/tests/steps.test.ts` 覆盖步骤调序与 `mergeDB` 跨端同步。
-- **双语官网与统一工程质量门禁**：上线双语项目官网与交互式 Demo，建立统一脱敏结构化日志规范（`@macrohard-todo/core` + Rust 轮转 `logs/app.log`）、渐进式覆盖率门禁与 `npm run verify` / `npm run check:release` 一键发版自检。
+- **双语官网与统一工程质量门禁**：上线双语项目官网与交互式 Demo，建立统一脱敏结构化日志规范（core 包 + Rust 轮转 `logs/app.log`）、渐进式覆盖率门禁与 `npm run verify` / `npm run check:release` 一键发版自检。
 
 ### Fixed
 - **移动端大量待办卡顿（#2）**：将任务列表页与搜索页从全量渲染 `ScrollView` 升级为虚拟化 `FlatList`；`SwipeableTaskCard` 引入 `React.memo` 与稳定回调签名；新增 `QuickAddBar` 隔离快速添加输入态避免打字重渲染列表；`DraggableTaskList` 通过 `requestAnimationFrame` 合并布局测量；`mobileAdapter` 缓存目录与当日备份状态减少重复原生文件 I/O。
@@ -274,7 +285,7 @@ Android 与 iOS 手机端同步升级为桌面端同源「毛玻璃通透风」�
 Windows 桌面端启动稳定性热修复。
 
 ### Fixed
-- **桌面端全局快捷键冲突导致启动闪退**：修复 Windows 11 等环境下，当 `Ctrl+Alt+T` 已被其他软件（如 QQ 等）占用时，`apps/desktop/src-tauri/src/lib.rs` 在 `.setup()` 中注册全局热键失败触发 panic 导致主窗口闪一下即退出的问题；同时为系统托盘初始化增加非致命降级（无托盘时关闭窗口直接退出，避免无法唤回），并新增 `%APPDATA%\com.macrohardtodo.app\startup.log` 启动日志与 panic 落盘以便排查现场问题。
+- **桌面端全局快捷键冲突导致启动闪退**：修复 Windows 11 等环境下，当 `Ctrl+Alt+T` 已被其他软件（如 QQ 等）占用时，`apps/desktop/src-tauri/src/lib.rs` 在 `.setup()` 中注册全局热键失败触发 panic 导致主窗口闪一下即退出的问题；同时为系统托盘初始化增加非致命降级（无托盘时关闭窗口直接退出，避免无法唤回），并新增 应用数据目录下的 `startup.log` 启动日志与 panic 落盘以便排查现场问题。
 
 ## [0.2.1] - 2026-12-02
 
@@ -285,7 +296,7 @@ Android 正式包启动崩溃修复、AI Agent Bridge npm 一键接入与全端�
 - **移动端后台任务模块容错**：为 `apps/mobile/src/sync/backgroundSync.ts` 增加原生 `ExpoTaskManager` 模块缺失兜底，保证在 Expo Go 或旧版开发包中前台功能与同步依然正常可用。
 
 ### Changed
-- **AI Agent Bridge 发布为独立 npm 包（`macrohard-todo-mcp`）**：`apps/agent-bridge` 更名为 `macrohard-todo-mcp` 并配置为零运行时依赖的公开 npm 包（同时提供 `macrohard-todo-mcp`、`todo-mcp` 与 `todo` 命令）；应用内「AI Agent 接入」弹窗与 `docs/ai-agent-bridge.md` 默认引导升级为 `npx -y macrohard-todo-mcp` 免源码构建一行接入；Release CI 新增可选 `publish-npm` 任务（配置 `NPM_TOKEN` 时随 `v*` tag 自动发包）。
+- **AI Agent Bridge 发布为独立 npm 包**：`apps/agent-bridge` 配置为零运行时依赖的公开 npm 包（同时提供 `todo-mcp` 与 `todo` 命令）；应用内「AI Agent 接入」弹窗与 `docs/ai-agent-bridge.md` 默认引导升级为通过 `npx` 免源码构建一行接入；Release CI 新增可选 `publish-npm` 任务（配置 `NPM_TOKEN` 时随 `v*` tag 自动发包）。
 - **双语 README 与全端视觉素材**：补齐桌面端（含原创矢量壁纸、14 套主题面板与 `npx` MCP 弹窗）与移动端（我的一天、任务详情、深色计划内）中英文高清截图及核心交互演示 GIF。
 
 ## [0.2.0] - 2026-12-02
@@ -294,7 +305,7 @@ Android 正式包启动崩溃修复、AI Agent Bridge npm 一键接入与全端�
 
 ### Added
 - **移动端 App（Android / iOS）**：基于 Expo SDK 58 + React Native 落地完整移动端应用，支持全部智能视图、列表/分组管理与拖拽排序、滑动任务卡片、滚轮日期/时间/提醒/重复选择器、备注页与附件、个人资料与头像同步、以及基于 `expo-background-task` 的 WebDAV 后台同步；接入 GitHub Releases 自动发布 Android APK 与 iOS 未签名 IPA（并计入 `SHA256SUMS.txt`），同时保留手动 `mobile-build.yml` / `mobile-release.yml` 流水线与文档（`docs/mobile-dev-build.md`）。
-- **AI Agent 桥接（CLI / MCP）**：新增 `apps/agent-bridge`（`@macrohard-todo/agent-bridge`），提供 `todo` CLI 与 `todo-mcp`（stdio / HTTP）MCP 服务器，经 WebDAV 协同维护待办、调度提醒及确认式创建列表/分组，配套完整指南（`docs/ai-agent-bridge.md`）。
+- **AI Agent 桥接（CLI / MCP）**：新增 `apps/agent-bridge`，提供 `todo` CLI 与 `todo-mcp`（stdio / HTTP）MCP 服务器，经 WebDAV 协同维护待办、调度提醒及确认式创建列表/分组，配套完整指南（`docs/ai-agent-bridge.md`）。
 - **软件内 AI Agent 接入引导**：桌面端与移动端「设置 → 同步与数据」新增 **AI Agent 接入** 入口，自动检测 WebDAV 就绪状态、一键跳转同步配置、支持「MCP 客户端 / CLI · 环境变量」双分页脱敏配置一键复制或系统分享。
 - **中英文双语国际化（i18n）**：共享内核、桌面端（含系统托盘与 Rust 错误文案）与移动端全面支持简体中文与英文，自动识别操作系统语言并支持在设置中实时切换。
 - **通知提醒与角标**：跨桌面端与移动端统一本地提醒调度与多种应用图标角标模式（我的一天 / 今天及已逾期 / 关闭）。
@@ -302,7 +313,7 @@ Android 正式包启动崩溃修复、AI Agent Bridge npm 一键接入与全端�
 
 ### Changed
 - **全新原创品牌 Logo 与矢量壁纸管道**：全端更换为全新蓝色折带对勾原创矢量 Logo（保留 `packages/assets/logo.svg` 矢量源并重生成桌面与移动端全套图标）；14 套内置壁纸升级为原创矢量 SVG（桌面横屏矢量 + 移动端竖屏 1800×3200 WebP），桌面端通过 Vite 白名单插件隔离移动端冗余资源。
-- **Monorepo 架构与工程卫生**：抽离 `@macrohard-todo/core` 并按 `domain/store/sync/theme/i18n` 子域组织；对齐 `apps/desktop/src` 分层与组件分组；抽离根 `tsconfig.base.json`，使用 Vitest 3.2 `test.projects` 统一编排全仓单测；补齐 CI 对 `agent-bridge` 与 `core` 隔离检查的覆盖，清理移动端异常根依赖与无用 Tauri 移动图标。
+- **Monorepo 架构与工程卫生**：抽离 core 包 并按 `domain/store/sync/theme/i18n` 子域组织；对齐 `apps/desktop/src` 分层与组件分组；抽离根 `tsconfig.base.json`，使用 Vitest 3.2 `test.projects` 统一编排全仓单测；补齐 CI 对 `agent-bridge` 与 `core` 隔离检查的覆盖，清理移动端异常根依赖与无用 Tauri 移动图标。
 - **同步设置精简**：默认隐藏尚未就绪的端到端加密开关（仅对历史已开启加密的用户保留关闭入口）。
 
 ### Fixed

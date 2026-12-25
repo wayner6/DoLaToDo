@@ -18,7 +18,7 @@ import {
   normalizeDb,
   prepareBackupRestore,
   validateDB,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   backupRawMobileDbFile,
   describeMobileBackups,

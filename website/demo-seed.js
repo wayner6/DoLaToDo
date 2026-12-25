@@ -1,5 +1,5 @@
 (() => {
-  const LS_KEY = "macrohard-todo-db";
+  const LS_KEY = "dolatodo-db";
   const SEEDED_LANG_KEY = "mht-web-demo-lang";
 
   const params = new URLSearchParams(window.location.search);
@@ -230,8 +230,8 @@
         listId: "list_product",
         title: isZh ? "配置 Claude Code MCP 连接我的待办" : "Connect Claude Code via MCP Bridge",
         notes: isZh
-          ? "运行 `npx -y macrohard-todo-mcp` 即可通过 WebDAV 协同维护任务。"
-          : "Run `npx -y macrohard-todo-mcp` to manage tasks over WebDAV.",
+          ? "运行 `npx -y dolatodo-mcp` 即可通过 WebDAV 协同维护任务。"
+          : "Run `npx -y dolatodo-mcp` to manage tasks over WebDAV.",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 1800_000,
@@ -341,8 +341,8 @@
       appBadgeMode: "myday",
       autoPurgeCompletedDays: 0,
       webdavUrl: isZh
-        ? "https://dav.jianguoyun.com/dav/MacroHardTodo"
-        : "https://dav.example.com/dav/MacroHardTodo",
+        ? "https://dav.jianguoyun.com/dav/DoLaToDo"
+        : "https://dav.example.com/dav/DoLaToDo",
       webdavUser: "alex@example.com",
       webdavEncrypt: false,
       sidebarWidth: 244,

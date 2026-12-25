@@ -29,7 +29,7 @@ import {
   type TaskGroup,
   type TaskList,
   type ToggleableSmartViewId,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   isSmartViewVisible,
   listCounts,
@@ -39,8 +39,8 @@ import {
   smartCounts,
   syncStatusView,
   UNGROUPED_SECTION_KEY,
-} from "@macrohard-todo/core";
-import { splitLeadingEmoji } from "@macrohard-todo/core";
+} from "@dolatodo/core";
+import { splitLeadingEmoji } from "@dolatodo/core";
 import { focusTaskRow } from "../../utils/rowFocus";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";

@@ -9,7 +9,7 @@
 
 ## Step 1 — Assets in place
 
-- [ ] Move `packages/assets/backgrounds/macrohard-todo-themes.zip` out of the public asset tree (`.test-artifacts/`).
+- [ ] Move `packages/assets/backgrounds/dolatodo-themes.zip` out of the public asset tree (`.test-artifacts/`).
 - [ ] Copy the 14 SVGs to `packages/assets/backgrounds/` (keep source zip locally as backup).
 - [ ] Verify desktop serving: `curl`/browser can load `/backgrounds/dawn.svg` via `npm run dev`.
 
@@ -62,7 +62,7 @@ Validation: `npm --prefix apps/mobile run typecheck`; device screenshots.
 
 - [ ] Delete the 14 legacy `jpg`/`webp` preset files.
 - [ ] Confirm no references remain: `grep -rn "backgrounds/.*\.\(jpg\|webp\)" apps packages --include=*.ts --include=*.tsx`.
-- [ ] Confirm `macrohard-todo-themes.zip` is gone from `packages/assets` and gitignored.
+- [ ] Confirm `dolatodo-themes.zip` is gone from `packages/assets` and gitignored.
 
 ## Step 7 — Spec update
 

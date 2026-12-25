@@ -134,7 +134,7 @@ Extracted shared ToggleSwitch; redesigned SyncDialog (provider presets, two-colu
 
 ### Summary
 
-Replaced hardcoded local user/data strings with customizable profileName and profileSubtitle resolved via profileDisplay (fallback to MacroHard Todo and configured WebDAV user); built a centered-avatar Edit Profile modal in SettingsPage; fixed input focus double-ring and Escape modal guard in App; disabled default WebView2 browser context menu outside editable inputs and text selections. 87/87 tests, tsc and vite build pass.
+Replaced hardcoded local user/data strings with customizable profileName and profileSubtitle resolved via profileDisplay (fallback to DoLaToDo and configured WebDAV user); built a centered-avatar Edit Profile modal in SettingsPage; fixed input focus double-ring and Escape modal guard in App; disabled default WebView2 browser context menu outside editable inputs and text selections. 87/87 tests, tsc and vite build pass.
 
 ### Git Commits
 

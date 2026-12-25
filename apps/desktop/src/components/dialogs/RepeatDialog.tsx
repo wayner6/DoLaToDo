@@ -8,7 +8,7 @@ import {
   type MessageKey,
   type RecurrenceBasis,
   type RecurrenceRule,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { CalendarIcon, ChevronDownIcon, CloseIcon } from "../ui/icons";
 

@@ -18,7 +18,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { ArrowUpRight, Check, GripVertical, X } from "lucide-react-native";
-import type { Step } from "@macrohard-todo/core";
+import type { Step } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 

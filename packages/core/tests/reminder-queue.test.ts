@@ -6,7 +6,7 @@ import {
   parseReminderState,
   type ReminderState,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const NOW = new Date(2026, 11, 24, 9, 0, 0).getTime();
 const MIN = 60_000;

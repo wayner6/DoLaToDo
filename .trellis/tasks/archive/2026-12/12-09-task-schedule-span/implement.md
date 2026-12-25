@@ -38,7 +38,7 @@
   - Dragging a span task onto another day shifts both `startDate` and `dueDate` preserving duration.
 - [x] **3.2 Week View All-Day Strip + Hourly Time-Block Grid**:
   - Split Week View into sticky day header + All-Day horizontal span banner row + scrollable 24h time-block grid (`buildDayTimeBlocks`) with live current-time line and drag-to-reschedule (day & hour).
-  - **Gate 3**: Desktop build (`npm run build --workspace=@macrohard-todo/desktop`) + manual UI visual QA via dev server.
+  - **Gate 3**: Desktop build (`npm run build --workspace=@dolatodo/desktop`) + manual UI visual QA via dev server.
 
 ---
 

@@ -38,10 +38,10 @@ describe("release consistency & changelog tooling", () => {
 
   it("parses Cargo.toml, Cargo.lock, and mobile app.config.ts versions", () => {
     expect(
-      parseCargoTomlVersion('[package]\nname = "macrohard-todo"\nversion = "1.2.3"\n[dependencies]\nfoo = "0.1"'),
+      parseCargoTomlVersion('[package]\nname = "dolatodo"\nversion = "1.2.3"\n[dependencies]\nfoo = "0.1"'),
     ).toBe("1.2.3");
     expect(
-      parseCargoLockVersion('[[package]]\nname = "other"\nversion = "9.9.9"\n\n[[package]]\nname = "macrohard-todo"\nversion = "1.2.3"\n'),
+      parseCargoLockVersion('[[package]]\nname = "other"\nversion = "9.9.9"\n\n[[package]]\nname = "dolatodo"\nversion = "1.2.3"\n'),
     ).toBe("1.2.3");
     expect(parseMobileAppConfigVersion('export default { name: "App", version: "1.2.3" };')).toBe(
       "1.2.3",

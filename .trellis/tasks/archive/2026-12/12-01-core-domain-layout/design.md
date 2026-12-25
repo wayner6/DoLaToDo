@@ -42,5 +42,5 @@ packages/core/src/
 
 ## Compatibility & Rollback
 
-- 仓库内经 `git grep "@macrohard-todo/core/"` 确认，零代码文件深层引用子路径，全部从 `@macrohard-todo/core` 导入。
+- 仓库内经 `git grep "@dolatodo/core/"` 确认，零代码文件深层引用子路径，全部从 `@dolatodo/core` 导入。
 - 全部文件移动使用 `git mv` 保留 Git 历史追踪；单提交可一键 `git revert`。

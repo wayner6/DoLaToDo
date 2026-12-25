@@ -5,8 +5,8 @@ import {
   nextOccurrence,
   nextOccurrenceOnOrAfter,
   setActiveLocale,
-} from "@macrohard-todo/core";
-import type { Task } from "@macrohard-todo/core";
+} from "@dolatodo/core";
+import type { Task } from "@dolatodo/core";
 
 beforeEach(() => {
   setActiveLocale("zh-CN");

@@ -1,10 +1,10 @@
 {
   "description": "Shared MHT1 cross-platform E2E encryption golden vector (Argon2id v0x13 m=19456 t=2 p=1 + AES-256-GCM)",
-  "passphrase": "macrohard-golden-passphrase-2026",
-  "plaintext": "{\"hello\":\"你好 MacroHard Todo\",\"version\":1}",
+  "passphrase": "dolatodo-golden-passphrase-2026",
+  "plaintext": "{\"hello\":\"你好 DoLaToDo\",\"version\":1}",
   "saltHex": "000102030405060708090a0b0c0d0e0f",
   "nonceHex": "101112131415161718191a1b",
-  "derivedKeyHex": "df34b198004a949727414b4afa0203a40c826987479172dfa3ae7d0274e7c7c8",
-  "ciphertextHex": "638ebdce98b8d6e31a05d4a6a6f00d68c8321615fe1714c5cc9f49b17cfc643f245477e418f1f47599a41ed03046ad9e054ecde37d894e043f8eb6d672",
-  "payloadBase64": "TUhUMQABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhtjjr3OmLjW4xoF1Kam8A1oyDIWFf4XFMXMn0mxfPxkPyRUd+QY8fR1maQe0DBGrZ4FTs3jfYlOBD+OttZy"
+  "derivedKeyHex": "5f86ca38c669608b76620a27e255789995cf78d55bd182c70543c8175c064b40",
+  "ciphertextHex": "0abec213860dc741cc969d91a88d088a42ef0397c256d8b2421e6d3535019458246fd9e6baadf06dc95b87956332ed0d9c188f08dc0d64",
+  "payloadBase64": "TUhUMQABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhsKvsIThg3HQcyWnZGojQiKQu8Dl8JW2LJCHm01NQGUWCRv2ea6rfBtyVuHlWMy7Q2cGI8I3A1k"
 }

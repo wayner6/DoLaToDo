@@ -17,8 +17,8 @@ import {
   profileDisplay,
   resolveProfile,
   type DB,
-} from "@macrohard-todo/core";
-import { todayISO } from "@macrohard-todo/core";
+} from "@dolatodo/core";
+import { todayISO } from "@dolatodo/core";
 import {
   completedTasksForView,
   isSmartViewVisible,
@@ -26,7 +26,7 @@ import {
   myDaySuggestions,
   smartCounts,
   tasksForView,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { normalizeDb, useStore } from "../src/store/useStore";
 
 describe("normalizeDb settings backward compatibility", () => {

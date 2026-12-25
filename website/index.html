@@ -430,7 +430,7 @@
                 <p class="kicker" data-i18n="ai.kicker">MCP &amp; CLI</p>
                 <h3 class="card-subhead" data-i18n="ai.title">一行命令接入，双端自动同步</h3>
                 <p class="showcase-desc" data-i18n="ai.subtitle">
-                  通过 <code>npx -y macrohard-todo-mcp</code> 读写同一份 WebDAV 数据，写代码时顺口让 AI 记下待办、拆解子步骤，电脑和手机随即同步更新。
+                  通过 <code>npx -y dolatodo-mcp</code> 读写同一份 WebDAV 数据，写代码时顺口让 AI 记下待办、拆解子步骤，电脑和手机随即同步更新。
                 </p>
                 <ul class="check-list">
                   <li data-i18n="ai.point1">支持 stdio 与 HTTP 两种 MCP 模式，附带独立 <code>todo</code> 命令行</li>
@@ -463,9 +463,9 @@
                   </div>
                   <pre id="ai-code-block"><code>{
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",

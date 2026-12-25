@@ -47,7 +47,7 @@ export default defineConfig({
       {
         resolve: {
           alias: {
-            "@macrohard-todo/core": coreSrc,
+            "@dolatodo/core": coreSrc,
           },
         },
         test: {
@@ -59,7 +59,7 @@ export default defineConfig({
       {
         resolve: {
           alias: {
-            "@macrohard-todo/core": coreSrc,
+            "@dolatodo/core": coreSrc,
           },
         },
         test: {
@@ -73,7 +73,7 @@ export default defineConfig({
         esbuild: { tsconfigRaw: "{}" },
         resolve: {
           alias: {
-            "@macrohard-todo/core": coreSrc,
+            "@dolatodo/core": coreSrc,
             "expo-file-system/legacy": resolve(mobileStubs, "expo-file-system.ts"),
             "expo-secure-store": resolve(mobileStubs, "native.ts"),
             "expo-sharing": resolve(mobileStubs, "native.ts"),
@@ -94,7 +94,7 @@ export default defineConfig({
         },
         resolve: {
           alias: {
-            "@macrohard-todo/core": coreSrc,
+            "@dolatodo/core": coreSrc,
           },
         },
         test: {

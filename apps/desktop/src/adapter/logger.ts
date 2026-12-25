@@ -4,7 +4,7 @@ import {
   createLogger,
   formatLogError,
   type LogEntry,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { api } from "./api";
 
 let initialized = false;

@@ -74,7 +74,7 @@ import {
   type Task,
   type TaskKind,
   type TaskPriority,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
@@ -86,14 +86,14 @@ import {
   tasksForView,
   viewKey,
   type View,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   resolveThemeBackground,
   smartTheme,
   themeAccent,
   themeFallback,
 } from "../../theme/themes";
-import { splitLeadingEmoji } from "@macrohard-todo/core";
+import { splitLeadingEmoji } from "@dolatodo/core";
 import { QuickAdd } from "../task/QuickAdd";
 import { GlassSelect } from "../ui/GlassSelect";
 import { ArrowUpDown, ListChecks, Search } from "lucide-react";

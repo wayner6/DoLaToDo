@@ -2,7 +2,7 @@
 
 [English](mcp-setup.md) · **简体中文** · [← AI 接入入门（普通用户）](ai-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
 
-本文档为 **`macrohard-todo-mcp`**（独立零运行时依赖 npm 包，包含 MCP 服务器 `macrohard-todo-mcp` / `todo-mcp` 与命令行 `todo`）的完整配置与技术参考。
+本文档为 **`dolatodo-mcp`**（独立零运行时依赖 npm 包，包含 MCP 服务器 `dolatodo-mcp` / `todo-mcp` 与命令行 `todo`）的完整配置与技术参考。
 
 > [!TIP]
 > 如果你只是想在 3 分钟内快速把待办接进 AI，推荐先看图文入门指南：[**AI 接入入门指南**](ai-setup.zh-CN.md)。
@@ -11,7 +11,7 @@
 
 ## 1. 工作原理与架构
 
-`macrohard-todo-mcp` 是一个独立的 WebDAV 同步客户端，直接读写远端 `MacroHardTodo/data.json`。它复用与桌面端、移动端完全一致的实体级时间戳合并（LWW）、软删除墓碑和 `ETag` / `If-Match` 冲突重试机制。
+`dolatodo-mcp` 是一个独立的 WebDAV 同步客户端，直接读写远端 `DoLaToDo/data.json`。它复用与桌面端、移动端完全一致的实体级时间戳合并（LWW）、软删除墓碑和 `ETag` / `If-Match` 冲突重试机制。
 
 ```mermaid
 flowchart TB
@@ -20,7 +20,7 @@ flowchart TB
         Cloud["云端 Agent / 远程 MCP<br/>（Streamable HTTP / CLI）"]
     end
 
-    subgraph Bridge["macrohard-todo-mcp（Node 20+）"]
+    subgraph Bridge["dolatodo-mcp（Node 20+）"]
         MCP["MCP 服务器<br/>（15 个 todo_* 工具）"]
         CLI["todo 命令行<br/>（JSON / 人类可读输出）"]
         Core["共享 LWW 合并 +<br/>If-Match 冲突重试"]
@@ -28,7 +28,7 @@ flowchart TB
         CLI --> Core
     end
 
-    WD[("你的 WebDAV 网盘<br/>MacroHardTodo/data.json")]
+    WD[("你的 WebDAV 网盘<br/>DoLaToDo/data.json")]
 
     subgraph Apps["你的设备"]
         Desk["桌面端 App<br/>（自动同步约 5 分钟）"]
@@ -43,7 +43,7 @@ flowchart TB
     WD <--> Mob
 ```
 
-- **前置条件**：在 DoLaToDo 桌面端或手机端开启 **设置 → WebDAV 多端同步** 并同步一次，让远端生成 `MacroHardTodo/data.json`。
+- **前置条件**：在 DoLaToDo 桌面端或手机端开启 **设置 → WebDAV 多端同步** 并同步一次，让远端生成 `DoLaToDo/data.json`。
 - **绝不触碰本地文件与设置**：桥接不编辑电脑本地的 `todo-data.json`，也不会改动 `settings`、`deviceId` 或 `lastSyncAt`。
 - **运行环境**：需要 **Node.js 20 及以上版本**。
 
@@ -53,7 +53,7 @@ flowchart TB
 
 | 变量 | 是否必需 | 说明 |
 | --- | --- | --- |
-| `TODO_WEBDAV_URL` | 是 | WebDAV 目录 URL（自动拼接 `MacroHardTodo/data.json`），或完整的 `data.json` URL |
+| `TODO_WEBDAV_URL` | 是 | WebDAV 目录 URL（自动拼接 `DoLaToDo/data.json`），或完整的 `data.json` URL |
 | `TODO_WEBDAV_USER` | 是 | WebDAV 登录用户名 / 邮箱 |
 | `TODO_WEBDAV_PASSWORD` | 是 | WebDAV **应用密码**（按原样使用，不会自动 trim） |
 | `TODO_AGENT_ID` | 否 | 写入 `updatedBy` 的 Agent 标识，默认 `agent:unknown` |
@@ -63,8 +63,8 @@ flowchart TB
 
 **URL 自动拼接规则**：
 ```text
-https://dav.jianguoyun.com/dav/Todo                     -> .../Todo/MacroHardTodo/data.json
-https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> 原样使用
+https://dav.jianguoyun.com/dav/Todo                     -> .../Todo/DoLaToDo/data.json
+https://dav.jianguoyun.com/dav/Todo/DoLaToDo/data.json -> 原样使用
 ```
 
 > [!TIP]
@@ -83,9 +83,9 @@ https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> 原样使用
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -100,12 +100,12 @@ https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> 原样使用
 ### 方式 B：Claude Code 命令行一键注册
 
 ```bash
-claude mcp add macrohard-todo \
+claude mcp add dolatodo \
   --env TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo' \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- npx -y macrohard-todo-mcp
+  -- npx -y dolatodo-mcp
 ```
 
 配置后可用 `claude mcp list` 验证连接。所有 MCP 工具均返回统一 JSON 信封，失败时 `isError: true` 并携带 `error.code`。
@@ -123,7 +123,7 @@ export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 export TODO_MCP_TOKEN='<随机高强度Token>'
 export TODO_HTTP_PORT=8787
 
-npx -y macrohard-todo-mcp --http
+npx -y dolatodo-mcp --http
 ```
 
 - 默认绑定 `127.0.0.1:8787`，在 `/mcp` 上支持 `POST`、`GET`、`DELETE`。
@@ -136,7 +136,7 @@ HTTP 客户端配置示例：
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "type": "http",
       "url": "http://127.0.0.1:8787/mcp",
       "headers": {
@@ -157,7 +157,7 @@ HTTP 客户端配置示例：
 sequenceDiagram
     actor User as 用户
     participant Client as AI 客户端（MCP）
-    participant Server as macrohard-todo-mcp
+    participant Server as dolatodo-mcp
     participant WebDAV as WebDAV data.json
 
     Note over Client,Server: 新建列表或分组（todo_create_list / todo_create_group）
@@ -217,10 +217,10 @@ sequenceDiagram
 
 ## 7. 独立 `todo` CLI 速查
 
-全局安装后即可直接在终端使用 `todo`、`todo-mcp` 和 `macrohard-todo-mcp`：
+全局安装后即可直接在终端使用 `todo`、`todo-mcp` 和 `dolatodo-mcp`：
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 ```
 
 配置环境变量（Bash 示例）：

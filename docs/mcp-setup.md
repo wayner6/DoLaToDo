@@ -2,7 +2,7 @@
 
 **English** · [简体中文](mcp-setup.zh-CN.md) · [← AI Integration Quickstart](ai-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
 
-Complete configuration and reference guide for **`macrohard-todo-mcp`** — the standalone zero-dependency MCP server (`macrohard-todo-mcp` / `todo-mcp`) and CLI (`todo`) for DoLaToDo.
+Complete configuration and reference guide for **`dolatodo-mcp`** — the standalone zero-dependency MCP server (`dolatodo-mcp` / `todo-mcp`) and CLI (`todo`) for DoLaToDo.
 
 > [!TIP]
 > First time connecting an AI assistant? Start with the 3-minute [**AI Integration Quickstart**](ai-setup.md) to copy a pre-filled config right out of the app.
@@ -11,7 +11,7 @@ Complete configuration and reference guide for **`macrohard-todo-mcp`** — the 
 
 ## 1. How It Works
 
-`macrohard-todo-mcp` acts as an independent WebDAV sync client. It reads and writes the remote `MacroHardTodo/data.json` using the exact same entity-level Last-Writer-Wins (LWW) merge, tombstone deletes, and `ETag` / `If-Match` conflict retry used by the desktop and mobile apps.
+`dolatodo-mcp` acts as an independent WebDAV sync client. It reads and writes the remote `DoLaToDo/data.json` using the exact same entity-level Last-Writer-Wins (LWW) merge, tombstone deletes, and `ETag` / `If-Match` conflict retry used by the desktop and mobile apps.
 
 ```mermaid
 flowchart TB
@@ -20,7 +20,7 @@ flowchart TB
         Cloud["Cloud Agent / Remote MCP<br/>(Streamable HTTP / CLI)"]
     end
 
-    subgraph Bridge["macrohard-todo-mcp (Node 20+)"]
+    subgraph Bridge["dolatodo-mcp (Node 20+)"]
         MCP["MCP Server<br/>(15 todo_* tools)"]
         CLI["todo CLI<br/>(JSON & human output)"]
         Core["Shared LWW Merge +<br/>If-Match Conflict Retry"]
@@ -28,7 +28,7 @@ flowchart TB
         CLI --> Core
     end
 
-    WD[("Your WebDAV Server<br/>MacroHardTodo/data.json")]
+    WD[("Your WebDAV Server<br/>DoLaToDo/data.json")]
 
     subgraph Apps["Your Devices"]
         Desk["Desktop App<br/>(auto-sync ~5 min)"]
@@ -43,7 +43,7 @@ flowchart TB
     WD <--> Mob
 ```
 
-- **Prerequisite**: Enable **Settings → WebDAV Multi-Device Sync** in DoLaToDo and run one sync so `MacroHardTodo/data.json` exists remotely.
+- **Prerequisite**: Enable **Settings → WebDAV Multi-Device Sync** in DoLaToDo and run one sync so `DoLaToDo/data.json` exists remotely.
 - **No Local File Edits**: The bridge never edits local `todo-data.json` and never touches `settings`, `deviceId`, or `lastSyncAt`.
 - **Node.js Requirement**: Node.js **20 or higher**.
 
@@ -53,7 +53,7 @@ flowchart TB
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `TODO_WEBDAV_URL` | Yes | WebDAV folder URL (auto-appends `MacroHardTodo/data.json`) or full `data.json` URL |
+| `TODO_WEBDAV_URL` | Yes | WebDAV folder URL (auto-appends `DoLaToDo/data.json`) or full `data.json` URL |
 | `TODO_WEBDAV_USER` | Yes | WebDAV login username / email |
 | `TODO_WEBDAV_PASSWORD` | Yes | WebDAV **App Password** (used verbatim without trimming) |
 | `TODO_AGENT_ID` | No | Agent identifier written to `updatedBy` (default `agent:unknown`) |
@@ -63,8 +63,8 @@ flowchart TB
 
 **URL Resolution Rule**:
 ```text
-https://dav.jianguoyun.com/dav/Todo                     -> .../Todo/MacroHardTodo/data.json
-https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> used as-is
+https://dav.jianguoyun.com/dav/Todo                     -> .../Todo/DoLaToDo/data.json
+https://dav.jianguoyun.com/dav/Todo/DoLaToDo/data.json -> used as-is
 ```
 
 > [!TIP]
@@ -78,14 +78,14 @@ https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> used as-is
 
 ### Option A: `.mcp.json` / Client JSON Config (Claude Code, Cursor, Claude Desktop, Cherry Studio)
 
-Zero manual installation — `npx` runs `macrohard-todo-mcp` directly:
+Zero manual installation — `npx` runs `dolatodo-mcp` directly:
 
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -100,12 +100,12 @@ Zero manual installation — `npx` runs `macrohard-todo-mcp` directly:
 ### Option B: Claude Code CLI Registration
 
 ```bash
-claude mcp add macrohard-todo \
+claude mcp add dolatodo \
   --env TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo' \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- npx -y macrohard-todo-mcp
+  -- npx -y dolatodo-mcp
 ```
 
 Verify registration with `claude mcp list`. Every MCP tool returns a structured JSON envelope; failures set `isError: true` with `error.code`.
@@ -123,7 +123,7 @@ export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 export TODO_MCP_TOKEN='<STRONG_RANDOM_TOKEN>'
 export TODO_HTTP_PORT=8787
 
-npx -y macrohard-todo-mcp --http
+npx -y dolatodo-mcp --http
 ```
 
 - Listens on `127.0.0.1:8787` (`POST`, `GET`, `DELETE` on `/mcp`).
@@ -136,7 +136,7 @@ Client config example:
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "type": "http",
       "url": "http://127.0.0.1:8787/mcp",
       "headers": {
@@ -157,7 +157,7 @@ Destructive or structural operations are guarded before any WebDAV request is se
 sequenceDiagram
     actor User
     participant Client as AI Client (MCP)
-    participant Server as macrohard-todo-mcp
+    participant Server as dolatodo-mcp
     participant WebDAV as WebDAV data.json
 
     Note over Client,Server: Creating a list or group (todo_create_list / todo_create_group)
@@ -217,10 +217,10 @@ sequenceDiagram
 
 ## 7. Standalone `todo` CLI Reference
 
-Install globally to register `todo`, `todo-mcp`, and `macrohard-todo-mcp`:
+Install globally to register `todo`, `todo-mcp`, and `dolatodo-mcp`:
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 ```
 
 Set your environment variables (Bash / PowerShell):

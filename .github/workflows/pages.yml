@@ -42,7 +42,7 @@ jobs:
       - name: Build interactive browser demo
         run: |
           mkdir -p _site/demo
-          npm --workspace @macrohard-todo/desktop exec -- vite build --base=./ --outDir ../../_site/demo --emptyOutDir
+          npm --workspace @dolatodo/desktop exec -- vite build --base=./ --outDir ../../_site/demo --emptyOutDir
 
       - name: Assemble static site bundle
         run: |

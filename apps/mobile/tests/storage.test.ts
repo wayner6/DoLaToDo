@@ -9,7 +9,7 @@ import {
   validateDB,
   type DB,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { fail, files, reset } from "./stubs/expo-file-system";
 
 vi.mock("../src/notifications/scheduler", () => ({ scheduleNotificationSync: vi.fn() }));
@@ -19,8 +19,11 @@ vi.mock("../src/utils/feedback", () => ({
   triggerMobileFeedback: vi.fn(),
 }));
 
-const DB_PATH = "file:///doc/macrohard-todo/todo-data.json";
-const BACKUPS = "file:///doc/macrohard-todo/backups/";
+// 每个用例都重新加载模块，机器繁忙时首次编译就可能超过默认的 5 秒
+vi.setConfig({ testTimeout: 30_000 });
+
+const DB_PATH = "file:///doc/dolatodo/todo-data.json";
+const BACKUPS = "file:///doc/dolatodo/backups/";
 
 function dbWith(...tasks: Partial<Task>[]): DB {
   const db = createDB("phone");

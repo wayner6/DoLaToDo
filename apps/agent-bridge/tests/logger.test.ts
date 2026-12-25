@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { resetLogger } from "@macrohard-todo/core";
+import { resetLogger } from "@dolatodo/core";
 import { createBridgeLogger, initBridgeLogger } from "../src/logger";
 
 describe("agent-bridge stderr logger", () => {

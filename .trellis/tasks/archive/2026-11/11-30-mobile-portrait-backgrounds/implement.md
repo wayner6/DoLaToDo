@@ -4,7 +4,7 @@
 
 ## Step 1 — Assets
 
-- [ ] Move `packages/macrohard-todo-themes-mobile.zip` to `.test-artifacts/`.
+- [ ] Move `packages/dolatodo-themes-mobile.zip` to `.test-artifacts/`.
 - [ ] Copy the 14 portrait SVGs to `packages/assets/backgrounds/mobile/`.
 - [ ] Verify: 14 files, `viewBox="0 0 1080 1920"`, no `<image>`/`<filter>`.
 

@@ -90,5 +90,5 @@ Each error carries a human-readable message and, where applicable, the remote UR
 ## Constraints
 
 - Node 20+.
-- Reuse `@macrohard-todo/core` model, `mergeDB`, `normalizeDb`, `createTask`, `uid`, `activeTasks`/`activeLists`.
+- Reuse `@dolatodo/core` model, `mergeDB`, `normalizeDb`, `createTask`, `uid`, `activeTasks`/`activeLists`.
 - No DB schema changes.

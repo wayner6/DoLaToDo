@@ -11,7 +11,7 @@
 
 ## Engineering Standards
 
-- [ ] Logging uses `@macrohard-todo/core` (`createLogger`) or Rust `logging::{info,warn,error}` — no raw secrets/credentials/tokens in logs, no `stdout` logging in `apps/agent-bridge`
+- [ ] Logging uses `@dolatodo/core` (`createLogger`) or Rust `logging::{info,warn,error}` — no raw secrets/credentials/tokens in logs, no `stdout` logging in `apps/agent-bridge`
 - [ ] New persisted fields handled in `normalizeDb` and `mergeDB`
 - [ ] Any MHT1 encryption change passes `tests/crypto-golden.test.ts` and Rust `crypto::tests`
 - [ ] New user-facing copy localized in both `zh-CN` and `en`

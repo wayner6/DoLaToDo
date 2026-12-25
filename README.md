@@ -99,7 +99,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Instant WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; automatically syncs shortly after every edit with per-entity LWW merge, tombstone deletes, `If-Match` conflict retry, optional **MHT1 end-to-end encryption** of task data (attachments are uploaded unencrypted), and mobile background sync.
 - **Built-in Accelerated Auto-Updater**: In-app update checks and SHA-256 verified downloads with built-in CDN acceleration and seamless silent self-update on Windows.
 - **Microsoft To Do Migration**: Built-in Microsoft Graph device-code wizard with selective list preview and `sourceId` deduplication.
-- **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents over WebDAV via `npx -y macrohard-todo-mcp` or `todo` CLI. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).
+- **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents over WebDAV via `npx -y dolatodo-mcp` or `todo` CLI. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).
 
 ---
 
@@ -130,9 +130,9 @@ All data is stored locally (upgrading or reinstalling preserves your data; inter
 
 | Platform | Default Data Directory |
 | --- | --- |
-| **Windows** | `%APPDATA%\com.macrohardtodo.app\` |
-| **macOS** | `~/Library/Application Support/com.macrohardtodo.app/` |
-| **Linux** | `~/.local/share/com.macrohardtodo.app/` |
+| **Windows** | `%APPDATA%\com.dolatodo.app\` |
+| **macOS** | `~/Library/Application Support/com.dolatodo.app/` |
+| **Linux** | `~/.local/share/com.dolatodo.app/` |
 
 Directory layout:
 - `todo-data.json`: primary database file
@@ -150,7 +150,7 @@ Directory layout:
    - **URL**: `https://dav.jianguoyun.com/dav/MyTasks`
    - **Username**: your login email
    - **Password**: your app password
-4. Click **Test Connection**, then **Save & Sync** (creates `MacroHardTodo/data.json` automatically; subsequent edits sync automatically).
+4. Click **Test Connection**, then **Save & Sync** (creates `DoLaToDo/data.json` automatically; subsequent edits sync automatically).
 
 ---
 
@@ -178,7 +178,7 @@ Connect Claude Code, Cursor, or cloud agents to your todos over WebDAV with zero
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -194,7 +194,7 @@ Connect Claude Code, Cursor, or cloud agents to your todos over WebDAV with zero
 <summary>Standalone <code>todo</code> CLI quick commands</summary>
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'
@@ -261,19 +261,19 @@ DoLaToDo/
 ├── tsconfig.base.json           Shared strict TypeScript baseline
 ├── vitest.config.ts             Vitest projects orchestrating core, desktop, assets & agent-bridge
 ├── packages/
-│   ├── core/                    @macrohard-todo/core — pure TS domain kernel
+│   ├── core/                    @dolatodo/core — pure TS domain kernel
 │   │   ├── src/{domain,store,sync,theme,i18n}/
 │   │   └── tests/               Core unit tests
 │   └── assets/                  App logo (logo.png) and dual-source backgrounds/{desktop,mobile,exports}
 ├── apps/
-│   ├── desktop/                 @macrohard-todo/desktop — Tauri v2 + React 18 + Vite
+│   ├── desktop/                 @dolatodo/desktop — Tauri v2 + React 18 + Vite
 │   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
 │   │   ├── tests/               Desktop store unit tests
 │   │   └── src-tauri/           Rust backend (storage, OS keyring, WebDAV, Graph, tray, badge, auto-updater)
-│   ├── mobile/                  @macrohard-todo/mobile — Expo SDK 58 + React 19 (Android & iOS)
+│   ├── mobile/                  @dolatodo/mobile — Expo SDK 58 + React 19 (Android & iOS)
 │   │   ├── app/                 Expo Router screens
 │   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
-│   └── agent-bridge/            macrohard-todo-mcp — CLI (todo) & MCP server (macrohard-todo-mcp / todo-mcp)
+│   └── agent-bridge/            dolatodo-mcp — CLI (todo) & MCP server (dolatodo-mcp / todo-mcp)
 │       ├── src/                 WebDAV transport, mutations, reminders, CLI & MCP server
 │       └── tests/               Agent bridge unit tests
 ├── tests/                       Cross-package background asset pipeline tests

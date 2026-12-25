@@ -68,7 +68,7 @@
 - [x] Android 构建环境：安装 SDK 36 / build-tools 36 / NDK 27.1 / CMake 3.22.1 + 3.31.6，配置 MuMu adb；通过 `withAndroidCmakeVersion.js` 设置 `android.cmakeVersion=3.31.6` + `expo.android.cmakeObjectPathMax=128` 解决 Windows 长路径。
 - [x] Android：`assembleDebug` + MuMu 模拟器安装成功；provider 注册/绑定、4 项快照渲染、JS 启动后原生刷新均验证通过。
 - [x] Android P0：`TodoAddWidgetProvider`（4×1）、“近 30 天完成统计” `TodoStatsWidgetProvider`（Bitmap 柱状图）、每实例长按配置 `TodoWidgetConfigActivity`（主题/清单/显示清单与日期）。
-- [x] 深链：新增 `/add` 快速添加页；添加任务组件跳转 `macrohardtodo://add?listId=<id>`，已在 MuMu 验证保存任务。
+- [x] 深链：新增 `/add` 快速添加页；添加任务组件跳转 `dolatodo://add?listId=<id>`，已在 MuMu 验证保存任务。
 - [x] 原生刷新：`TodoWidgetModule.refresh()` 同时刷新列表 / 添加任务 / 统计三个 provider。
 - [ ] iOS：WidgetKit target + App Group 读取；需 macOS/Xcode 构建验证（当前仓库无 `ios/` 工程）。
 - [x] 文档：`mobile-widgets.md`（数据链路、构建环境、验证清单、prebuild 注意事项）。

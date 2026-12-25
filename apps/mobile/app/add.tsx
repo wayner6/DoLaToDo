@@ -15,7 +15,7 @@ import {
   DEFAULT_LIST_ID,
   activeLists,
   displayListName,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { GlassCanvas } from "../src/components/GlassCanvas";
 import { useI18n } from "../src/hooks/useI18n";
 import { usePalette } from "../src/theme/colors";

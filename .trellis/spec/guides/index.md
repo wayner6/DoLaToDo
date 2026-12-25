@@ -63,7 +63,7 @@ These guides help you **ask the right questions before coding**.
 
 ### When Adding Error Handling, Logging, or Tests
 
-- [ ] Use `@macrohard-todo/core` `createLogger(...)` / Rust `logging::{info,warn,error}` — never log raw credentials or write diagnostics to MCP `stdout`
+- [ ] Use `@dolatodo/core` `createLogger(...)` / Rust `logging::{info,warn,error}` — never log raw credentials or write diagnostics to MCP `stdout`
 - [ ] Never silently swallow persistence/backup/corrupt-file errors with empty `.catch(() => {})`
 - [ ] Ship unit/regression tests in the same commit and keep `packages/core/src/{domain,sync,logging}` above coverage gates (`npm run test:coverage`)
 

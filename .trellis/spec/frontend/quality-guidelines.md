@@ -29,9 +29,9 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Soft delete + `updatedAt`/`updatedBy` on every entity write.
 - Design tokens in `styles.css`; no hard-coded hex values in components (data-driven colors excepted).
 - New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).
-- Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `logging::warn` / `log_startup_issue` (writes to rotating `%APPDATA%\com.macrohardtodo.app\logs\app.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
+- Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `logging::warn` / `log_startup_issue` (writes to rotating `%APPDATA%\com.dolatodo.app\logs\app.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
 - Tauri 2 multi-window creation/management commands (`WebviewWindowBuilder::new(...).build()`, `close`, option updates) MUST be declared `async fn` — running them synchronously blocks Windows WebView2's COM STA thread and leaves the newly created window permanently blank. Secondary windows (e.g. `"widget"`) MUST follow the single-writer pattern: `"main"` remains the sole writer to `todo-data.json` and broadcasts state via events (`widget:state`), while secondary windows emit intent events (`widget:action`) back to `"main"`.
-- Structured logging MUST go through `@macrohard-todo/core` (`createLogger`), Rust `logging::{info,warn,error}`, or `apps/agent-bridge/src/logger.ts` (`stderr`-only) — see [logging.md](./logging.md).
+- Structured logging MUST go through `@dolatodo/core` (`createLogger`), Rust `logging::{info,warn,error}`, or `apps/agent-bridge/src/logger.ts` (`stderr`-only) — see [logging.md](./logging.md).
 
 ---
 

@@ -27,7 +27,7 @@ import {
   type RecurrenceFreq,
   type RecurrenceRule,
   type WeekStartsOnSetting,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";

@@ -2,7 +2,7 @@
 
 ## 1. Goal & User Value
 
-Unify MacroHard Todo's task scheduling model so a single task seamlessly supports both:
+Unify DoLaToDo's task scheduling model so a single task seamlessly supports both:
 - **Date Mode (点状 / Deadline)**: Tasks with a single due date/time (e.g., "Submit report by Friday", "Pay credit card on the 15th").
 - **Time-block / Span Mode (段状 / Time-block & Multi-day)**: Scheduled events, hourly time-blocks, and multi-day affairs with explicit start and end boundaries (e.g., "10:00–12:00 Architecture Review", "Sep 6 – Sep 7 Beijing Business Trip").
 

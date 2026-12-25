@@ -53,7 +53,7 @@ import {
   type TaskGroup,
   type ToggleableSmartViewId,
   syncStatusView,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { ActionSheet } from "../src/components/ActionSheet";
 import { DraggableListSection } from "../src/components/DraggableListSection";
 import { GlassCanvas } from "../src/components/GlassCanvas";

@@ -4,8 +4,8 @@
     "strict": true,
     "skipLibCheck": true,
     "paths": {
-      "@macrohard-todo/core": ["../../packages/core/src/index.ts"],
-      "@macrohard-todo/core/*": ["../../packages/core/src/*"]
+      "@dolatodo/core": ["../../packages/core/src/index.ts"],
+      "@dolatodo/core/*": ["../../packages/core/src/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],

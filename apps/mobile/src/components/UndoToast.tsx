@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { UNDO_NOTICE_MS } from "@macrohard-todo/core";
+import { UNDO_NOTICE_MS } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette } from "../theme/colors";

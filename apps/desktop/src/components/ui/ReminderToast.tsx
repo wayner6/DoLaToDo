@@ -1,4 +1,4 @@
-import { displayListName, formatTaskScheduleLabel, isEventTask } from "@macrohard-todo/core";
+import { displayListName, formatTaskScheduleLabel, isEventTask } from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useReminders } from "../../hooks/useReminders";
 import { useStore } from "../../store/useStore";

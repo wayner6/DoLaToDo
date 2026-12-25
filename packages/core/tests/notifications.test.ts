@@ -14,7 +14,7 @@ import {
   setActiveLocale,
   todayISO,
   type DB,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 afterEach(() => {
   setActiveLocale("en");

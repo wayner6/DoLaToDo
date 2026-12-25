@@ -6,7 +6,7 @@ Relocate `tools/todo-agent` to `apps/agent-bridge` so the deployable AI client/s
 
 ## Requirements
 
-- Move all tracked files with `git mv`; keep the package name `@macrohard-todo/agent` and both bins (`todo`, `todo-mcp`).
+- Move all tracked files with `git mv`; keep the package name `@dolatodo/agent` and both bins (`todo`, `todo-mcp`).
 - Root `package.json` workspaces: use explicit `apps/desktop` + `apps/agent-bridge`; remove `tools/*`. Do not use `apps/*` because `apps/mobile` is intentionally outside the root workspace.
 - Refresh `package-lock.json` with a root `npm install`; verify the workspace symlink and both bins.
 - Update live references:

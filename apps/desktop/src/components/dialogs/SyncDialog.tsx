@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { MessageKey } from "@macrohard-todo/core";
+import type { MessageKey } from "@dolatodo/core";
 import { api } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
 import { isInsecureWebdavUrl, resolveTestUrl } from "../../sync/syncClient";

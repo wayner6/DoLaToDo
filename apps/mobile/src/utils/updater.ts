@@ -18,7 +18,7 @@ import {
   type ReleaseAsset,
   type ReleaseInfo,
   type RuntimePlatform,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 export const MOBILE_APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 

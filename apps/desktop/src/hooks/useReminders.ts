@@ -17,7 +17,7 @@ import {
   parseReminderState,
   type ReminderState,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { api } from "../adapter/api";
 import { useStore } from "../store/useStore";
 import { useI18n } from "./useI18n";

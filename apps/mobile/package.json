@@ -1,5 +1,5 @@
 {
-  "name": "@macrohard-todo/mobile",
+  "name": "@dolatodo/mobile",
   "version": "0.8.0",
   "private": true,
   "main": "./index.js",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@macrohard-todo/core": "file:../../packages/core",
+    "@dolatodo/core": "file:../../packages/core",
     "@noble/ciphers": "^2.5.0",
     "@noble/hashes": "^2.5.0",
     "date-fns": "^4.1.0",
@@ -37,7 +37,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-task-manager": "~58.0.14",
     "lucide-react-native": "^0.511.0",
-    "macrohard-todo": "file:../..",
+    "dolatodo": "file:../..",
     "papaparse": "^5.4.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

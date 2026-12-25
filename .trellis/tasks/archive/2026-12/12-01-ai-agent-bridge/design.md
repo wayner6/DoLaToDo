@@ -42,7 +42,7 @@ No desktop/mobile code changes are required. The agent is just another device fr
 
 ```
 tools/todo-agent/
-  package.json          name @macrohard-todo/agent, bins todo + todo-mcp
+  package.json          name @dolatodo/agent, bins todo + todo-mcp
   tsconfig.json
   src/
     config.ts           env parsing + validation (WebDAV required)

@@ -8,16 +8,16 @@ Zustand DB ──saveDb──▶ mobileAdapter.onDbSaved
                           ├─▶ buildMyDayWidgetSnapshot(db)   （packages/core，纯函数）
                           │      items[] + stats(近 30 天)
                           │
-                          ├─▶ files/macrohard-todo/widget-snapshot.json
+                          ├─▶ files/dolatodo/widget-snapshot.json
                           │
                           └─▶ NativeModules.TodoWidgetBridge.refresh()
                                  └─▶ TodoWidgetProvider.refresh(context)
                                         └─▶ 读取同一份 JSON → RemoteViews 渲染
 ```
 
-- 小组件与主应用同进程，直接读取应用私有目录 `files/macrohard-todo/widget-snapshot.json`，不需要额外 SharedPreferences 写入。
+- 小组件与主应用同进程，直接读取应用私有目录 `files/dolatodo/widget-snapshot.json`，不需要额外 SharedPreferences 写入。
 - `updatePeriodMillis` 为 30 分钟的系统兜底刷新；应用内数据变更时由原生模块即时刷新。
-- 点击任务行通过 `macrohardtodo://task/<id>` 深链打开任务详情；点击标题打开应用首页。
+- 点击任务行通过 `dolatodo://task/<id>` 深链打开任务详情；点击标题打开应用首页。
 
 ## Android 工程改动（通过 config plugin 注入）
 
@@ -66,7 +66,7 @@ ANDROID_HOME=C:/software/Android/Sdk JAVA_HOME=C:/software/Java/jdk-21.0.9+10 \
 - [x] `expo prebuild --platform android` 从 config plugin 重建成功：manifest receiver、MainApplication 包注册、widget 资源、CMake 配置全部自动生成。
 - [x] `./gradlew :app:assembleDebug` 通过（x86_64，CMake 3.31.6 + short staging）。
 - [x] 安装到 MuMu 模拟器，`dumpsys package` 能看到 `.widget.TodoWidgetProvider`，`dumpsys appwidget` 能绑定。
-- [x] 长按桌面 → 微件 → MacroHard Todo → 添加「我的一天」（2×3）。
+- [x] 长按桌面 → 微件 → DoLaToDo → 添加「我的一天」（2×3）。
 - [x] 快照存在时组件渲染标题、计数与任务行（日志：`render widget=7 heightDp=128 snapshotItems=4 rows=2`）。
 - [x] 应用数据保存后 `TodoWidgetBridge.refresh()` 被调用并触发 `onUpdate` 渲染（日志：JS 启动后出现 `render widget=...`）。
 - [x] 深色模式 / 中文文案资源已提供（`values-night`、`values-zh`）；英文资源在 `values`。
@@ -74,7 +74,7 @@ ANDROID_HOME=C:/software/Android/Sdk JAVA_HOME=C:/software/Java/jdk-21.0.9+10 \
 - [x] 「近 30 天完成统计」组件：总数/今天/日均 + 30 天柱状图（MuMu 截图验证 55/5/1.8）。
 - [x] 列表组件长按配置：主题（跟随/浅色/深色）、显示清单与日期开关（已选深色验证）。
 - [x] 数据保存后原生 `TodoWidgetBridge.refresh()` 同时刷新列表/添加/统计三个 provider。
-- [ ] 点击任务行深链打开任务详情（代码已接入 `macrohardtodo://task/<id>`，需手动点按确认）。
+- [ ] 点击任务行深链打开任务详情（代码已接入 `dolatodo://task/<id>`，需手动点按确认）。
 - [ ] 多尺寸 4×2 / 4×3 行数自适应（`rowsForHeight` 2/4/6，需手动拉伸确认）。
 
 > 注意：新安装的 App 处于 Android stopped 状态，系统不会投递 `APPWIDGET_UPDATE`。安装后需先启动一次应用，再添加/刷新小组件；生产环境用户正常打开 App 后即恢复。
@@ -82,5 +82,5 @@ ANDROID_HOME=C:/software/Android/Sdk JAVA_HOME=C:/software/Java/jdk-21.0.9+10 \
 ## iOS（待 macOS 环境）
 
 - 需要 `expo prebuild` 生成 `ios/` 工程后，新增 WidgetKit Extension target。
-- 通过 App Group `group.com.macrohardtodo.app` 共享快照 JSON（App Group 已在 `app.config.ts` 的 entitlements 中声明）。
+- 通过 App Group `group.com.dolatodo.app` 共享快照 JSON（App Group 已在 `app.config.ts` 的 entitlements 中声明）。
 - Windows 无法构建 WidgetKit，需在 macOS + Xcode 上完成并真机验收。

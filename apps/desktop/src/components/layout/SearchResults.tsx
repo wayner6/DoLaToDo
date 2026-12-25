@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { globalSearch, type DB, type MessageKey, type Task } from "@macrohard-todo/core";
+import { globalSearch, type DB, type MessageKey, type Task } from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { TaskRow, type TaskRowProps } from "../task/TaskRow";
 import { SectionHeader } from "./SectionHeader";

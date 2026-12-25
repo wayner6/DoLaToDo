@@ -5,7 +5,7 @@ import {
   toggleMarkdownCheckbox,
   type MarkdownBlock,
   type MarkdownInline,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 
 interface MarkdownNotesProps {

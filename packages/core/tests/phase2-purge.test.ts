@@ -13,7 +13,7 @@ import {
   type DB,
   type PlatformAdapter,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const DAY = 86400000;
 const NOW = new Date(2027, 0, 10, 9).getTime();

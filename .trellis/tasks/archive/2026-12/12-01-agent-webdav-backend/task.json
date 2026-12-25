@@ -2,7 +2,7 @@
   "id": "agent-webdav-backend",
   "name": "agent-webdav-backend",
   "title": "Headless WebDAV todo backend for AI agents",
-  "description": "Node library that acts as a third sync client: download data.json from WebDAV, validate and normalize, apply todo mutations with updatedBy=agent:*, merge via core mergeDB, upload with If-Match and retry on 412. Reuses @macrohard-todo/core model and merge semantics. Plain JSON only; E2E-encrypted remotes are out of scope.",
+  "description": "Node library that acts as a third sync client: download data.json from WebDAV, validate and normalize, apply todo mutations with updatedBy=agent:*, merge via core mergeDB, upload with If-Match and retry on 412. Reuses @dolatodo/core model and merge semantics. Plain JSON only; E2E-encrypted remotes are out of scope.",
   "status": "completed",
   "dev_type": null,
   "scope": null,

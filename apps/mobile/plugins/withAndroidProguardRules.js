@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { withDangerousMod } = require("expo/config-plugins");
 
-const MARKER = "# macrohard-todo-r8-workmanager-keep";
+const MARKER = "# dolatodo-r8-workmanager-keep";
 
 const EXTRA_PROGUARD_RULES = `
 ${MARKER}
@@ -21,7 +21,7 @@ ${MARKER}
     <init>();
 }
 # Keep native Android Home Widget bridge module and providers under R8 full mode.
--keep class com.macrohardtodo.app.widget.** {
+-keep class com.dolatodo.app.widget.** {
     *;
 }
 `;

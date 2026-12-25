@@ -7,13 +7,13 @@ import {
   mergeDB,
   moveGroupId,
   moveList,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import type {
   DB,
   PlatformAdapter,
   TaskGroup,
   TaskList,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const now = 1_700_000_000_000;
 

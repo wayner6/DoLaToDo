@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_ID, type DB } from "@macrohard-todo/core";
+import { DEFAULT_LIST_ID, type DB } from "@dolatodo/core";
 import { describe, expect, it } from "vitest";
 import { mutateRemote } from "../src/agent";
 import { loadConfig } from "../src/config";

@@ -18,7 +18,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import type { Task } from "@macrohard-todo/core";
+import type { Task } from "@dolatodo/core";
 import { usePalette } from "../theme/colors";
 
 interface RowLayout {

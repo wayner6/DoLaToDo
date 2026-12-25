@@ -29,7 +29,7 @@ import {
   type Step,
   type Task,
   type TaskReminder,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { DateTimePicker, TimeblockPicker } from "../ui/DateTimePicker";
 import { StarRating } from "../ui/StarRating";
 import { RepeatDialog } from "../dialogs/RepeatDialog";
@@ -62,11 +62,11 @@ import {
   todayISO,
   toggleScheduleAllDay,
   tomorrowISO,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   describeRecurrence,
   nextOccurrenceOnOrAfter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   AttachIcon,
   BellIcon,

@@ -1,5 +1,5 @@
 {
-  "name": "@macrohard-todo/desktop",
+  "name": "@dolatodo/desktop",
   "private": true,
   "version": "0.8.0",
   "type": "module",
@@ -15,7 +15,7 @@
     "@dnd-kit/sortable": "^8.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@floating-ui/react": "^0.27.20",
-    "@macrohard-todo/core": "*",
+    "@dolatodo/core": "*",
     "@tauri-apps/api": "^2.1.0",
     "@tauri-apps/plugin-autostart": "^2.2.0",
     "@tauri-apps/plugin-dialog": "^2.2.0",

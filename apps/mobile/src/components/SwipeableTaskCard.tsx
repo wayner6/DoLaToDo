@@ -40,7 +40,7 @@ import {
   todayISO,
   tomorrowISO,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 

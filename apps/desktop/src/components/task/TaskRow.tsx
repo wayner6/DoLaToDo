@@ -8,7 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import type { Task, TaskPriority } from "@macrohard-todo/core";
+import type { Task, TaskPriority } from "@dolatodo/core";
 import {
   dateToISO,
   dueDateLabel,
@@ -23,7 +23,7 @@ import {
   taskPriority,
   todayISO,
   tomorrowISO,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { StarRating } from "../ui/StarRating";
 import { useI18n } from "../../hooks/useI18n";
 import { adjacentRow } from "../../utils/rowFocus";

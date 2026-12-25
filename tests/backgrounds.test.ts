@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { presetTone, presetUrl, THEME_PRESETS } from "@macrohard-todo/core";
+import { presetTone, presetUrl, THEME_PRESETS } from "@dolatodo/core";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ASSET_DIR = join(REPO_ROOT, "packages", "assets", "backgrounds");

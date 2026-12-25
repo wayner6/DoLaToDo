@@ -15,7 +15,7 @@ import {
   displayListName,
   splitLeadingEmoji,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
 import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";

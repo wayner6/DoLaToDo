@@ -5,7 +5,7 @@
  * date/flag rules can be unit-tested without touching the network layer.
  */
 import { parseArgs } from "node:util";
-import { addDaysISO, todayISO } from "@macrohard-todo/core";
+import { addDaysISO, todayISO } from "@dolatodo/core";
 import { BridgeError } from "./errors";
 
 const OPTIONS = {

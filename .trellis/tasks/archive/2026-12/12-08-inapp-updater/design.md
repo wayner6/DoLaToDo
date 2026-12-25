@@ -30,8 +30,8 @@ apps/mobile/app/settings/index.tsx (+ startup hook in app/_layout.tsx)
   └── fetch(GITHUB_LATEST_RELEASE_API) -> parseGitHubRelease -> selectReleaseAsset -> modal/alert
 
 .github/workflows/release.yml (Linux x64 build step)
-  └── Repack *.AppDir with appimagetool -u "gh-releases-zsync|lei-ctyh|MacroHardTodo|latest|MacroHard.Todo_*_amd64.AppImage.zsync"
-      -> upload MacroHard.Todo_${VER}_amd64.AppImage (--clobber) + .AppImage.zsync
+  └── Repack *.AppDir with appimagetool -u "gh-releases-zsync|wayner6|DoLaToDo|latest|DoLaToDo_*_amd64.AppImage.zsync"
+      -> upload DoLaToDo_${VER}_amd64.AppImage (--clobber) + .AppImage.zsync
 ```
 
 ## 2. Security & Reliability Guardrails
@@ -60,10 +60,10 @@ In `.github/workflows/release.yml` (`build` job, `if: matrix.platform == 'ubuntu
    - Run:
      ```bash
      VER="${{ needs.create-release.outputs.version }}"
-     OUT="MacroHard.Todo_${VER}_amd64.AppImage"
-     UPD_INFO="gh-releases-zsync|${{ github.repository_owner }}|MacroHardTodo|latest|MacroHard.Todo_*_amd64.AppImage.zsync"
+     OUT="DoLaToDo_${VER}_amd64.AppImage"
+     UPD_INFO="gh-releases-zsync|${{ github.repository_owner }}|DoLaToDo|latest|DoLaToDo_*_amd64.AppImage.zsync"
      ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run -u "${UPD_INFO}" "${APPDIR}" "${OUT}"
      ```
    - Verify `${OUT}` and `${OUT}.zsync` exist and embedded update info is readable (`readelf` / `strings` check).
    - Upload both `${OUT}` and `${OUT}.zsync` via `gh release upload "${TAG}" ... --clobber` (replacing the unsigned-for-zsync AppImage that `tauri-action` uploaded).
-   - Remove any differently named space-variant AppImage if needed (GitHub already normalizes `MacroHard Todo_...` → `MacroHard.Todo_...`, so `--clobber` cleanly replaces the exact asset!).
+   - Remove any differently named space-variant AppImage if needed (GitHub already normalizes `DoLaToDo_...` → `DoLaToDo_...`, so `--clobber` cleanly replaces the exact asset!).

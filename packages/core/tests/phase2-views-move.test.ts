@@ -11,7 +11,7 @@ import {
   tasksForView,
   type DB,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function memoryStore(db: DB) {
   return createTodoStore({

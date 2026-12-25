@@ -3,7 +3,7 @@ import {
   type WebdavDownloadResult,
   type WebdavTestResult,
   type WebdavUploadResult,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from "./mobileCrypto";
 
 const REQUEST_TIMEOUT_MS = 30_000;

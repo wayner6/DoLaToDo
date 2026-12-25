@@ -2,7 +2,7 @@
 
 ## Goal
 
-Replace the 14 photographic background presets with the generated SVG artwork delivered by the user (`packages/assets/backgrounds/macrohard-todo-themes.zip`), keeping true vector rendering on desktop and high-resolution raster exports on mobile, without changing preset IDs or user data.
+Replace the 14 photographic background presets with the generated SVG artwork delivered by the user (`packages/assets/backgrounds/dolatodo-themes.zip`), keeping true vector rendering on desktop and high-resolution raster exports on mobile, without changing preset IDs or user data.
 
 ## Requirements
 

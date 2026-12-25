@@ -1,7 +1,7 @@
 import { syncNotificationsAndBadgeNow } from "../notifications/scheduler";
 import { useMobileStore } from "../store/useMobileStore";
 
-export const BACKGROUND_SYNC_TASK = "macrohard-todo-background-sync";
+export const BACKGROUND_SYNC_TASK = "dolatodo-background-sync";
 
 type BackgroundTaskModule = typeof import("expo-background-task");
 type TaskManagerModule = typeof import("expo-task-manager");

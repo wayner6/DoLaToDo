@@ -12,7 +12,7 @@ import {
   type Attachment,
   type DB,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { mobileCryptoDecrypt, mobileCryptoEncrypt } from "./mobileCrypto";
 import { scheduleNotificationSync } from "../notifications/scheduler";
 import {
@@ -29,7 +29,7 @@ import {
   mobileWebdavUploadBinary,
 } from "./mobileWebdav";
 
-const ROOT_DIR = `${FileSystem.documentDirectory ?? ""}macrohard-todo/`;
+const ROOT_DIR = `${FileSystem.documentDirectory ?? ""}dolatodo/`;
 const DB_PATH = `${ROOT_DIR}todo-data.json`;
 const KV_PATH = `${ROOT_DIR}kv.json`;
 const BACKUPS_DIR = `${ROOT_DIR}backups/`;

@@ -1,4 +1,4 @@
-import { isInsecureWebdavUrl, type SyncConfig } from "@macrohard-todo/core";
+import { isInsecureWebdavUrl, type SyncConfig } from "@dolatodo/core";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "./errors";
 import { createBridgeLogger } from "./logger";
 import { isValidTimeZone } from "./reminder";

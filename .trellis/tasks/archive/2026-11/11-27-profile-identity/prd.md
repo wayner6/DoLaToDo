@@ -17,7 +17,7 @@ Replace the hardcoded placeholder identity (`本地用户` / `本地数据`) in 
   - `profileName?: string`
   - `profileSubtitle?: string`
 - Add a pure helper `profileDisplay(settings)` (in `src/lib/views.ts` or `src/lib/model.ts`) that computes:
-  - `name`: `settings.profileName?.trim() || "MacroHard Todo"`
+  - `name`: `settings.profileName?.trim() || "DoLaToDo"`
   - `subtitle`: `settings.profileSubtitle?.trim() || settings.webdavUser?.trim() || undefined`
 
 ### R2. Inline Editing in `SettingsPage`
@@ -36,7 +36,7 @@ Replace the hardcoded placeholder identity (`本地用户` / `本地数据`) in 
 ## Acceptance Criteria
 
 - [ ] No hardcoded `本地用户` or `本地数据` remains in `Sidebar.tsx` or `SettingsPage.tsx`.
-- [ ] `profileDisplay` resolves custom name → `"MacroHard Todo"`, and custom subtitle → `webdavUser` → `undefined` (covered by unit test).
+- [ ] `profileDisplay` resolves custom name → `"DoLaToDo"`, and custom subtitle → `webdavUser` → `undefined` (covered by unit test).
 - [ ] Users can edit and clear display name and subtitle inline in `SettingsPage`, with immediate reflection in `Sidebar` and `.account-menu`.
 - [ ] When subtitle is empty and WebDAV is unconfigured, the sidebar brand renders a cleanly centered single-line name.
 - [ ] `tsc --noEmit`, `vitest run`, and `vite build` pass with zero errors.

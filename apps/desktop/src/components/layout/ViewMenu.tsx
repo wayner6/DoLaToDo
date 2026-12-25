@@ -25,7 +25,7 @@ import {
   type SortKey,
   type TaskList,
   type View,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   THEME_PRESETS,
   presetUrl,

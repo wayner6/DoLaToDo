@@ -10,7 +10,7 @@ import {
   type FeedbackEvent,
   type PlatformAdapter,
   type Settings,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function createFeedbackTestAdapter(initial?: DB | null) {
   const kv = new Map<string, string>();

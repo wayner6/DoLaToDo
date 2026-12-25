@@ -1,12 +1,12 @@
-# macrohard-todo-mcp
+# dolatodo-mcp
 
-MCP server (`macrohard-todo-mcp` / `todo-mcp`) and CLI (`todo`) for [**DoLaToDo**](https://github.com/wayner6/DoLaToDo) — an open-source, local-first alternative to Microsoft To Do.
+MCP server (`dolatodo-mcp` / `todo-mcp`) and CLI (`todo`) for [**DoLaToDo**](https://github.com/wayner6/DoLaToDo) — an open-source, local-first alternative to Microsoft To Do.
 
 Let **Claude Code**, **Cursor**, **Claude Desktop**, or cloud AI agents read and maintain your tasks over **WebDAV** (`data.json`), syncing seamlessly with the DoLaToDo desktop and mobile apps using entity-level last-writer-wins merge and `If-Match` conflict retry.
 
 ## Prerequisites
 
-1. Enable **Settings → WebDAV Multi-Device Sync** in DoLaToDo (desktop or mobile) and sync once so `MacroHardTodo/data.json` exists on your WebDAV server (Jianguoyun, Nextcloud, Synology NAS, etc.).
+1. Enable **Settings → WebDAV Multi-Device Sync** in DoLaToDo (desktop or mobile) and sync once so `DoLaToDo/data.json` exists on your WebDAV server (Jianguoyun, Nextcloud, Synology NAS, etc.).
 2. Node.js 20 or higher.
 
 ## Quick Start: MCP Server (Claude Code / Cursor)
@@ -16,11 +16,11 @@ Add the following to `.mcp.json` or your MCP client config (zero install require
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
       "args": [
         "-y",
-        "macrohard-todo-mcp"
+        "dolatodo-mcp"
       ],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
@@ -36,19 +36,19 @@ Add the following to `.mcp.json` or your MCP client config (zero install require
 Or register with Claude Code CLI:
 
 ```bash
-claude mcp add macrohard-todo \
+claude mcp add dolatodo \
   --env TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo' \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- npx -y macrohard-todo-mcp
+  -- npx -y dolatodo-mcp
 ```
 
 ### Streamable HTTP Mode (Cloud Agents)
 
 ```bash
 export TODO_MCP_TOKEN='<STRONG_BEARER_TOKEN>'
-npx -y macrohard-todo-mcp --http --port 8787
+npx -y dolatodo-mcp --http --port 8787
 ```
 
 ## Quick Start: CLI (`todo`)
@@ -56,7 +56,7 @@ npx -y macrohard-todo-mcp --http --port 8787
 Install globally to use `todo` and `todo-mcp` directly from your terminal:
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'

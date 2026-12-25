@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { TagCountItem } from "@macrohard-todo/core";
+import type { TagCountItem } from "@dolatodo/core";
 
 interface TagGlobe3DProps {
   tags: TagCountItem[];

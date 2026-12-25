@@ -5,7 +5,7 @@
 按以下顺序依次启动、实现、检查、提交并归档 4 个子任务（不要直接 start 本父任务，除非最后做跨子任务集成复核）：
 
 1. **`12-01-repo-hygiene-and-assets`**
-   - 清理 `apps/mobile/package.json` 异常依赖、修正根 `workspaces` 与 `@macrohard-todo/agent-bridge` 命名、CI 与 `bump-version.mjs` 补齐 `agent-bridge`、隔离桌面端壁纸资产与删除 Tauri 残留移动图标。
+   - 清理 `apps/mobile/package.json` 异常依赖、修正根 `workspaces` 与 `@dolatodo/agent-bridge` 命名、CI 与 `bump-version.mjs` 补齐 `agent-bridge`、隔离桌面端壁纸资产与删除 Tauri 残留移动图标。
 2. **`12-01-core-domain-layout`**
    - 使用 `git mv` 将 `packages/core/src/` 重组为 `domain/`、`store/`、`sync/`、`theme/`、`i18n/` 并验证全端零破坏。
 3. **`12-01-desktop-src-restructure`**

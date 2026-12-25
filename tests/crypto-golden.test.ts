@@ -9,7 +9,7 @@ import {
   MHT1_SALT_LEN,
   packMht1Bytes,
   unpackMht1Bytes,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   base64ToBytes,
   bytesToBase64,
@@ -74,7 +74,7 @@ function nodeAes256GcmDecrypt(
 }
 
 describe("cross-platform MHT1 crypto golden vector", () => {
-  it("packs and unpacks the exact Rust-generated MHT1 envelope via @macrohard-todo/core", () => {
+  it("packs and unpacks the exact Rust-generated MHT1 envelope via @dolatodo/core", () => {
     const salt = hexToBytes(GOLDEN.saltHex);
     const nonce = hexToBytes(GOLDEN.nonceHex);
     const key = hexToBytes(GOLDEN.derivedKeyHex);

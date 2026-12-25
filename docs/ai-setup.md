@@ -17,7 +17,7 @@ flowchart LR
 
 ## Step 1: Turn On WebDAV Sync in the App
 
-DoLaToDo is local-first, so AI tools talk to your tasks through your own **WebDAV** drive (`MacroHardTodo/data.json`) — never through any third-party cloud service.
+DoLaToDo is local-first, so AI tools talk to your tasks through your own **WebDAV** drive (`DoLaToDo/data.json`) — never through any third-party cloud service.
 
 1. Create a folder in your WebDAV drive (for example, `Todo` or `MyTasks`).
 2. Generate an **App Password** in your WebDAV provider's security settings (do **not** use your account's main login password).
@@ -27,10 +27,10 @@ DoLaToDo is local-first, so AI tools talk to your tasks through your own **WebDA
    - **Server URL**: e.g. `https://dav.jianguoyun.com/dav/Todo`
    - **Username**: your WebDAV login email / username
    - **Password**: the App Password you just generated
-4. Click **Test Connection**, then **Save & Sync** once so the app creates `MacroHardTodo/data.json` on your drive.
+4. Click **Test Connection**, then **Save & Sync** once so the app creates `DoLaToDo/data.json` on your drive.
 
 > [!IMPORTANT]
-> Make sure **Node.js 20+** is installed on the computer running your AI client (needed for `npx -y macrohard-todo-mcp`). You can check by running `node -v` in your terminal.
+> Make sure **Node.js 20+** is installed on the computer running your AI client (needed for `npx -y dolatodo-mcp`). You can check by running `node -v` in your terminal.
 
 ---
 
@@ -61,9 +61,9 @@ Paste the copied JSON into your client's MCP config file (for example, `.mcp.jso
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -75,14 +75,14 @@ Paste the copied JSON into your client's MCP config file (for example, `.mcp.jso
 }
 ```
 
-Restart or reload your AI client's MCP servers — `macrohard-todo` will launch automatically via `npx` with zero manual installation.
+Restart or reload your AI client's MCP servers — `dolatodo` will launch automatically via `npx` with zero manual installation.
 
 ### Option B: Terminal CLI / Cloud Agent
 
 If you want to run commands from a terminal or a cloud agent (like OpenClaw / Hermes) that uses shell commands:
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 ```
 
 Then paste the environment variables copied from the **CLI / Environment Variables** tab, fill in your App Password, and run `todo tasks --myday`.
@@ -120,7 +120,7 @@ Once connected, just talk to your AI normally:
 | --- | --- | --- |
 | AI reports `CONFIG_MISSING` | WebDAV environment variables aren't set or URL is invalid | Complete Step 1 in the app and verify all three `TODO_WEBDAV_*` variables |
 | AI reports `AUTH_FAILED` | Wrong username/password, or main account password used | Generate and use a dedicated **WebDAV App Password** |
-| AI reports `REMOTE_NOT_FOUND` | WebDAV sync hasn't run in the app yet | Click **Sync Now** once in DoLaToDo to create `MacroHardTodo/data.json` |
+| AI reports `REMOTE_NOT_FOUND` | WebDAV sync hasn't run in the app yet | Click **Sync Now** once in DoLaToDo to create `DoLaToDo/data.json` |
 | Phone / PC hasn't shown AI's new task yet | Normal sync interval hasn't elapsed | Trigger manual sync in the app, or wait for the next auto-sync cycle |
 
 For detailed error codes and advanced MCP / HTTP / CLI options, continue to [**MCP Setup & Full Reference**](mcp-setup.md).

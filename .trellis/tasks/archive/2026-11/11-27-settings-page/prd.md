@@ -54,7 +54,7 @@ Replace the current floating `SettingsDialog` modal with a dedicated full-window
 - **数据**：
   - Fix stuck `（读取中）` bug (`SettingsDialog.tsx:33-37,224`): distinguish loading (`null`) vs resolved path (with one-click copy path) vs unavailable/browser preview (`浏览器本地存储`).
   - Auto-purge completed tasks (`autoPurgeCompletedDays`) and JSON/CSV import & export buttons (preserving existing functionality and status feedback).
-- **关于**：App name, version (`MacroHard Todo 0.1.0`), MIT license, and concise local-first independence note (no Microsoft branding).
+- **关于**：App name, version (`DoLaToDo 0.1.0`), MIT license, and concise local-first independence note (no Microsoft branding).
 
 ## Out of Scope
 

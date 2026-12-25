@@ -8,8 +8,8 @@ import {
 
 describe("Markdown safe AST parser & checklist helper (#8)", () => {
   it("sanitizes URLs with strict scheme allow-list (blocks XSS protocols)", () => {
-    expect(sanitizeMarkdownUrl("https://github.com/lei-ctyh/MacroHardTodo")).toBe(
-      "https://github.com/lei-ctyh/MacroHardTodo",
+    expect(sanitizeMarkdownUrl("https://github.com/wayner6/DoLaToDo")).toBe(
+      "https://github.com/wayner6/DoLaToDo",
     );
     expect(sanitizeMarkdownUrl("http://example.com/a?b=1")).toBe(
       "http://example.com/a?b=1",

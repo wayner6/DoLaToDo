@@ -38,7 +38,7 @@ import {
   type RecurrenceRule,
   type TaskKind,
   type View as TodoView,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import {
   ensureNotificationPermissionWithAlert,

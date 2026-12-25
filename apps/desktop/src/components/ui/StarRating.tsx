@@ -1,4 +1,4 @@
-import type { TaskPriority } from "@macrohard-todo/core";
+import type { TaskPriority } from "@dolatodo/core";
 import { StarFilledIcon, StarOutlineIcon } from "./icons";
 
 interface StarRatingProps {

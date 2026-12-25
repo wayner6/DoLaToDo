@@ -82,7 +82,7 @@ import {
 } from "../domain/views";
 import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
 
-const LS_KEY = "macrohard-todo-db";
+const LS_KEY = "dolatodo-db";
 const DEVICE_KEY = "mht-device-id";
 const UPLOADED_KEY = "mht-uploaded-attachments";
 const ORPHANS_KEY = "mht-orphan-attachments";

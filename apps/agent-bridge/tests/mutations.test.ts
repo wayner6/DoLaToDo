@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_ID, addDaysISO, todayISO, type DB } from "@macrohard-todo/core";
+import { DEFAULT_LIST_ID, addDaysISO, todayISO, type DB } from "@dolatodo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addStep,

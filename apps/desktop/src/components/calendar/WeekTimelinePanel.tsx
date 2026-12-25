@@ -29,7 +29,7 @@ import {
   type MessageKey,
   type Task,
   type WeekStartDay,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import {
   CalendarCheckIcon,

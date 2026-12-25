@@ -25,7 +25,7 @@ import {
   buildAgentEnvSnippet,
   buildAgentMcpSnippet,
   getAgentBridgeReadiness,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";

@@ -20,7 +20,7 @@ import {
   shouldAutoCheckUpdate,
   validateDB,
   viewKey,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   backupRawMobileDbFile,
   listMobileBackups,

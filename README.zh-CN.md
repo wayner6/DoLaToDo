@@ -99,7 +99,7 @@
 - **WebDAV 改动即同步**：原生支持坚果云、Nextcloud、群晖等任意 WebDAV 服务，修改待办后自动即时触发同步；采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试，支持可选 **MHT1 端到端加密**（只加密任务数据，附件以明文上传）与移动端后台定时同步。
 - **内置加速源 & 自动更新**：应用内检查更新时自动选用最快的下载源并强制校验 SHA-256 指纹；Windows 端支持后台静默更新并自动重启。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码只读授权，支持多清单预览勾选与重复导入自动去重。
-- **AI Agent 桥接（CLI / MCP）**：通过 `npx -y macrohard-todo-mcp` 或 `todo` CLI 经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；详细教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
+- **AI Agent 桥接（CLI / MCP）**：通过 `npx -y dolatodo-mcp` 或 `todo` CLI 经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；详细教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
 
 ---
 
@@ -130,9 +130,9 @@
 
 | 平台 | 默认数据目录 |
 | --- | --- |
-| **Windows** | `%APPDATA%\com.macrohardtodo.app\` |
-| **macOS** | `~/Library/Application Support/com.macrohardtodo.app/` |
-| **Linux** | `~/.local/share/com.macrohardtodo.app/` |
+| **Windows** | `%APPDATA%\com.dolatodo.app\` |
+| **macOS** | `~/Library/Application Support/com.dolatodo.app/` |
+| **Linux** | `~/.local/share/com.dolatodo.app/` |
 
 目录内容：
 - `todo-data.json`：主数据文件
@@ -150,7 +150,7 @@
    - **地址**：`https://dav.jianguoyun.com/dav/MyTasks`
    - **用户名**：坚果云登录邮箱
    - **密码**：上一步生成的应用密码
-4. 点击 **「测试连接」** 通过后点击 **「保存并同步」**（同步时会自动创建 `MacroHardTodo/data.json`，此后任意改动均会自动即时同步）。
+4. 点击 **「测试连接」** 通过后点击 **「保存并同步」**（同步时会自动创建 `DoLaToDo/data.json`，此后任意改动均会自动即时同步）。
 
 ---
 
@@ -178,7 +178,7 @@
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -194,7 +194,7 @@
 <summary>独立 <code>todo</code> CLI 命令行快速上手</summary>
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'
@@ -261,19 +261,19 @@ DoLaToDo/
 ├── tsconfig.base.json           跨包共享 TypeScript 严格基线配置
 ├── vitest.config.ts             Vitest projects 统一编排 core / desktop / assets / agent-bridge
 ├── packages/
-│   ├── core/                    @macrohard-todo/core — 跨端纯 TS 领域内核
+│   ├── core/                    @dolatodo/core — 跨端纯 TS 领域内核
 │   │   ├── src/{domain,store,sync,theme,i18n}/
 │   │   └── tests/               核心单元测试
 │   └── assets/                  应用主 Logo（logo.png）与双源壁纸 backgrounds/{desktop,mobile,exports}
 ├── apps/
-│   ├── desktop/                 @macrohard-todo/desktop — Tauri v2 + React 18 + Vite
+│   ├── desktop/                 @dolatodo/desktop — Tauri v2 + React 18 + Vite
 │   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
 │   │   ├── tests/               桌面端 Store 单元测试
 │   │   └── src-tauri/           Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、托盘、角标、自动更新）
-│   ├── mobile/                  @macrohard-todo/mobile — Expo SDK 58 + React 19（Android & iOS）
+│   ├── mobile/                  @dolatodo/mobile — Expo SDK 58 + React 19（Android & iOS）
 │   │   ├── app/                 Expo Router 文件路由页面
 │   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
-│   └── agent-bridge/            macrohard-todo-mcp — CLI（todo）与 MCP 服务器（macrohard-todo-mcp / todo-mcp）
+│   └── agent-bridge/            dolatodo-mcp — CLI（todo）与 MCP 服务器（dolatodo-mcp / todo-mcp）
 │       ├── src/                 WebDAV 传输、待办变更、提醒调度、CLI 与 MCP 实现
 │       └── tests/               Agent Bridge 单元测试
 ├── tests/                       跨包背景资产管道测试

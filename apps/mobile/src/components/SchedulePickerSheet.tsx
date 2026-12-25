@@ -31,7 +31,7 @@ import {
   type TaskKind,
   type TaskScheduleFields,
   type WeekStartsOnSetting,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { getLunarDayLabel } from "../utils/lunar";

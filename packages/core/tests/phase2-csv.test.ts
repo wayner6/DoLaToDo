@@ -9,7 +9,7 @@ import {
   tasksToCsv,
   type DB,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const at = new Date(2027, 0, 5, 8, 30).getTime();
 

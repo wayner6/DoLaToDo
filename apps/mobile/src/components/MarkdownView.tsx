@@ -14,7 +14,7 @@ import {
   parseMarkdown,
   type MarkdownBlock,
   type MarkdownInline,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { usePalette } from "../theme/colors";
 
 type Palette = ReturnType<typeof usePalette>;

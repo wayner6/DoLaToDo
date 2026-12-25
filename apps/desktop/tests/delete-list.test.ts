@@ -6,7 +6,7 @@ vi.mock("../src/adapter/api", () => ({
   },
 }));
 
-import { DEFAULT_LIST_ID, createDB, createTask } from "@macrohard-todo/core";
+import { DEFAULT_LIST_ID, createDB, createTask } from "@dolatodo/core";
 import { useStore } from "../src/store/useStore";
 
 describe("deleteList", () => {

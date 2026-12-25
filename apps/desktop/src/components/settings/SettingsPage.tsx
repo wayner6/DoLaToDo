@@ -34,7 +34,7 @@ import {
   type ToggleableSmartViewId,
   type UiDensity,
   type WeekStartsOnSetting,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
 import { assetUrl } from "../../theme/themes";

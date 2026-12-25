@@ -2,8 +2,8 @@
 
 ## Ordered Checklist
 
-1. [ ] 清理 `apps/mobile/package.json` 中的 `"macrohard-todo": "file:../.."` 并更新 `apps/mobile/package-lock.json`。
-2. [ ] 更新根 `package.json`（`workspaces` 与 `agent:*` 脚本）和 `apps/agent-bridge/package.json`（包名改为 `@macrohard-todo/agent-bridge`），刷新根 `package-lock.json`。
+1. [ ] 清理 `apps/mobile/package.json` 中的 `"dolatodo": "file:../.."` 并更新 `apps/mobile/package-lock.json`。
+2. [ ] 更新根 `package.json`（`workspaces` 与 `agent:*` 脚本）和 `apps/agent-bridge/package.json`（包名改为 `@dolatodo/agent-bridge`），刷新根 `package-lock.json`。
 3. [ ] 更新 `.github/workflows/ci.yml` 增加 `agent-bridge` job；更新 `scripts/bump-version.mjs` 纳入 `apps/agent-bridge/package.json`。
 4. [ ] 使用 `git mv` 将 14 个 `packages/assets/backgrounds/*.svg` 移动到 `packages/assets/backgrounds/desktop/`。
 5. [ ] 在 `apps/desktop/vite.config.ts` 实现 `desktopAssetsPlugin()`（`publicDir: false`），并更新 `tests/backgrounds.test.ts` 的桌面 SVG 路径校验。

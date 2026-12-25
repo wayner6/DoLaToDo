@@ -5,7 +5,7 @@ import {
   type DB,
   type SyncTransport,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { describe, expect, it } from "vitest";
 import { HELP_TEXT, runCli } from "../src/cli";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "../src/errors";

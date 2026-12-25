@@ -620,7 +620,7 @@ pub async fn download_update_asset(
         .to_string());
     }
 
-    let updates_dir: PathBuf = std::env::temp_dir().join("macrohard-todo-updates");
+    let updates_dir: PathBuf = std::env::temp_dir().join("dolatodo-updates");
     fs::create_dir_all(&updates_dir).map_err(|e| {
         format!(
             "{}: {e}",
@@ -989,8 +989,8 @@ mod tests {
     #[test]
     fn sanitizes_asset_filenames() {
         assert_eq!(
-            sanitize_asset_name("MacroHard.Todo_0.3.0_x64-setup.exe").unwrap(),
-            "MacroHard.Todo_0.3.0_x64-setup.exe"
+            sanitize_asset_name("DoLaToDo_0.3.0_x64-setup.exe").unwrap(),
+            "DoLaToDo_0.3.0_x64-setup.exe"
         );
         assert!(sanitize_asset_name("../evil.exe").is_err());
         assert!(sanitize_asset_name("sub/app.exe").is_err());
@@ -1007,11 +1007,11 @@ mod tests {
             "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
         );
         let sums = format!(
-            "# sha256\n{digest}  MacroHard.Todo_0.3.0_x64-setup.exe\n{} *other.zip\n",
+            "# sha256\n{digest}  DoLaToDo_0.3.0_x64-setup.exe\n{} *other.zip\n",
             "A".repeat(64)
         );
         assert_eq!(
-            parse_sha256_for_asset(&sums, "MacroHard.Todo_0.3.0_x64-setup.exe").as_deref(),
+            parse_sha256_for_asset(&sums, "DoLaToDo_0.3.0_x64-setup.exe").as_deref(),
             Some(digest.as_str())
         );
         assert_eq!(

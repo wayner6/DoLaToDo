@@ -11,7 +11,7 @@ import {
   type ReleaseAsset,
   type ReleaseInfo,
   type RuntimePlatform,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { api } from "../adapter/api";
 
 export const DESKTOP_APP_VERSION =

@@ -7,7 +7,7 @@ import {
   todayISO,
   type DB,
   type PlatformAdapter,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const content = (db: DB) =>
   db.tasks

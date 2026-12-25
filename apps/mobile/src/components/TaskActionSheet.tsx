@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react-native";
-import { addDaysISO, isEventTask, todayISO, type Task } from "@macrohard-todo/core";
+import { addDaysISO, isEventTask, todayISO, type Task } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { ActionSheet, type ActionSheetItem } from "./ActionSheet";

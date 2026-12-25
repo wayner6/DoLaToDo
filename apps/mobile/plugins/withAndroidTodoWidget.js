@@ -3,7 +3,7 @@ const path = require("node:path");
 const { withAndroidManifest, withDangerousMod } = require("expo/config-plugins");
 
 const SOURCE_ROOT = path.join(__dirname, "android-widget");
-const PACKAGE_IMPORT = "import com.macrohardtodo.app.widget.TodoWidgetPackage";
+const PACKAGE_IMPORT = "import com.dolatodo.app.widget.TodoWidgetPackage";
 const PACKAGE_ADD = "add(TodoWidgetPackage())";
 
 const WIDGETS = [
@@ -135,7 +135,7 @@ function withAndroidTodoWidget(config) {
           mainDir,
           "java",
           "com",
-          "macrohardtodo",
+          "dolatodo",
           "app",
           "MainApplication.kt",
         ),

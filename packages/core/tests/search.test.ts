@@ -6,7 +6,7 @@ import {
   globalSearch,
   matchesQuery,
   normalizeQuery,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 describe("search", () => {
   it("normalizeQuery trims surrounding whitespace and lowercases ASCII", () => {

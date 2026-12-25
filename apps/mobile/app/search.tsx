@@ -23,7 +23,7 @@ import {
   todayISO,
   tomorrowISO,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { DatePickerSheet } from "../src/components/DatePickerSheet";
 import { GlassCanvas } from "../src/components/GlassCanvas";
 import { MoveToListSheet } from "../src/components/MoveToListSheet";

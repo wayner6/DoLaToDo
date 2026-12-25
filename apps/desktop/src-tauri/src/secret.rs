@@ -1,7 +1,7 @@
 use crate::msg;
 use keyring::Entry;
 
-const SERVICE: &str = "MacroHardTodo";
+const SERVICE: &str = "DoLaToDo";
 
 #[tauri::command]
 pub fn secret_set(key: String, value: String) -> Result<(), String> {

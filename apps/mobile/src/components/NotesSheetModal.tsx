@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { toggleMarkdownCheckbox } from "@macrohard-todo/core";
+import { toggleMarkdownCheckbox } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { MarkdownView } from "./MarkdownView";

@@ -2,7 +2,7 @@
 
 ## Goal
 
-使用用户提供的最终版矢量图（`C:\Users\zhanglei\Downloads\gemini-svg.svg`，深蓝短臂 + 亮蓝渐变长臂 + 折痕阴影的锐角折带对勾）完全按原样替换 MacroHard Todo 全端 Logo 与应用图标（共享资产、桌面端 Tauri 全套图标、移动端 Expo 图标与启动图）。
+使用用户提供的最终版矢量图（`C:\Users\zhanglei\Downloads\gemini-svg.svg`，深蓝短臂 + 亮蓝渐变长臂 + 折痕阴影的锐角折带对勾）完全按原样替换 DoLaToDo 全端 Logo 与应用图标（共享资产、桌面端 Tauri 全套图标、移动端 Expo 图标与启动图）。
 
 ## Confirmed Facts & Constraints
 

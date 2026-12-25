@@ -16,7 +16,7 @@ import {
   type Task,
   type TaskGroup,
   type TaskList,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { mutateRemote, readRemote } from "./agent";
 import type { ParsedCli, CliFlags } from "./cli-args";
 import {

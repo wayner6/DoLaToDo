@@ -6,8 +6,8 @@
 
 1. **Workspace & Package Naming Boundary**
    - 根 `package.json` `workspaces` 改为 `["packages/core", "apps/desktop", "apps/agent-bridge"]`，不再用 `packages/*` 扫入非 npm 包的 `packages/assets`。
-   - 四大包名统一为 `@macrohard-todo/{core,desktop,mobile,agent-bridge}`；根 `agent:*` 脚本统一使用 `npm --workspace @macrohard-todo/agent-bridge ...`。
-   - `apps/mobile` 继续保持独立 `node_modules` 与 `package-lock.json`，移除 `"macrohard-todo": "file:../.."` 异常自引用。
+   - 四大包名统一为 `@dolatodo/{core,desktop,mobile,agent-bridge}`；根 `agent:*` 脚本统一使用 `npm --workspace @dolatodo/agent-bridge ...`。
+   - `apps/mobile` 继续保持独立 `node_modules` 与 `package-lock.json`，移除 `"dolatodo": "file:../.."` 异常自引用。
 
 2. **Asset Pipeline Boundary**
    - `packages/assets/logo.png` 保持原路径（兼容 `README.md`、`README.zh-CN.md`、`apps/mobile/src/theme/backgrounds.ts`）。

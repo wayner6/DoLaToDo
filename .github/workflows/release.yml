@@ -217,7 +217,7 @@ jobs:
         run: |
           $ver = "${{ needs.create-release.outputs.version }}"
           $tag = "${{ needs.create-release.outputs.tag }}"
-          $exe = "apps/desktop/src-tauri/target/release/macrohard-todo.exe"
+          $exe = "apps/desktop/src-tauri/target/release/dolatodo.exe"
           $zip = "DoLaToDo_${ver}_windows_x64_portable.zip"
           Compress-Archive -Path $exe -DestinationPath $zip -Force
           gh release upload $tag $zip -R "${{ github.repository }}" --clobber
@@ -329,7 +329,7 @@ jobs:
           gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
 
   publish-npm:
-    name: Publish npm (macrohard-todo-mcp)
+    name: Publish npm (dolatodo-mcp)
     needs: create-release
     runs-on: ubuntu-latest
     permissions:
@@ -358,7 +358,7 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           cache: npm
 
-      - name: Install, verify, and publish macrohard-todo-mcp
+      - name: Install, verify, and publish dolatodo-mcp
         if: steps.check.outputs.enabled == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -368,10 +368,10 @@ jobs:
           npm run agent:test
           npm run agent:build
           PKG_VER=$(node -p "require('./apps/agent-bridge/package.json').version")
-          if npm view "macrohard-todo-mcp@${PKG_VER}" version >/dev/null 2>&1; then
-            echo "macrohard-todo-mcp@${PKG_VER} is already published; skipping."
+          if npm view "dolatodo-mcp@${PKG_VER}" version >/dev/null 2>&1; then
+            echo "dolatodo-mcp@${PKG_VER} is already published; skipping."
           else
-            npm --workspace macrohard-todo-mcp publish --provenance --access public
+            npm --workspace dolatodo-mcp publish --provenance --access public
           fi
 
   checksums:

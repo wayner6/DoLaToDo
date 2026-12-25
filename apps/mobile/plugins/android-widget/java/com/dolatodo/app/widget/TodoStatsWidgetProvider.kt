@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -13,8 +13,8 @@ import android.graphics.RectF
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
-import com.macrohardtodo.app.MainActivity
-import com.macrohardtodo.app.R
+import com.dolatodo.app.MainActivity
+import com.dolatodo.app.R
 
 /** 「近 30 天完成统计」组件：数字 + 原生绘制柱状图。 */
 class TodoStatsWidgetProvider : AppWidgetProvider() {
@@ -140,7 +140,7 @@ class TodoStatsWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("macrohardtodo://"),
+                Uri.parse("dolatodo://"),
                 context,
                 MainActivity::class.java,
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

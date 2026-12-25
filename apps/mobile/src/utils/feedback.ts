@@ -5,7 +5,7 @@ import {
   formatLogError,
   type FeedbackEvent,
   type Settings,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const log = createLogger("mobile.feedback");
 

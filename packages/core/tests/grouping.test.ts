@@ -9,8 +9,8 @@ import {
   type Task,
   type TaskGroup,
   type TaskList,
-} from "@macrohard-todo/core";
-import { addDaysISO, isoToDate, todayISO } from "@macrohard-todo/core";
+} from "@dolatodo/core";
+import { addDaysISO, isoToDate, todayISO } from "@dolatodo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
@@ -25,7 +25,7 @@ import {
   smartCounts,
   tasksForView,
   type View,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const now = 1_700_000_000_000;
 

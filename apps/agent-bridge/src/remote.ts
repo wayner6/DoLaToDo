@@ -4,7 +4,7 @@ import {
   resolveDataUrl,
   type DB,
   type SyncTransport,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import type { BridgeConfig } from "./config";
 import {
   BridgeError,

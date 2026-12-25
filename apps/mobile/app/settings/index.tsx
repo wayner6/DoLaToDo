@@ -64,7 +64,7 @@ import {
   type StartupViewMode,
   type ToggleableSmartViewId,
   type UiDensity,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { ActionSheet } from "../../src/components/ActionSheet";
 import { GlassCanvas } from "../../src/components/GlassCanvas";
 import { useI18n } from "../../src/hooks/useI18n";

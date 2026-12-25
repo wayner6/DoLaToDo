@@ -27,48 +27,48 @@ import {
 
 const SAMPLE_ASSETS: ReleaseAsset[] = [
   {
-    name: "MacroHard-Todo_0.3.0_android.apk",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard-Todo_0.3.0_android.apk",
+    name: "DoLaToDo_0.3.0_android.apk",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_android.apk",
     size: 45_000_000,
   },
   {
-    name: "MacroHard-Todo_0.3.0_ios_unsigned.ipa",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard-Todo_0.3.0_ios_unsigned.ipa",
+    name: "DoLaToDo_0.3.0_ios_unsigned.ipa",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_ios_unsigned.ipa",
     size: 28_000_000,
   },
   {
-    name: "MacroHard-Todo_0.3.0_windows_x64_portable.zip",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard-Todo_0.3.0_windows_x64_portable.zip",
+    name: "DoLaToDo_0.3.0_windows_x64_portable.zip",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_windows_x64_portable.zip",
     size: 5_200_000,
   },
   {
-    name: "MacroHard.Todo_0.3.0_aarch64.dmg",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard.Todo_0.3.0_aarch64.dmg",
+    name: "DoLaToDo_0.3.0_aarch64.dmg",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_aarch64.dmg",
     size: 7_500_000,
   },
   {
-    name: "MacroHard.Todo_0.3.0_x64.dmg",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard.Todo_0.3.0_x64.dmg",
+    name: "DoLaToDo_0.3.0_x64.dmg",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_x64.dmg",
     size: 8_100_000,
   },
   {
-    name: "MacroHard.Todo_0.3.0_amd64.AppImage",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard.Todo_0.3.0_amd64.AppImage",
+    name: "DoLaToDo_0.3.0_amd64.AppImage",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_amd64.AppImage",
     size: 72_000_000,
   },
   {
-    name: "MacroHard.Todo_0.3.0_amd64.deb",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard.Todo_0.3.0_amd64.deb",
+    name: "DoLaToDo_0.3.0_amd64.deb",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_amd64.deb",
     size: 6_900_000,
   },
   {
-    name: "MacroHard.Todo_0.3.0_x64-setup.exe",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard.Todo_0.3.0_x64-setup.exe",
+    name: "DoLaToDo_0.3.0_x64-setup.exe",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_x64-setup.exe",
     size: 4_800_000,
   },
   {
     name: "SHA256SUMS.txt",
-    downloadUrl: "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/SHA256SUMS.txt",
+    downloadUrl: "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/SHA256SUMS.txt",
     size: 980,
   },
 ];
@@ -104,8 +104,8 @@ describe("updater core", () => {
 
     const parsed = parseGitHubRelease({
       tag_name: "v0.3.0",
-      name: "MacroHard Todo v0.3.0",
-      html_url: "https://github.com/lei-ctyh/MacroHardTodo/releases/tag/v0.3.0",
+      name: "DoLaToDo v0.3.0",
+      html_url: "https://github.com/wayner6/DoLaToDo/releases/tag/v0.3.0",
       published_at: "2026-12-08T00:00:00Z",
       body: "## 本次更新\n\n- 新增桌面小组件\n\n## 安装包说明\n\n- Windows",
       prerelease: false,
@@ -113,9 +113,9 @@ describe("updater core", () => {
         null,
         { name: "bad.exe", browser_download_url: "http://insecure.example/a", size: 1 },
         {
-          name: "MacroHard.Todo_0.3.0_x64-setup.exe",
+          name: "DoLaToDo_0.3.0_x64-setup.exe",
           browser_download_url:
-            "https://github.com/lei-ctyh/MacroHardTodo/releases/download/v0.3.0/MacroHard.Todo_0.3.0_x64-setup.exe",
+            "https://github.com/wayner6/DoLaToDo/releases/download/v0.3.0/DoLaToDo_0.3.0_x64-setup.exe",
           size: 4800000,
         },
       ],
@@ -139,44 +139,44 @@ describe("updater core", () => {
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "windows", arch: "x64", installKind: "installer" })
         .recommended?.name,
-    ).toBe("MacroHard.Todo_0.3.0_x64-setup.exe");
+    ).toBe("DoLaToDo_0.3.0_x64-setup.exe");
 
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "windows", arch: "x64", installKind: "portable" })
         .recommended?.name,
-    ).toBe("MacroHard-Todo_0.3.0_windows_x64_portable.zip");
+    ).toBe("DoLaToDo_0.3.0_windows_x64_portable.zip");
 
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "macos", arch: "arm64", installKind: "dmg" })
         .recommended?.name,
-    ).toBe("MacroHard.Todo_0.3.0_aarch64.dmg");
+    ).toBe("DoLaToDo_0.3.0_aarch64.dmg");
 
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "macos", arch: "x64", installKind: "dmg" })
         .recommended?.name,
-    ).toBe("MacroHard.Todo_0.3.0_x64.dmg");
+    ).toBe("DoLaToDo_0.3.0_x64.dmg");
 
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "linux", arch: "x64", installKind: "appimage" })
         .recommended?.name,
-    ).toBe("MacroHard.Todo_0.3.0_amd64.AppImage");
+    ).toBe("DoLaToDo_0.3.0_amd64.AppImage");
 
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "linux", arch: "x64", installKind: "deb" })
         .recommended?.name,
-    ).toBe("MacroHard.Todo_0.3.0_amd64.deb");
+    ).toBe("DoLaToDo_0.3.0_amd64.deb");
 
     expect(
       selectReleaseAsset(SAMPLE_ASSETS, { os: "android", arch: "arm64", installKind: "apk" })
         .recommended?.name,
-    ).toBe("MacroHard-Todo_0.3.0_android.apk");
+    ).toBe("DoLaToDo_0.3.0_android.apk");
 
     const ios = selectReleaseAsset(SAMPLE_ASSETS, {
       os: "ios",
       arch: "arm64",
       installKind: "ipa",
     });
-    expect(ios.recommended?.name).toBe("MacroHard-Todo_0.3.0_ios_unsigned.ipa");
+    expect(ios.recommended?.name).toBe("DoLaToDo_0.3.0_ios_unsigned.ipa");
     expect(ios.checksums?.name).toBe("SHA256SUMS.txt");
   });
 
@@ -184,10 +184,10 @@ describe("updater core", () => {
     const hashA = "a".repeat(64);
     const hashB = "B".repeat(64);
     const sums = parseSha256Sums(
-      `# comment\n${hashA}  MacroHard.Todo_0.3.0_x64-setup.exe\n${hashB} *MacroHard-Todo_0.3.0_android.apk\ninvalid line\n`,
+      `# comment\n${hashA}  DoLaToDo_0.3.0_x64-setup.exe\n${hashB} *DoLaToDo_0.3.0_android.apk\ninvalid line\n`,
     );
-    expect(sums.get("MacroHard.Todo_0.3.0_x64-setup.exe")).toBe(hashA);
-    expect(sums.get("MacroHard-Todo_0.3.0_android.apk")).toBe("b".repeat(64));
+    expect(sums.get("DoLaToDo_0.3.0_x64-setup.exe")).toBe(hashA);
+    expect(sums.get("DoLaToDo_0.3.0_android.apk")).toBe("b".repeat(64));
     expect(sums.size).toBe(2);
   });
 

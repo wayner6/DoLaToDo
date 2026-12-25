@@ -1,6 +1,6 @@
 # Logging & Observability Specification
 
-> Executable logging contract shared across `@macrohard-todo/core`, Desktop (WebView + Rust/Tauri), Mobile (Expo/RN), and Agent Bridge (`macrohard-todo-mcp`).
+> Executable logging contract shared across `@dolatodo/core`, Desktop (WebView + Rust/Tauri), Mobile (Expo/RN), and Agent Bridge (`dolatodo-mcp`).
 
 ---
 
@@ -97,14 +97,14 @@ export function createBridgeLogger(scope: string): Logger;
 
 ### Persistence, Rotation & Platform Routing
 - **Desktop (Tauri)**:
-  - Active file: `<app_data_dir>/logs/app.log` (Windows: `%APPDATA%\com.macrohardtodo.app\logs\app.log`; macOS: `~/Library/Application Support/com.macrohardtodo.app/logs/app.log`; Linux: `~/.local/share/com.macrohardtodo.app/logs/app.log`).
+  - Active file: `<app_data_dir>/logs/app.log` (Windows: `%APPDATA%\com.dolatodo.app\logs\app.log`; macOS: `~/Library/Application Support/com.dolatodo.app/logs/app.log`; Linux: `~/.local/share/com.dolatodo.app/logs/app.log`).
   - Rotation: thread-safe (`Mutex`) size rotation at **512 KB** (`app.log` → `app.log.1`), retaining at most 2 files (~1 MB ceiling). Never truncate-to-zero and discard recent diagnostics.
   - WebView bootstrap (`initDesktopLogger` in `apps/desktop/src/main.tsx`) forwards `warn`/`error` to `api.logWrite` and attaches global `window` `error` & `unhandledrejection` handlers.
 - **Agent Bridge (CLI & MCP)**:
   - **MUST write strictly to `stderr`**, never `stdout`. MCP stdio transport owns `stdout` for JSON-RPC frames; a single stray log line on `stdout` breaks MCP clients.
   - Env vars: `TODO_LOG_LEVEL=debug|info|warn|error|silent` (highest priority), `TODO_DEBUG=1|true` (sets `debug`), default `warn`.
 - **Mobile**:
-  - Uses `@macrohard-todo/core` `createLogger(...)` writing to console/logcat (`adb logcat` inspection).
+  - Uses `@dolatodo/core` `createLogger(...)` writing to console/logcat (`adb logcat` inspection).
 
 ---
 
@@ -154,7 +154,7 @@ await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch(() => {});
 
 ### Correct
 ```ts
-import { createLogger, formatLogError } from "@macrohard-todo/core";
+import { createLogger, formatLogError } from "@dolatodo/core";
 
 const log = createLogger("mobile.storage");
 await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch((err) => {

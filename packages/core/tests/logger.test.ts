@@ -12,7 +12,7 @@ import {
   setLogLevel,
   setLogSink,
   type LogEntry,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 describe("core structured logger", () => {
   beforeEach(() => {

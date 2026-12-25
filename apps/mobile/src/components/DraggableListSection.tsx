@@ -22,7 +22,7 @@ import {
   type ListSection,
   type TaskGroup,
   type TaskList,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { GroupIcon } from "./GroupIcon";

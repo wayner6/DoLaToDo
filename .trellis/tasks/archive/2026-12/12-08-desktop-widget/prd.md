@@ -111,7 +111,7 @@ Provide an optional, lightweight floating desktop widget window on PC (Windows /
 ## R9. 移动端桌面小组件（P1，分平台推进）
 
 - **R9.1 数据桥**：移动端把「今日任务 / 我的一天 / 完成统计」快照写入平台共享存储（Android `SharedPreferences` / iOS App Group），JS 侧沿用 `widgetSnapshot.ts` 的纯函数生成快照，原生组件只读渲染。
-- **R9.2 Android**：首个交付「我的一天」任务组件（可缩放的 2×2 / 4×2，展示前 5 条今日任务，点击行通过 `macrohardtodo://task/<id>` 打开任务详情）；后续可扩展快速添加 / 完成统计组件。
+- **R9.2 Android**：首个交付「我的一天」任务组件（可缩放的 2×2 / 4×2，展示前 5 条今日任务，点击行通过 `dolatodo://task/<id>` 打开任务详情）；后续可扩展快速添加 / 完成统计组件。
 - **R9.3 iOS**：WidgetKit（小/中/大），App Group 共享快照；需 macOS + Xcode 构建，Windows 环境只能写代码不能验证。
 - **R9.4 环境约束**：当前开发机无 Android SDK、无 `ios/` 原生工程，移动端实现后需在具备环境的机器上构建与真机验收。
 - **R9.5 Android 任务类补齐（P0）**：

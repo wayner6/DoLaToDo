@@ -34,7 +34,7 @@ export default defineConfig({
   test: {
     projects: [
       {
-        resolve: { alias: { "@macrohard-todo/core": coreSrc } },
+        resolve: { alias: { "@dolatodo/core": coreSrc } },
         test: {
           name: "core",
           environment: "node",
@@ -42,7 +42,7 @@ export default defineConfig({
         },
       },
       {
-        resolve: { alias: { "@macrohard-todo/core": coreSrc } },
+        resolve: { alias: { "@dolatodo/core": coreSrc } },
         test: {
           name: "desktop",
           environment: "node",
@@ -50,7 +50,7 @@ export default defineConfig({
         },
       },
       {
-        resolve: { alias: { "@macrohard-todo/core": coreSrc } },
+        resolve: { alias: { "@dolatodo/core": coreSrc } },
         test: {
           name: "assets",
           environment: "node",

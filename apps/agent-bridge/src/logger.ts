@@ -4,7 +4,7 @@ import {
   formatLogLine,
   parseLogLevel,
   type LogLevel,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 export type StderrWriter = (line: string) => void;
 

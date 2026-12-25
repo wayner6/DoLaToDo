@@ -34,8 +34,8 @@ packages/assets/
 
 ## 4. Package / Workspace / CI / Bump Alignment
 
-- `package.json`：`workspaces: ["packages/core", "apps/desktop", "apps/agent-bridge"]`；`agent:build` / `agent:test` / `agent:typecheck` 改用 `npm --workspace @macrohard-todo/agent-bridge ...`。
-- `apps/agent-bridge/package.json`：`name: "@macrohard-todo/agent-bridge"`。
-- `apps/mobile/package.json`：移除 `"macrohard-todo": "file:../.."`，并用 `npm --prefix apps/mobile install --package-lock-only`（或 clean lock update）同步 `apps/mobile/package-lock.json`。
+- `package.json`：`workspaces: ["packages/core", "apps/desktop", "apps/agent-bridge"]`；`agent:build` / `agent:test` / `agent:typecheck` 改用 `npm --workspace @dolatodo/agent-bridge ...`。
+- `apps/agent-bridge/package.json`：`name: "@dolatodo/agent-bridge"`。
+- `apps/mobile/package.json`：移除 `"dolatodo": "file:../.."`，并用 `npm --prefix apps/mobile install --package-lock-only`（或 clean lock update）同步 `apps/mobile/package-lock.json`。
 - `.github/workflows/ci.yml`：新增 `agent-bridge` job（或并在 `frontend` job 后运行 `agent:typecheck`、`agent:test`、`agent:build`）；独立 job 可与 desktop/mobile 并行执行、报错定位更清晰。
 - `scripts/bump-version.mjs`：`jsonTargets` 增补 `"apps/agent-bridge/package.json"`。

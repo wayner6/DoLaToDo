@@ -79,7 +79,7 @@ import {
   type Task,
   type TaskKind,
   type View as TodoView,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { CalendarPanel } from "../../src/components/CalendarPanel";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";

@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import android.content.Context
 import android.util.Log
@@ -41,11 +41,11 @@ data class WidgetSnapshot(
 )
 
 /**
- * 读取 JS 侧写入的 `files/macrohard-todo/widget-snapshot.json`。
+ * 读取 JS 侧写入的 `files/dolatodo/widget-snapshot.json`。
  * 小组件与主应用同进程，可直接访问应用私有目录，无需额外 SharedPreferences 桥。
  */
 object WidgetSnapshotStore {
-    private const val RELATIVE_PATH = "macrohard-todo/widget-snapshot.json"
+    private const val RELATIVE_PATH = "dolatodo/widget-snapshot.json"
 
     fun read(context: Context): WidgetSnapshot? {
         val file = File(context.filesDir, RELATIVE_PATH)

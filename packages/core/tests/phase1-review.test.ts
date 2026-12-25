@@ -270,7 +270,7 @@ describe("Phase 1 review fixes (1..6)", () => {
         corruptPath: "/mem/todo-data.corrupt-1.json",
       }),
       kvInit: {
-        "macrohard-todo-db": JSON.stringify({ savedAt: Date.now(), db: cacheDb }),
+        "dolatodo-db": JSON.stringify({ savedAt: Date.now(), db: cacheDb }),
       },
     });
 
@@ -287,7 +287,7 @@ describe("Phase 1 review fixes (1..6)", () => {
       .sort();
     expect(titles).toEqual(["From backup", "Unsaved in KV cache"]);
     expect(mock.saved.length).toBe(1);
-    expect(mock.kv.get("macrohard-todo-db")).toBe("");
+    expect(mock.kv.get("dolatodo-db")).toBe("");
   });
 
   it.each([

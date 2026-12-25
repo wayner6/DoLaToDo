@@ -6,8 +6,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "paths": {
-      "@macrohard-todo/core": ["../../packages/core/src/index.ts"],
-      "@macrohard-todo/core/*": ["../../packages/core/src/*"]
+      "@dolatodo/core": ["../../packages/core/src/index.ts"],
+      "@dolatodo/core/*": ["../../packages/core/src/*"]
     }
   },
   "include": ["src", "tests", "../../packages/core/src"],

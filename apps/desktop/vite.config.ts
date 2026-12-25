@@ -42,7 +42,7 @@ function desktopAssetsMiddleware(
 function desktopAssetsPlugin(): Plugin {
   let outDir = resolve(__dirname, "dist");
   return {
-    name: "macrohard-desktop-assets",
+    name: "dolatodo-desktop-assets",
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
     },
@@ -72,7 +72,7 @@ export default defineConfig({
   publicDir: false,
   resolve: {
     alias: {
-      "@macrohard-todo/core": resolve(__dirname, "../../packages/core/src"),
+      "@dolatodo/core": resolve(__dirname, "../../packages/core/src"),
     },
   },
   define: {

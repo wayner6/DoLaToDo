@@ -75,7 +75,7 @@
       "ai.kicker": "MCP & CLI",
       "ai.title": "One command to connect, auto-synced everywhere",
       "ai.subtitle":
-        "Run <code>npx -y macrohard-todo-mcp</code> against your WebDAV folder. Ask your coding agent to add or break down tasks while desktop and phone stay in sync.",
+        "Run <code>npx -y dolatodo-mcp</code> against your WebDAV folder. Ask your coding agent to add or break down tasks while desktop and phone stay in sync.",
       "ai.point1": "Supports stdio & HTTP MCP modes plus a standalone <code>todo</code> CLI",
       "ai.point2": "Deleting tasks or creating lists/groups asks for confirmation first",
       "ai.point3": "Copy a redacted config snippet right from app Settings",
@@ -193,7 +193,7 @@
       "ai.kicker": "MCP & CLI",
       "ai.title": "一行命令接入，双端自动同步",
       "ai.subtitle":
-        "通过 <code>npx -y macrohard-todo-mcp</code> 读写同一份 WebDAV 数据，写代码时顺口让 AI 记下待办、拆解子步骤，电脑和手机随即同步更新。",
+        "通过 <code>npx -y dolatodo-mcp</code> 读写同一份 WebDAV 数据，写代码时顺口让 AI 记下待办、拆解子步骤，电脑和手机随即同步更新。",
       "ai.point1": "支持 stdio 与 HTTP 两种 MCP 模式，附带独立 <code>todo</code> 命令行",
       "ai.point2": "删任务、新建列表或分组都会先确认，避免 AI 误操作",
       "ai.point3": "应用设置内直接生成脱敏配置，复制贴上就能用",
@@ -241,9 +241,9 @@
   const CODE_SNIPPETS = {
     mcp: `{
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -254,7 +254,7 @@
   }
 }`,
     cli: `# Install globally (registers \`todo\` and \`todo-mcp\`)
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'

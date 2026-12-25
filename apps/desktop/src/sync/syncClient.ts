@@ -3,7 +3,7 @@ import {
   type DB,
   type SyncConfig,
   type SyncOutcome,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { tauriAdapter } from "../adapter/tauriAdapter";
 
 export {
@@ -13,7 +13,7 @@ export {
   resolveTestUrl,
   type SyncConfig,
   type SyncOutcome,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 export function doSync(local: DB, cfg: SyncConfig): Promise<SyncOutcome> {
   return doSyncWith(local, cfg, tauriAdapter);

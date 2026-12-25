@@ -7,7 +7,7 @@ import {
   type Locale,
   type MessageKey,
   type TranslateParams,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useStore } from "../store/useStore";
 
 let osLocaleTag: string | null = null;

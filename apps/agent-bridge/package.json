@@ -1,5 +1,5 @@
 {
-  "name": "macrohard-todo-mcp",
+  "name": "dolatodo-mcp",
   "version": "0.8.0",
   "description": "MCP server and CLI for DoLaToDo over WebDAV — let Claude Code, Cursor, and AI agents manage your local-first tasks.",
   "type": "module",
@@ -16,7 +16,7 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
-    "macrohard-todo",
+    "dolatodo",
     "microsoft-todo",
     "todo",
     "tasks",
@@ -27,7 +27,7 @@
     "cli"
   ],
   "bin": {
-    "macrohard-todo-mcp": "./dist/mcp.js",
+    "dolatodo-mcp": "./dist/mcp.js",
     "todo-mcp": "./dist/mcp.js",
     "todo": "./dist/cli.js"
   },
@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@date-fns/tz": "^1.5.0",
-    "@macrohard-todo/core": "*",
+    "@dolatodo/core": "*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "esbuild": "^0.25.0",
     "zod": "^4.6.7"

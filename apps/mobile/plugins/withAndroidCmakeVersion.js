@@ -2,8 +2,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { withDangerousMod } = require("expo/config-plugins");
 
-const MARKER = "# macrohard-todo: cmake-version-long-paths";
-const STAGING_MARKER = "// macrohard-todo: cmake-short-staging";
+const MARKER = "# dolatodo: cmake-version-long-paths";
+const STAGING_MARKER = "// dolatodo: cmake-short-staging";
 const CMAKE_VERSION = "3.31.6";
 const OBJECT_PATH_MAX = "220";
 
@@ -12,7 +12,7 @@ ${STAGING_MARKER}
 // Keep .cxx build dirs short so CMake's hashed object paths stay under MAX_PATH.
 def mhtCxxRoot = System.getProperty("os.name").toLowerCase().contains("windows")
   ? new File("C:/mht-cxx")
-  : new File(System.getProperty("java.io.tmpdir"), "macrohard-todo-cxx")
+  : new File(System.getProperty("java.io.tmpdir"), "dolatodo-cxx")
 subprojects { subproject ->
   ["com.android.library", "com.android.application"].each { pluginId ->
     subproject.plugins.withId(pluginId) {

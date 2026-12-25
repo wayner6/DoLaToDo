@@ -9,7 +9,7 @@ import {
   type PlatformAdapter,
   type RecurrenceRule,
   type Task,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 function memoryStore(db: DB) {
   const adapter = {

@@ -8,7 +8,7 @@ import {
   type Locale,
   type MessageKey,
   type TranslateParams,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { useMobileStore } from "../store/useMobileStore";
 
 interface ExpoLocalizationLike {

@@ -35,13 +35,13 @@ Replace the bare "open GitHub Releases in browser" button on Desktop and Mobile 
      - Update Modal: shows current → latest version, Markdown release notes (reusing `MarkdownView`), asset size & SHA-256 verification status, progress bar during download, "下载并安装 / 下载安装包", "跳过此版本", and "在浏览器打开 Release" fallback.
 
 4. **Mobile In-App Update Check (`apps/mobile`)**:
-   - Settings → About: in-app "检查更新" button querying GitHub Latest Release API via `fetch` (reusing `@macrohard-todo/core` SemVer + asset selection + release notes parser) + "自动检查更新" toggle.
+   - Settings → About: in-app "检查更新" button querying GitHub Latest Release API via `fetch` (reusing `@dolatodo/core` SemVer + asset selection + release notes parser) + "自动检查更新" toggle.
    - Displays in-app update dialog/alert with latest version, release notes summary, "跳过此版本", and one-tap direct APK download (Android) / Releases page open (iOS).
    - Startup silent check (24h throttle, offline-safe, non-blocking).
 
 5. **Linux AppImage Embedded Update Info & `.zsync` (`.github/workflows/release.yml`)**:
    - Install `zsync` on `ubuntu-22.04` build runner.
-   - After `tauri-action` builds the AppImage, repack the generated `*.AppDir` using `appimagetool-x86_64.AppImage --appimage-extract-and-run -u "gh-releases-zsync|lei-ctyh|MacroHardTodo|latest|MacroHard.Todo_*_amd64.AppImage.zsync"` into `MacroHard.Todo_${VER}_amd64.AppImage` (no spaces so `.zsync` internal `Filename:` matches GitHub's uploaded asset name 100%).
+   - After `tauri-action` builds the AppImage, repack the generated `*.AppDir` using `appimagetool-x86_64.AppImage --appimage-extract-and-run -u "gh-releases-zsync|wayner6|DoLaToDo|latest|DoLaToDo_*_amd64.AppImage.zsync"` into `DoLaToDo_${VER}_amd64.AppImage` (no spaces so `.zsync` internal `Filename:` matches GitHub's uploaded asset name 100%).
    - Upload the repacked `.AppImage` (overwriting with `--clobber`) and `.AppImage.zsync` to the GitHub Release; `checksums` job automatically includes both in `SHA256SUMS.txt`.
 
 ## Non-Goals

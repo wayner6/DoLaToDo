@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
-import { activeLists, displayListName, type Task } from "@macrohard-todo/core";
+import { activeLists, displayListName, type Task } from "@dolatodo/core";
 import {
   myDaySuggestionGroups,
   stepProgress,
   tomorrowSuggestionGroups,
-} from "@macrohard-todo/core";
-import { splitLeadingEmoji } from "@macrohard-todo/core";
-import { dueDateLabel, todayISO, tomorrowISO } from "@macrohard-todo/core";
+} from "@dolatodo/core";
+import { splitLeadingEmoji } from "@dolatodo/core";
+import { dueDateLabel, todayISO, tomorrowISO } from "@dolatodo/core";
 import { CloseIcon, PlusIcon } from "../ui/icons";
 
 export function SuggestionPanel({

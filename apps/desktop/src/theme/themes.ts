@@ -1,7 +1,7 @@
 import {
   resolveThemeBackgroundWith,
   type ListTheme,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { api } from "../adapter/api";
 
 export {
@@ -15,7 +15,7 @@ export {
   themeAccent,
   themeFallback,
   type ThemePreset,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 
 const BASE_URL = import.meta.env.BASE_URL || "/";
 

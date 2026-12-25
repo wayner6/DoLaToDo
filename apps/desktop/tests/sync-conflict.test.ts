@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDB, createTask, doSyncWith, DEFAULT_LIST_ID, type DB } from "@macrohard-todo/core";
+import { createDB, createTask, doSyncWith, DEFAULT_LIST_ID, type DB } from "@dolatodo/core";
 import { tauriAdapter } from "../src/adapter/tauriAdapter";
 
 /** 用内存 WebDAV 代替 Rust 端，验证桌面适配器把防覆盖参数真正传了下去 */

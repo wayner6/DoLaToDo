@@ -47,7 +47,7 @@ export interface Task {
 
 ## 2. Core Schedule Engine (`packages/core/src/domain/schedule.ts`)
 
-Create a dedicated, side-effect-free module exported from `@macrohard-todo/core` with complete unit test coverage:
+Create a dedicated, side-effect-free module exported from `@dolatodo/core` with complete unit test coverage:
 
 ### 2.1 Mode & Precision Derivation
 - `export type ScheduleMode = "date" | "span";`
@@ -179,7 +179,7 @@ Add pure, tested calendar span/time-block layout helpers shared by Desktop & Mob
    - Month & Week grids display span indicators across every covered day; tapping any covered date shows the span task in the Agenda with its range & `第 N/M 天` badge.
 
 ### 3.3 Agent Bridge (`apps/agent-bridge`)
-- Extend `mutations.ts` (`createTask` / `updateTask`), `cli.ts` (`--start`, `--start-time`, `--all-day`, `--repeat-basis`), and `mcp-tools.ts` (`startDate`, `startTime`, `isAllDay`, `reminders`, `recurrenceBasis`) using `@macrohard-todo/core`'s `normalizeTaskSchedule` and `buildNextTask`.
+- Extend `mutations.ts` (`createTask` / `updateTask`), `cli.ts` (`--start`, `--start-time`, `--all-day`, `--repeat-basis`), and `mcp-tools.ts` (`startDate`, `startTime`, `isAllDay`, `reminders`, `recurrenceBasis`) using `@dolatodo/core`'s `normalizeTaskSchedule` and `buildNextTask`.
 - Preserves existing `settings`, `deviceId`, `lastSyncAt`, and single-reminder `--remind` / `--remind-in` flags.
 
 ---

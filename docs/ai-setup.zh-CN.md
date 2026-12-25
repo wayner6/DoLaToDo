@@ -17,7 +17,7 @@ flowchart LR
 
 ## 第 1 步：在 DoLaToDo 中开启 WebDAV 同步
 
-DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务器，而是通过你自己的 **WebDAV 网盘**（`MacroHardTodo/data.json`）与电脑、手机同步待办。
+DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务器，而是通过你自己的 **WebDAV 网盘**（`DoLaToDo/data.json`）与电脑、手机同步待办。
 
 1. 在你的 WebDAV 网盘中新建一个同步文件夹（例如 `Todo` 或 `MyTasks`）。
 2. 在网盘安全设置中生成一个专用的 **应用密码**（不要直接填登录主密码）：
@@ -27,10 +27,10 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
    - **服务器地址**：例如 `https://dav.jianguoyun.com/dav/Todo`
    - **用户名**：网盘登录邮箱 / 用户名
    - **密码**：刚才生成的**应用密码**
-4. 点击 **「测试连接」** 通过后，点击 **「保存并同步」**，让软件在网盘中自动生成 `MacroHardTodo/data.json`。
+4. 点击 **「测试连接」** 通过后，点击 **「保存并同步」**，让软件在网盘中自动生成 `DoLaToDo/data.json`。
 
 > [!IMPORTANT]
-> 运行 AI 客户端的电脑需要安装 **Node.js 20 及以上版本**（用于免安装启动 `npx -y macrohard-todo-mcp`）。可在终端输入 `node -v` 检查版本。
+> 运行 AI 客户端的电脑需要安装 **Node.js 20 及以上版本**（用于免安装启动 `npx -y dolatodo-mcp`）。可在终端输入 `node -v` 检查版本。
 
 ---
 
@@ -61,9 +61,9 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
 ```json
 {
   "mcpServers": {
-    "macrohard-todo": {
+    "dolatodo": {
       "command": "npx",
-      "args": ["-y", "macrohard-todo-mcp"],
+      "args": ["-y", "dolatodo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -82,7 +82,7 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
 如果你希望在终端或具备 Shell 能力的云端 Agent（如 OpenClaw / Hermes）中使用：
 
 ```bash
-npm install -g macrohard-todo-mcp
+npm install -g dolatodo-mcp
 ```
 
 然后粘贴从 **「CLI / 环境变量」** 标签页复制的环境变量、填入应用密码，即可运行 `todo tasks --myday` 查看待办。

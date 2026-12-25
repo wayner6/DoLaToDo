@@ -6,7 +6,7 @@ import {
   type DB,
   type MessageKey,
   type SyncTransport,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import type { BridgeConfig } from "./config";
 import { toSyncConfig } from "./config";
 import {

@@ -6,11 +6,11 @@
 
 ```ts
 export const AGENT_BRIDGE_DOCS_URL =
-  "https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-agent-bridge.md";
+  "https://github.com/wayner6/DoLaToDo/blob/master/docs/ai-agent-bridge.md";
 
 export const AGENT_PASSWORD_PLACEHOLDER = "<YOUR_WEBDAV_APP_PASSWORD>";
 export const AGENT_MCP_PATH_PLACEHOLDER =
-  "/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js";
+  "/path/to/DoLaToDo/apps/agent-bridge/dist/mcp.js";
 
 export type AgentBridgeStatus =
   | "missing_webdav"

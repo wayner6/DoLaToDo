@@ -1,4 +1,4 @@
-package com.macrohardtodo.app.widget
+package com.dolatodo.app.widget
 
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.NativeModule

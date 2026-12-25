@@ -43,7 +43,7 @@ import {
   type ListTheme,
   type SortKey,
   type TaskGroup,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import {
   mobileAdapter,
   resolveAttachmentUri,

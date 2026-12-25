@@ -10,7 +10,7 @@
 
 ### Stage 2: Desktop Rust Locale Detection & System Tray (`apps/desktop/src-tauri`)
 - [ ] Add `detect_os_locale()`, `IS_ZH` atomic state, `get_system_locale`, and `set_tray_language` commands in `apps/desktop/src-tauri/src/lib.rs`.
-- [ ] Localize tray menu items (`Open MacroHard Todo` / `Quick Add` / `Quit` vs Chinese) both on startup and dynamically via `set_tray_language`.
+- [ ] Localize tray menu items (`Open DoLaToDo` / `Quick Add` / `Quit` vs Chinese) both on startup and dynamically via `set_tray_language`.
 - [ ] Localize user-facing Rust error strings (`storage.rs`, `sync.rs`, `crypto.rs`, `secret.rs`, `graph.rs`) using the shared `is_zh()` helper.
 - [ ] Expose `getSystemLocale` and `setTrayLanguage` in `apps/desktop/src/lib/api.ts`.
 

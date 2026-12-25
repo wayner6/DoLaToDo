@@ -3,8 +3,8 @@
   "compilerOptions": {
     "lib": ["ES2021"],
     "paths": {
-      "@macrohard-todo/core": ["./src/index.ts"],
-      "@macrohard-todo/core/*": ["./src/*"]
+      "@dolatodo/core": ["./src/index.ts"],
+      "@dolatodo/core/*": ["./src/*"]
     }
   },
   "include": ["src", "tests"]

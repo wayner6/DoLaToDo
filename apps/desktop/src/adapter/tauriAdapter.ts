@@ -1,4 +1,4 @@
-import type { PlatformAdapter } from "@macrohard-todo/core";
+import type { PlatformAdapter } from "@dolatodo/core";
 import { api } from "./api";
 import { playCompletionChime, playStepCompletionChime } from "../utils/sound";
 

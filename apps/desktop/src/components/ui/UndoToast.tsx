@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { UNDO_NOTICE_MS } from "@macrohard-todo/core";
+import { UNDO_NOTICE_MS } from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { CloseSmallIcon } from "./icons";

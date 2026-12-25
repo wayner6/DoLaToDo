@@ -37,5 +37,5 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 ## Logging & Testing Standards
 
-- **日志规范**：统一使用 `@macrohard-todo/core` 的 `createLogger(scope)`、Rust `logging::{info,warn,error}`（自动脱敏并轮转写入 `<app_data_dir>/logs/app.log`）或 `apps/agent-bridge` 的 `stderr` 日志器；严禁记录明文密码/token、严禁污染 MCP `stdout`、严禁对持久化/备份错误使用静默 `.catch(() => {})`。详见 [.trellis/spec/frontend/logging.md](.trellis/spec/frontend/logging.md)。
+- **日志规范**：统一使用 `@dolatodo/core` 的 `createLogger(scope)`、Rust `logging::{info,warn,error}`（自动脱敏并轮转写入 `<app_data_dir>/logs/app.log`）或 `apps/agent-bridge` 的 `stderr` 日志器；严禁记录明文密码/token、严禁污染 MCP `stdout`、严禁对持久化/备份错误使用静默 `.catch(() => {})`。详见 [.trellis/spec/frontend/logging.md](.trellis/spec/frontend/logging.md)。
 - **测试与门禁**：新功能与 Bug 修复必须在同一次提交中附带单测或回归测试；`packages/core/src/{domain,sync,logging}` 启用渐进式覆盖率阈值门禁（`npm run test:coverage`），PR / 发版前统一执行 `npm run verify`。详见 [.trellis/spec/frontend/testing.md](.trellis/spec/frontend/testing.md)。

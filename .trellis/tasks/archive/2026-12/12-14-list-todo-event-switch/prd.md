@@ -21,7 +21,7 @@
 
 ## 验收标准
 
-- [ ] `@macrohard-todo/core` 新增 `viewSupportsKindSwitch(view)` 与 `eventsForView(db, view)` 共享纯函数，附完整单测。
+- [ ] `@dolatodo/core` 新增 `viewSupportsKindSwitch(view)` 与 `eventsForView(db, view)` 共享纯函数，附完整单测。
 - [ ] Desktop `MainPane` 与 Mobile `app/list/[id].tsx` 均接入 `[待办 | 日程]` 切换与时间线日程列表渲染，复用 `buildCalendarAgendaSections` 与日程卡片组件。
 - [ ] 在自定义清单/任务/重要/全部的「日程」Tab 下通过底部快速添加栏新建日程，自动归属对应清单（重要视图带高优先级）并立即显示。
 - [ ] `npm run verify -- --coverage` 全绿，双端 Release 实机 E2E 验证通过且截图无视觉瑕疵。

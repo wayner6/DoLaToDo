@@ -10,10 +10,10 @@ import {
   shiftEventStartDate,
   type Task,
   type TaskList,
-} from "@macrohard-todo/core";
-import { addDaysISO, todayISO } from "@macrohard-todo/core";
-import { splitLeadingEmoji } from "@macrohard-todo/core";
-import { listSections } from "@macrohard-todo/core";
+} from "@dolatodo/core";
+import { addDaysISO, todayISO } from "@dolatodo/core";
+import { splitLeadingEmoji } from "@dolatodo/core";
+import { listSections } from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {

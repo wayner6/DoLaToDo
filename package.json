@@ -1,5 +1,5 @@
 {
-  "name": "macrohard-todo",
+  "name": "dolatodo",
   "private": true,
   "version": "0.8.0",
   "type": "module",
@@ -10,10 +10,10 @@
     "apps/agent-bridge"
   ],
   "scripts": {
-    "dev": "npm --workspace @macrohard-todo/desktop run dev",
-    "build": "npm --workspace @macrohard-todo/desktop run build",
-    "preview": "npm --workspace @macrohard-todo/desktop run preview",
-    "tauri": "npm --workspace @macrohard-todo/desktop run tauri --",
+    "dev": "npm --workspace @dolatodo/desktop run dev",
+    "build": "npm --workspace @dolatodo/desktop run build",
+    "preview": "npm --workspace @dolatodo/desktop run preview",
+    "tauri": "npm --workspace @dolatodo/desktop run tauri --",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -25,9 +25,9 @@
     "mobile:android": "npm --prefix apps/mobile run android",
     "mobile:ios": "npm --prefix apps/mobile run ios",
     "mobile:typecheck": "npm --prefix apps/mobile run typecheck",
-    "agent:build": "npm --workspace macrohard-todo-mcp run build",
-    "agent:test": "npm --workspace macrohard-todo-mcp test",
-    "agent:typecheck": "npm --workspace macrohard-todo-mcp run typecheck"
+    "agent:build": "npm --workspace dolatodo-mcp run build",
+    "agent:test": "npm --workspace dolatodo-mcp test",
+    "agent:typecheck": "npm --workspace dolatodo-mcp run typecheck"
   },
   "devDependencies": {
     "@noble/ciphers": "^2.5.0",

@@ -22,7 +22,7 @@ import {
   type TaskKind,
   type TaskList,
   type TaskReminder,
-} from "@macrohard-todo/core";
+} from "@dolatodo/core";
 import { BridgeError } from "./errors";
 
 /** Result of an operation, independent of the mutated document. */

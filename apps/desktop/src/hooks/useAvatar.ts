@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { resolveProfile, t } from "@macrohard-todo/core";
+import { resolveProfile, t } from "@dolatodo/core";
 import { api } from "../adapter/api";
 import { useStore } from "../store/useStore";
 

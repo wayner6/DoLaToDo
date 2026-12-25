@@ -1,5 +1,5 @@
 [package]
-name = "macrohard-todo"
+name = "dolatodo"
 version = "0.8.0"
 description = "DoLaToDo - a local-first task manager"
 authors = ["DoLaToDo"]
@@ -7,7 +7,7 @@ license = "MIT"
 edition = "2021"
 
 [lib]
-name = "macrohard_todo_lib"
+name = "dolatodo_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

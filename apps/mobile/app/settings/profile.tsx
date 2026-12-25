@@ -13,7 +13,7 @@ import {
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, ChevronLeft, Image as ImageIcon, Trash2 } from "lucide-react-native";
-import { profileDisplay, resolveProfile } from "@macrohard-todo/core";
+import { profileDisplay, resolveProfile } from "@dolatodo/core";
 import { ActionSheet, type ActionSheetItem } from "../../src/components/ActionSheet";
 import { useAvatar } from "../../src/hooks/useAvatar";
 import { useI18n } from "../../src/hooks/useI18n";

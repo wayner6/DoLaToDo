@@ -1,6 +1,6 @@
 ---
 name: todo-maintenance
-description: "Use when the user asks to add, update, complete, reschedule, plan, organize, or delete todos/tasks in DoLaToDo, or to plan My Day. Drives the `todo` CLI or the macrohard-todo MCP tools against the WebDAV-backed remote document."
+description: "Use when the user asks to add, update, complete, reschedule, plan, organize, or delete todos/tasks in DoLaToDo, or to plan My Day. Drives the `todo` CLI or the dolatodo MCP tools against the WebDAV-backed remote document."
 ---
 
 # Todo maintenance
@@ -9,7 +9,7 @@ Maintain the user's DoLaToDo tasks through the AI bridge. Never edit the JSON do
 
 ## Choose an entry point
 
-- If `macrohard-todo` MCP tools are configured (`todo_*`), use them.
+- If `dolatodo` MCP tools are configured (`todo_*`), use them.
 - Otherwise use the CLI:
 
 ```bash
