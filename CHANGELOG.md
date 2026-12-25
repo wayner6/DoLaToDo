@@ -5,15 +5,19 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.1] - 2026-12-25
+
+内部名称统一为 DoLaToDo。应用标识随之改变，系统会把它当作另一个应用。
+
+> **所有平台都要重装一次，不要在软件内直接更新**：先在旧版的设置里导出 JSON 备份，存到应用之外（不含附件），再安装新版、导入备份，并重新输入 WebDAV 密码。Android 和 iOS 会装成新应用，确认数据无误后再卸载旧的。所有设备要一起升级。以后的版本可以照常更新。
 
 ### Changed
 
-- **内部名称统一为 DoLaToDo**：应用标识改为 `com.dolatodo.app`，WebDAV 文件夹改为 `DoLaToDo`，程序文件、npm 包、手机链接协议和默认导出文件名一并更改。
-- 软件不会自动读取旧标识下的本地数据、WebDAV 密码和旧 WebDAV 文件夹。升级前请先导出 JSON 备份，安装后导入，并重新填写同步设置；所有设备要一起升级。Android 会安装成一个新应用，确认数据无误后可卸载旧应用。
+- 应用标识改为 `com.dolatodo.app`，WebDAV 文件夹改为 `DoLaToDo`，程序文件、npm 包、手机链接协议和默认导出文件名一并更改。软件不会自动读取旧标识下的本地数据、密码和旧 WebDAV 文件夹。
 
 ### Fixed
 
+- 全新安装后导入 JSON 备份，会连同设置一起恢复。以前备份里有设置，但导入时没有使用。软件里已有内容时，导入仍只合并数据，不改当前设置。
 - iOS 安装说明的下载链接改为本项目的发布页。
 
 ## [0.8.0] - 2026-12-25

@@ -5,7 +5,7 @@ const APP_GROUP = "group.com.dolatodo.app";
 const config: ExpoConfig = {
   name: "DoLaToDo",
   slug: "dolatodo",
-  version: "0.8.0",
+  version: "0.8.1",
   orientation: "portrait",
   scheme: "dolatodo",
   userInterfaceStyle: "automatic",
@@ -23,7 +23,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.dolatodo.app",
-    versionCode: 3,
+    versionCode: 4,
     softwareKeyboardLayoutMode: "resize",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",

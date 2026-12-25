@@ -1,6 +1,6 @@
 [package]
 name = "dolatodo"
-version = "0.8.0"
+version = "0.8.1"
 description = "DoLaToDo - a local-first task manager"
 authors = ["DoLaToDo"]
 license = "MIT"
