@@ -5,9 +5,11 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0] - 2026-12-25
 
 集中修复数据安全、同步、重复任务和提醒方面的问题。建议所有设备（含 Agent 桥接）一起升级：新旧版本混用时，拖拽顺序传不到旧版，双方会反复重复上传。
+
+> **Android 需要重装一次**：安装包换用正式签名，不能覆盖安装旧版。请先完成一次 WebDAV 同步，或导出 JSON 备份并存到应用之外（不含附件），再卸载旧版、安装新版。以后的版本可以直接覆盖安装。
 
 ### Changed
 - **逾期的重复任务**：完成后直接排到今天或之后的下一次，跳过的日期计入总次数；设置里可改回逐次补做。
@@ -24,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 撤销完成、删除、移动等操作（`Ctrl+Z` 或提示条）；键盘操作任务列表；设置中的快捷键一览。
 - 移动端可以查看并恢复每日备份。
 - 桌面提醒卡片，可直接完成或 10 分钟后再提醒；电脑睡眠或软件关闭期间错过的提醒会汇总显示。
-- 更新包签名校验、Android 正式签名和 Gitee 下载源（运行一次设置脚本后生效），见 [docs/release-signing.zh-CN.md](docs/release-signing.zh-CN.md)。
+- 更新包签名校验、Android 正式签名和 Gitee 下载源，见 [docs/release-signing.zh-CN.md](https://github.com/wayner6/DoLaToDo/blob/master/docs/release-signing.zh-CN.md)。
 
 ### Fixed
 - 数据文件读取失败或损坏时，不再用空库覆盖原文件；恢复备份后不会再被远端旧数据盖回。

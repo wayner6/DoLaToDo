@@ -1,6 +1,6 @@
 {
   "name": "macrohard-todo-mcp",
-  "version": "0.7.6",
+  "version": "0.8.0",
   "description": "MCP server and CLI for DoLaToDo over WebDAV — let Claude Code, Cursor, and AI agents manage your local-first tasks.",
   "type": "module",
   "license": "MIT",
