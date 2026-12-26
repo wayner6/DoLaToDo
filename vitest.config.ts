@@ -73,6 +73,9 @@ export default defineConfig({
           alias: {
             "@dolatodo/core": coreSrc,
             "expo-file-system/legacy": resolve(mobileStubs, "expo-file-system.ts"),
+            "expo-file-system": resolve(mobileStubs, "expo-update.ts"),
+            "expo/fetch": resolve(mobileStubs, "expo-update.ts"),
+            expo: resolve(mobileStubs, "expo-update.ts"),
             "expo-secure-store": resolve(mobileStubs, "native.ts"),
             "expo-sharing": resolve(mobileStubs, "native.ts"),
             "react-native": resolve(mobileStubs, "native.ts"),

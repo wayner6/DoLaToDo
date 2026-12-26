@@ -3,9 +3,11 @@ import Constants from "expo-constants";
 import {
   GITHUB_LATEST_RELEASE_API,
   applyUpdateMirror,
+  createLogger,
   extractReleaseNotes,
   fastestUrl,
   findLatestRelease,
+  formatLogError,
   giteeLatestReleaseApi,
   isGiteeUpdateEnabled,
   isUpdateAvailable,
@@ -19,6 +21,9 @@ import {
   type ReleaseInfo,
   type RuntimePlatform,
 } from "@dolatodo/core";
+import { canInstallApk, clearDownloadedApk, downloadAndInstallApk } from "./apkUpdate";
+
+const log = createLogger("mobile.updater");
 
 export const MOBILE_APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 
@@ -27,7 +32,10 @@ export interface MobileUpdateCheckResult {
   release: ReleaseInfo;
   hasUpdate: boolean;
   recommendedAsset: ReleaseAsset | null;
-  downloadUrl: string | null;
+  /** 安装包的全部下载地址；没有合适的安装包时为空 */
+  downloadUrls: string[];
+  /** 交给系统浏览器打开的地址；Android 在软件内下载，不需要 */
+  browserUrl: string | null;
 }
 
 async function fetchReleaseJson(url: string, signal: AbortSignal): Promise<unknown> {
@@ -53,6 +61,18 @@ async function withTimeout<T>(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** 浏览器下载中途不能换源，所以先选出最快连通的地址 */
+function pickBrowserUrl(urls: readonly string[]): Promise<string> {
+  return fastestUrl(urls, (url) =>
+    withTimeout(8_000, async (signal) => {
+      const resp = await fetch(url, { method: "HEAD", signal });
+      // 登录页、验证页也是 200，不能当成安装包
+      const isPage = resp.headers.get("content-type")?.startsWith("text/html");
+      if (!resp.ok || isPage) throw new Error(`HTTP ${resp.status}`);
+    }),
+  );
 }
 
 export async function checkForMobileUpdate(
@@ -90,32 +110,59 @@ export async function checkForMobileUpdate(
   const release = await findLatestRelease(sources, MOBILE_APP_VERSION);
   const { recommended } = selectReleaseAsset(release.assets, runtime);
   const hasUpdate = isUpdateAvailable(MOBILE_APP_VERSION, release.version);
+  if (!hasUpdate) {
+    try {
+      clearDownloadedApk();
+    } catch (err) {
+      log.warn("Failed to remove the installed package", { error: formatLogError(err) });
+    }
+  }
+  const downloadUrls =
+    hasUpdate && recommended
+      ? releaseDownloadUrls(release.tagName, recommended.name, mirrorSetting)
+      : [];
   return {
     currentVersion: MOBILE_APP_VERSION,
     release,
     hasUpdate,
     recommendedAsset: recommended,
-    // 安装包交给系统浏览器下载，中途不能换源，所以先选出最快连通的地址
-    downloadUrl:
-      hasUpdate && recommended
-        ? await fastestUrl(
-            releaseDownloadUrls(release.tagName, recommended.name, mirrorSetting),
-            (url) =>
-              withTimeout(8_000, async (signal) => {
-                const resp = await fetch(url, { method: "HEAD", signal });
-                // 登录页、验证页也是 200，不能当成安装包
-                const isPage = resp.headers.get("content-type")?.startsWith("text/html");
-                if (!resp.ok || isPage) throw new Error(`HTTP ${resp.status}`);
-              }),
-          )
-        : null,
+    downloadUrls,
+    browserUrl:
+      downloadUrls.length > 0 && !canInstallApk ? await pickBrowserUrl(downloadUrls) : null,
   };
+}
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
+
+function openInBrowser(url: string): void {
+  Linking.openURL(url).catch((err: unknown) => {
+    log.warn("Failed to open the browser", { error: formatLogError(err) });
+  });
+}
+
+async function installInApp(info: MobileUpdateCheckResult, t: Translate): Promise<void> {
+  try {
+    await downloadAndInstallApk(info.release.version, info.downloadUrls);
+  } catch (err) {
+    log.warn("In-app update failed", { error: formatLogError(err) });
+    Alert.alert(
+      t("updater.availableTitle", { version: info.release.version }),
+      t("updater.downloadFailed", { err: err instanceof Error ? err.message : String(err) }),
+      [
+        { text: t("updater.later"), style: "cancel" },
+        {
+          text: t("updater.openInBrowser"),
+          onPress: () => void pickBrowserUrl(info.downloadUrls).then(openInBrowser),
+        },
+      ],
+    );
+  }
 }
 
 export function showMobileUpdateAlert(
   info: MobileUpdateCheckResult,
   opts: {
-    t: (key: MessageKey, params?: Record<string, string | number>) => string;
+    t: Translate;
     onSkip: (version: string) => void;
   },
 ) {
@@ -131,12 +178,14 @@ export function showMobileUpdateAlert(
     latest: info.release.version,
   })}\n\n${summary}`;
 
-  const primaryUrl = info.downloadUrl ?? info.release.htmlUrl;
-  const primaryLabel = info.downloadUrl
-    ? Platform.OS === "ios"
-      ? t("updater.mobileDownloadIpa")
-      : t("updater.mobileDownloadApk")
-    : t("updater.openRelease");
+  const inApp = canInstallApk && info.downloadUrls.length > 0;
+  const primaryLabel = inApp
+    ? t("updater.downloadAndInstall")
+    : info.browserUrl
+      ? Platform.OS === "ios"
+        ? t("updater.mobileDownloadIpa")
+        : t("updater.openInBrowser")
+      : t("updater.openRelease");
 
   Alert.alert(
     t("updater.availableTitle", { version: info.release.version }),
@@ -154,7 +203,8 @@ export function showMobileUpdateAlert(
       {
         text: primaryLabel,
         onPress: () => {
-          void Linking.openURL(primaryUrl).catch(() => {});
+          if (inApp) void installInApp(info, t);
+          else openInBrowser(info.browserUrl ?? info.release.htmlUrl);
         },
       },
     ],

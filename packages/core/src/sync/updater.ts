@@ -280,6 +280,29 @@ export async function fastestUrl(
   return hit ?? urls[urls.length - 1];
 }
 
+/** 从最快的地址下载；中途失败就换剩下的地址重来，全部失败时抛出最后一个错误 */
+export async function downloadFromFastest<T>(
+  urls: readonly string[],
+  probe: (url: string) => Promise<void>,
+  download: (url: string) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const remaining = [...urls];
+  let lastError: unknown = new Error("No download source");
+  while (remaining.length > 0) {
+    const url = remaining.length > 1 ? await fastestUrl(remaining, probe) : remaining[0];
+    if (signal?.aborted) throw new Error("Download cancelled");
+    try {
+      return await download(url);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastError = err;
+      remaining.splice(remaining.indexOf(url), 1);
+    }
+  }
+  throw lastError;
+}
+
 export function selectReleaseAsset(
   assets: readonly ReleaseAsset[],
   platform: RuntimePlatform,

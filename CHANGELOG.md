@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Android 在软件内更新**：点“下载并安装”后，软件会比较 Gitee、加速地址和 GitHub 的实际下载速度，自动用最快的下载，中途断开或卡住就换下一个，下载完打开系统安装界面，不再跳转浏览器。首次使用时系统会要求允许 DoLaToDo 安装应用。
+
 ## [0.9.0] - 2026-12-26
 
 > **所有设备要一起升级**：旧版仍会把日程当作单独的类型，也打不开加密后的附件。

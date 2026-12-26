@@ -6,6 +6,7 @@ import {
   resolveUpdateMirrorUrl,
   compareSemver,
   extractReleaseNotes,
+  downloadFromFastest,
   fastestUrl,
   findLatestRelease,
   formatAssetSize,
@@ -324,5 +325,38 @@ describe("updater core", () => {
     };
     expect(await fastestUrl(["blocked", "slow", "fast"], probe)).toBe("fast");
     expect(await fastestUrl(["blocked", "blocked"], probe)).toBe("blocked");
+  });
+
+  it("switches to the next source when a download breaks, but not after cancelling", async () => {
+    const probe = async (url: string) => {
+      await new Promise((r) => setTimeout(r, url === "fast" ? 1 : 20));
+    };
+    const tried: string[] = [];
+    const failOn = (...broken: string[]) => async (url: string) => {
+      tried.push(url);
+      if (broken.includes(url)) throw new Error(`${url} broke`);
+      return url;
+    };
+    expect(await downloadFromFastest(["slow", "fast"], probe, failOn("fast"))).toBe("slow");
+    expect(tried).toEqual(["fast", "slow"]);
+    await expect(
+      downloadFromFastest(["slow", "fast"], probe, failOn("fast", "slow")),
+    ).rejects.toThrow("slow broke");
+
+    tried.length = 0;
+    const controller = new AbortController();
+    await expect(
+      downloadFromFastest(
+        ["slow", "fast"],
+        probe,
+        async (url) => {
+          tried.push(url);
+          controller.abort();
+          throw new Error("cancelled");
+        },
+        controller.signal,
+      ),
+    ).rejects.toThrow("cancelled");
+    expect(tried).toEqual(["fast"]);
   });
 });

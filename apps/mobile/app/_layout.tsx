@@ -36,6 +36,7 @@ import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 import { AppAlertHost } from "../src/components/AppAlertHost";
 import { UndoToast } from "../src/components/UndoToast";
+import { UpdateDownloadHost } from "../src/components/UpdateDownloadHost";
 import {
   checkForMobileUpdate,
   showMobileUpdateAlert,
@@ -447,6 +448,7 @@ export default function RootLayout() {
           />
         </Stack>
         <UndoToast />
+        <UpdateDownloadHost />
         <AppAlertHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>

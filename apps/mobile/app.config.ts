@@ -23,7 +23,6 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.dolatodo.app",
-    versionCode: 4,
     softwareKeyboardLayoutMode: "resize",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
@@ -78,5 +77,9 @@ const config: ExpoConfig = {
     appGroup: APP_GROUP,
   },
 };
+
+// Android 只按 versionCode 判断新旧，由版本号换算，发版时不用另外修改
+const [major, minor, patch] = config.version!.split(/[.-]/).map(Number);
+config.android!.versionCode = major * 10000 + minor * 100 + patch;
 
 export default config;

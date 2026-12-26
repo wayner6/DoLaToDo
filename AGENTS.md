@@ -23,7 +23,7 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib
 - `packages/core` 是纯 TypeScript，不能使用 React、Tauri、`window` 等平台接口。各应用只从 `@dolatodo/core` 引入。
 - 平台能力都通过 `PlatformAdapter`：电脑版 `apps/desktop/src/adapter/`，手机版 `apps/mobile/src/adapter/`。组件里不直接调用 `invoke`。
 - `apps/mobile` 有自己的 `node_modules`（React 19），不要并入根目录的 workspaces（React 18）。
-- `apps/mobile/android` 和 `ios` 由 `expo prebuild` 生成，不手改；原生改动写在 `app.config.ts` 和 `plugins/`。
+- `apps/mobile/android` 和 `ios` 由 `expo prebuild` 生成，不手改；原生改动写在 `app.config.ts`、`plugins/` 和 `modules/`（Expo 自动接入的原生模块）。
 - `apps/mobile/index.js` 必须先引入 `expo-router/entry`，再引入 `src/sync/backgroundSync`，后台同步才会注册。
 
 ## 数据和同步
