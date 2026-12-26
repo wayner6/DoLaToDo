@@ -11,7 +11,7 @@ interface FakeRelease {
   tag_name: string;
   created_at: string;
   prerelease?: string;
-  files: { id: number; name: string; size: number }[];
+  files: { id: number; name: string; size: number; browser_download_url?: string; body?: Buffer }[];
 }
 
 const TOKEN = "secret-token";
@@ -19,6 +19,8 @@ let dir: string;
 let server: Server;
 let releases: FakeRelease[];
 let uploads: string[];
+let downloads: { path: string; status: number }[];
+let downloadStatus: number;
 let defaultBranch: string | null;
 /** 对第几次上传怎样出错：lost = 已收下但回应 502 */
 let failUpload: Record<number, "lost" | "reject">;
@@ -40,6 +42,8 @@ beforeEach(async () => {
   }
   releases = [];
   uploads = [];
+  downloads = [];
+  downloadStatus = 200;
   defaultBranch = "master";
   failUpload = {};
   nextId = 1;
@@ -56,6 +60,13 @@ beforeEach(async () => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(body === undefined ? "" : JSON.stringify(body));
     };
+    if (url.pathname.startsWith("/download/")) {
+      downloads.push({ path: req.url!, status: downloadStatus });
+      const id = Number(url.pathname.split("/")[2]);
+      const found = releases.flatMap((r) => r.files).find((f) => f.id === id);
+      res.writeHead(downloadStatus);
+      return res.end(downloadStatus === 200 ? found!.body : "");
+    }
     if ((form?.get("access_token") ?? url.searchParams.get("access_token")) !== TOKEN) {
       return reply(401, { message: "401" });
     }
@@ -83,7 +94,16 @@ beforeEach(async () => {
     const file = form!.get("file") as File;
     uploads.push(file.name);
     const failure = failUpload[uploads.length];
-    if (failure !== "reject") release.files.push({ id: nextId++, name: file.name, size: file.size });
+    if (failure !== "reject") {
+      const newId = nextId++;
+      release.files.push({
+        id: newId,
+        name: file.name,
+        size: file.size,
+        browser_download_url: `http://${req.headers.host}/download/${newId}`,
+        body: Buffer.from(await file.arrayBuffer()),
+      });
+    }
     return failure ? reply(502, { message: "bad gateway" }) : reply(201, {});
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -115,6 +135,51 @@ describe("publish to Gitee", () => {
     expect(releases).toHaveLength(1);
     expect(names("v0.8.0")).toHaveLength(4);
     expect(releases[0].files.find((f) => f.name === "a.apk")!.size).toBe(15);
+  });
+
+  it("uploads only what changed when run again, checksums last", async () => {
+    await publish(options());
+    const idOf = (name: string) => releases[0].files.find((f) => f.name === name)!.id;
+    const setupId = idOf("z-setup.exe");
+    // 大小相同、内容不同，也要重传
+    writeFileSync(join(dir, "a.apk"), "b.apk");
+    writeFileSync(join(dir, "SHA256SUMS.txt"), "new checksums");
+    uploads = [];
+    await publish(options());
+    expect(uploads).toEqual(["a.apk", "SHA256SUMS.txt.minisig", "SHA256SUMS.txt"]);
+    expect(idOf("z-setup.exe")).toBe(setupId);
+    expect(names("v0.8.0")).toHaveLength(4);
+    expect(downloads.every((d) => !d.path.includes(TOKEN))).toBe(true);
+  });
+
+  it("touches nothing when every file is already there", async () => {
+    await publish(options());
+    const before = releases[0].files.map((f) => f.id);
+    uploads = [];
+    await publish(options());
+    expect(uploads).toEqual([]);
+    expect(releases[0].files.map((f) => f.id)).toEqual(before);
+  });
+
+  it("removes duplicates and files that are no longer in the release", async () => {
+    await publish(options());
+    const setup = releases[0].files.find((f) => f.name === "z-setup.exe")!;
+    releases[0].files.push({ ...setup, id: 900 }, { id: 901, name: "gone.zip", size: 1 });
+    uploads = [];
+    await publish(options());
+    expect(uploads).toEqual([]);
+    expect(names("v0.8.0").sort()).toEqual(
+      ["SHA256SUMS.txt", "SHA256SUMS.txt.minisig", "a.apk", "z-setup.exe"].sort(),
+    );
+  });
+
+  it("uploads again when an existing file cannot be verified", async () => {
+    await publish(options());
+    downloadStatus = 503;
+    uploads = [];
+    await publish(options());
+    expect(uploads).toHaveLength(4);
+    expect(names("v0.8.0")).toHaveLength(4);
   });
 
   it("retries failed uploads without leaving duplicates", async () => {

@@ -1,7 +1,8 @@
 // 把一个 GitHub Release 的安装包传到 Gitee，供访问 GitHub 困难的用户下载。
 // 用法：GITEE_TOKEN=… node scripts/publish-gitee.mjs <附件目录> <release.json>
 // release.json 来自 gh release view --json tagName,name,body,isPrerelease
-import { openAsBlob, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, openAsBlob, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -13,6 +14,13 @@ const ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 5 * 60_000;
 /** GitHub 的机器在美国，v0.8.0 实测约 20 KB/s，50 MB 的安装包要 45 分钟左右 */
 const UPLOAD_TIMEOUT_MS = 100 * 60_000;
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+
+async function sha256(chunks) {
+  const hash = createHash("sha256");
+  for await (const chunk of chunks) hash.update(chunk);
+  return hash.digest("hex");
+}
 
 /** AppImage 体积大且国内用户少，只在 GitHub 提供。校验文件最后传：客户端以它判断是否传完 */
 export function filesToUpload(dir) {
@@ -82,8 +90,44 @@ export async function publish({ api, repo, token, dir, release, retryDelayMs = 5
     target = await call("POST", "/releases", form);
   }
 
-  // 重跑时先清掉旧附件，避免新旧安装包和校验值混在一起；校验文件最先删
-  const stale = await attachments(target.id);
+  // 重跑时下载已有附件核对内容，相同的留下；核对不了的按有变化处理
+  const isUnchanged = async (file, remote) => {
+    if (remote.size !== file.size) return false;
+    try {
+      const remoteHash = await retry(async () => {
+        const resp = await fetch(remote.browser_download_url, {
+          signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+        });
+        if (!resp.ok) {
+          const err = new Error(`Download ${file.name}: HTTP ${resp.status}`);
+          err.status = resp.status;
+          throw err;
+        }
+        return sha256(resp.body);
+      });
+      return remoteHash === (await sha256(createReadStream(file.path)));
+    } catch (err) {
+      console.warn(`Could not verify ${file.name}, uploading it again: ${err.message}`);
+      return false;
+    }
+  };
+  const isChecksum = (f) => f.name.startsWith(CHECKSUMS);
+  const existing = await attachments(target.id);
+  const kept = new Map();
+  await Promise.all(
+    files.map(async (file) => {
+      const remote = existing.find((a) => a.name === file.name);
+      if (remote && (await isUnchanged(file, remote))) kept.set(file.name, remote.id);
+    }),
+  );
+  // 只要有文件要换，校验文件就先撤下、最后重传，避免客户端拿到不匹配的组合
+  if (files.some((f) => !kept.has(f.name))) {
+    for (const file of files.filter(isChecksum)) kept.delete(file.name);
+  }
+  for (const name of kept.keys()) console.log(`Unchanged ${name}`);
+
+  const keptIds = new Set(kept.values());
+  const stale = existing.filter((a) => !keptIds.has(a.id));
   stale.sort((a, b) => Number(b.name === CHECKSUMS) - Number(a.name === CHECKSUMS));
   for (const file of stale) await removeAttachment(target.id, file);
 
@@ -100,11 +144,11 @@ export async function publish({ api, repo, token, dir, release, retryDelayMs = 5
     console.log(`Uploaded ${file.name} (${(file.size / 1e6).toFixed(1)} MB)`);
   };
   // 线路慢，安装包同时传；全部传完才轮到校验文件
-  const isChecksum = (f) => f.name.startsWith(CHECKSUMS);
-  const results = await Promise.allSettled(files.filter((f) => !isChecksum(f)).map(upload));
+  const changed = files.filter((f) => !kept.has(f.name));
+  const results = await Promise.allSettled(changed.filter((f) => !isChecksum(f)).map(upload));
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw failed.reason;
-  for (const file of files.filter(isChecksum)) await upload(file);
+  for (const file of changed.filter(isChecksum)) await upload(file);
 
   // 只清理旧版本的附件以腾出空间，发布记录保留
   const old = (await listReleases())

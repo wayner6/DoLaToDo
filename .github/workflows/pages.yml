@@ -1,17 +1,7 @@
 name: Deploy Landing Page
 
+# 暂不需要介绍网页，只保留手动运行；要用时先在仓库设置里启用 GitHub Pages
 on:
-  push:
-    branches: [master]
-    paths:
-      - "website/**"
-      - "apps/desktop/src/**"
-      - "packages/core/src/**"
-      - "docs/screenshots/**"
-      - "packages/assets/logo.png"
-      - "packages/assets/backgrounds/desktop/**"
-      - "packages/assets/backgrounds/mobile/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

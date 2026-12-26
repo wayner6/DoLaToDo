@@ -30,7 +30,7 @@
 2. 生成并签名 `SHA256SUMS.txt`。私钥缺失或与公钥不配对时，在公开发布之前失败。
 3. GitHub 发布完成后，把安装包复制到 Gitee（不含 AppImage 和超过 100 MB 的文件），校验文件最后上传。GitHub 到 Gitee 的上传很慢（v0.8.0 实测约 20 KB/s），这一步可能要一小时左右。只保留最近 5 个版本的附件，因为每个仓库限 1 GB。
 
-第 3 步失败不影响 GitHub 上的发布。修好后在 Actions 页面打开 “Publish to Gitee”，填入版本 tag 重跑。
+第 3 步失败不影响 GitHub 上的发布。修好后在 Actions 页面打开 “Publish to Gitee”，填入版本 tag 重跑。重跑会先下载 Gitee 上已有的附件核对内容，只重传有变化或缺少的文件。
 
 ## 软件怎样选择下载源
 
