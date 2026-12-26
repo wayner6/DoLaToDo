@@ -63,6 +63,7 @@ import {
   sanitizeTaskTimeblock,
 } from "../domain/schedule";
 import { applyUndo, captureUndo, type UndoPatch } from "../domain/undo";
+import { createAttachmentSync, type AttachmentRemote } from "../sync/attachmentSync";
 import { mergeDB } from "../sync/merge";
 import {
   SyncEncryptionError,
@@ -84,7 +85,6 @@ import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
 
 const LS_KEY = "dolatodo-db";
 const DEVICE_KEY = "mht-device-id";
-const UPLOADED_KEY = "mht-uploaded-attachments";
 const ORPHANS_KEY = "mht-orphan-attachments";
 const ATTACHMENT_SCAN_INTERVAL = 24 * 3600_000;
 
@@ -272,6 +272,10 @@ export interface StoreState {
    * 改远端（开启、关闭、换口令）还是只让本机跟上远端。成功后才保存新设置和口令。
    */
   syncWithEncryption: (encrypt: boolean, passphrase: string) => Promise<void>;
+  /** 先同步，再列出网盘上没有任务使用且超过 30 天的附件 */
+  scanRemoteAttachments: () => Promise<{ relPath: string; size: number }[]>;
+  /** 删除前会再同步并核对一次；返回实际删除的数量 */
+  deleteRemoteAttachments: (relPaths: string[]) => Promise<number>;
   replaceDb: (db: DB) => void;
   flushSave: () => Promise<void>;
 }
@@ -384,8 +388,8 @@ export function normalizeDb(raw: Partial<DB>): DB {
   );
 }
 
-async function remoteBase(settings: Settings): Promise<string> {
-  return resolveDataUrl(settings.webdavUrl ?? "").replace(/data\.json$/, "");
+function remoteBase(settings: Settings): string {
+  return resolveDataUrl(settings.webdavUrl ?? "").replace(/[^/]+$/, "");
 }
 
 export function createTodoStore(adapter: PlatformAdapter) {
@@ -422,6 +426,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
       log.debug("kvSet failed", { key, error: formatLogError(err) });
     }
   };
+
+  const attachments = createAttachmentSync(adapter, { get: kvGetSafe, set: kvSetSafe });
 
   return create<StoreState>((set, get) => {
     const parseEmergencyCache = (
@@ -744,13 +750,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
             : db;
 
         const remoteKey = JSON.stringify([cfg.url, cfg.user, cfg.encrypt]);
+        const changeEncryption = plan?.resolve(stored);
         const outcome = await doSyncWith(localForSync, cfg, transport, {
-          changeEncryption: plan?.resolve(stored),
+          changeEncryption,
           // 调整加密设置时必须真正读到远端，才能核对口令
           knownRemote:
             !plan && knownRemote?.key === remoteKey ? knownRemote.state : undefined,
         });
         knownRemote = outcome.remote ? { key: remoteKey, state: outcome.remote } : null;
+        const attachmentRemote: AttachmentRemote = {
+          base: remoteBase(s),
+          user: cfg.user,
+          password,
+          encrypt: cfg.encrypt,
+          passphrase: cfg.passphrase ?? "",
+        };
+        if (changeEncryption) {
+          await attachments.beginReencrypt(attachmentRemote.base, stored, attachmentRemote.passphrase);
+        } else if (plan && plan.encrypt !== Boolean(s.webdavEncrypt)) {
+          await attachments.adoptEncryption(attachmentRemote.base, plan.encrypt);
+        }
+        if (outcome.created) await attachments.forgetUploads(attachmentRemote.base);
         // 远端确认写入后才保存口令；失败时本机设置和口令都保持原样
         if (plan?.encrypt && plan.passphrase !== stored) {
           await adapter.secretSet("sync-passphrase", plan.passphrase);
@@ -758,48 +778,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
           await adapter.secretDelete("sync-passphrase");
         }
 
-        // 附件：把本地已有、尚未上传的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
+        // 附件（任务附件、主题图、头像）失败不影响主数据
+        let attachmentsFailed = 0;
         try {
-          const base = await remoteBase(s);
-          const uploadedRaw = (await kvGetSafe(UPLOADED_KEY)) ?? "{}";
-          let uploadedByBase: Record<string, string[]> = {};
-          try {
-            const parsed = JSON.parse(uploadedRaw) as unknown;
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              uploadedByBase = parsed as Record<string, string[]>;
-            }
-          } catch {
-            uploadedByBase = {};
-          }
-          const known = new Set(
-            Array.isArray(uploadedByBase[base]) ? uploadedByBase[base] : [],
-          );
-
-          for (const relPath of referencedAttachments(outcome.db)) {
-            if (known.has(relPath)) continue;
-            if (!(await adapter.attachmentExists(relPath))) continue;
-            const b64 = await adapter.attachmentRead(relPath);
-            const put = () =>
-              adapter.webdavUploadBinary(base + relPath, cfg.user, cfg.password, b64);
-            const uploadRes = await put().catch(async (err) => {
-              const status = httpStatusOf(err);
-              if (status !== 404 && status !== 409) throw err;
-              await adapter.webdavMkcol(`${base}attachments`, cfg.user, cfg.password);
-              return put();
-            });
-            if (uploadRes && uploadRes.status >= 200 && uploadRes.status < 300) {
-              known.add(relPath);
-            } else {
-              log.warn("Attachment upload returned non-2xx status", {
-                relPath,
-                status: uploadRes?.status,
-              });
-            }
-          }
-          uploadedByBase[base] = [...known];
-          await kvSetSafe(UPLOADED_KEY, JSON.stringify(uploadedByBase));
+          attachmentsFailed = await attachments.push(attachmentRemote, outcome.db);
         } catch (err) {
-          /* 附件同步失败不影响主数据 */
           log.warn("Attachment sync failed (non-fatal)", {
             error: formatLogError(err),
           });
@@ -820,7 +803,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
         syncFailures = 0;
         nextAutoSyncAt = 0;
         set({
-          sync: { running: false, message: outcome.message, error: null },
+          sync: {
+            running: false,
+            message: attachmentsFailed
+              ? `${outcome.message}${t("sync.attachmentsPending", { n: attachmentsFailed })}`
+              : outcome.message,
+            error: null,
+          },
           syncPending: pendingAutoSync,
         });
         void cleanupAttachments();
@@ -854,6 +843,24 @@ export function createTodoStore(adapter: PlatformAdapter) {
         });
         if (get().syncPending) armAutoSync();
       }
+    };
+
+    const attachmentAccess = async (settings: Settings): Promise<AttachmentRemote> => ({
+      base: remoteBase(settings),
+      user: settings.webdavUser ?? "",
+      password: (await adapter.secretGet("webdav-password")) ?? "",
+      encrypt: Boolean(settings.webdavEncrypt),
+      passphrase: settings.webdavEncrypt
+        ? ((await adapter.secretGet("sync-passphrase")) ?? "")
+        : "",
+    });
+
+    /** 清理远端前必须拿到各设备的最新数据，否则可能误删 */
+    const syncOrThrow = async () => {
+      await currentSync;
+      await runSync();
+      const { error } = get().sync;
+      if (error) throw new Error(error);
     };
 
     const runSync = (plan?: EncryptionPlan): Promise<void> => {
@@ -2085,17 +2092,12 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const settings = get().db.settings;
         if (!settings.webdavUrl || !settings.webdavUser) return false;
         try {
-          const password = (await adapter.secretGet("webdav-password")) ?? "";
-          const base = await remoteBase(settings);
-          const b64 = await adapter.webdavDownloadBinary(
-            base + relPath,
-            settings.webdavUser,
-            password,
-          );
+          const b64 = await attachments.download(await attachmentAccess(settings), relPath);
           if (!b64) return false;
           await adapter.attachmentSave(relPath, b64);
           return true;
-        } catch {
+        } catch (err) {
+          log.warn("Attachment download failed", { relPath, error: formatLogError(err) });
           return false;
         }
       },
@@ -2288,6 +2290,18 @@ export function createTodoStore(adapter: PlatformAdapter) {
               ? undefined
               : { oldPassphrase: stored || passphrase },
         });
+      },
+
+      scanRemoteAttachments: async () => {
+        await syncOrThrow();
+        const { db } = get();
+        return attachments.listUnused(await attachmentAccess(db.settings), db, nowMs());
+      },
+
+      deleteRemoteAttachments: async (relPaths) => {
+        await syncOrThrow();
+        const remote = await attachmentAccess(get().db.settings);
+        return attachments.deleteUnused(remote, relPaths, () => get().db);
       },
 
       replaceDb: (db) => {

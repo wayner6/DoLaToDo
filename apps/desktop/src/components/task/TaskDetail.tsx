@@ -51,6 +51,7 @@ import {
   isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
+  formatFileSize,
   isEventTask,
   isTaskOverdueOnDate,
   myDayOptionsFromSettings,
@@ -97,12 +98,6 @@ import {
   TagIcon,
   TrashIcon,
 } from "../ui/icons";
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 function createdAtLabel(ts: number, locale: Locale): string {
   const diff = Date.now() - ts;
@@ -1642,7 +1637,7 @@ export function TaskDetail() {
             >
               <AttachIcon />
               <span className="att-name">{att.name}</span>
-              <span className="att-size">{formatSize(att.size)}</span>
+              <span className="att-size">{formatFileSize(att.size)}</span>
               <button
                 className="icon-btn"
                 style={{ width: 24, height: 24 }}

@@ -1,10 +1,18 @@
 import {
+  MHT1_HEADER_LEN,
+  MHT1_MAGIC_BYTES,
   t,
   type WebdavDownloadResult,
   type WebdavTestResult,
   type WebdavUploadResult,
 } from "@dolatodo/core";
-import { base64ToBytes, bytesToBase64, utf8ToBytes } from "./mobileCrypto";
+import {
+  base64ToBytes,
+  bytesToBase64,
+  mobileDecryptBytes,
+  mobileEncryptBytes,
+  utf8ToBytes,
+} from "./mobileCrypto";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -166,8 +174,10 @@ export async function mobileWebdavUploadBinary(
   username: string,
   password: string,
   base64: string,
+  passphrase?: string,
 ): Promise<{ status: number }> {
-  const bytes = base64ToBytes(base64);
+  const plain = base64ToBytes(base64);
+  const bytes = passphrase ? await mobileEncryptBytes(passphrase, plain) : plain;
   const arrayBuffer = bytes.buffer.slice(
     bytes.byteOffset,
     bytes.byteOffset + bytes.byteLength,
@@ -188,6 +198,7 @@ export async function mobileWebdavDownloadBinary(
   url: string,
   username: string,
   password: string,
+  passphrases: string[] = [],
 ): Promise<string | null> {
   const res = await fetchWithTimeout(url, {
     method: "GET",
@@ -199,6 +210,48 @@ export async function mobileWebdavDownloadBinary(
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(t("sync.errAttachmentDownload", { status: res.status }));
-  const buffer = await res.arrayBuffer();
-  return bytesToBase64(new Uint8Array(buffer));
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const encrypted =
+    bytes.length >= MHT1_HEADER_LEN && MHT1_MAGIC_BYTES.every((b, i) => bytes[i] === b);
+  if (!encrypted || !passphrases.length) return bytesToBase64(bytes);
+  let lastError: unknown;
+  for (const passphrase of passphrases) {
+    try {
+      return bytesToBase64(await mobileDecryptBytes(passphrase, bytes));
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+/** 列出目录内的文件，原样返回 multistatus XML，由 core 统一解析 */
+export async function mobileWebdavPropfind(
+  url: string,
+  username: string,
+  password: string,
+): Promise<{ status: number; body: string }> {
+  const res = await fetchWithTimeout(url, {
+    method: "PROPFIND",
+    headers: {
+      Authorization: basicAuthHeader(username, password),
+      Depth: "1",
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "no-cache",
+    },
+    body: '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>',
+  });
+  return { status: res.status, body: await res.text() };
+}
+
+export async function mobileWebdavDelete(
+  url: string,
+  username: string,
+  password: string,
+): Promise<{ status: number }> {
+  const res = await fetchWithTimeout(url, {
+    method: "DELETE",
+    headers: { Authorization: basicAuthHeader(username, password) },
+  });
+  return { status: res.status };
 }

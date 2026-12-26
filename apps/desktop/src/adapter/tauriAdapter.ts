@@ -29,10 +29,12 @@ export const tauriAdapter: PlatformAdapter = {
   webdavUpload: (url, username, password, body, ifMatch, ifNoneMatch) =>
     api.webdavUpload(url, username, password, body, ifMatch, ifNoneMatch),
   webdavMkcol: (url, username, password) => api.webdavMkcol(url, username, password),
-  webdavUploadBinary: (url, username, password, base64) =>
-    api.webdavUploadBinary(url, username, password, base64),
-  webdavDownloadBinary: (url, username, password) =>
-    api.webdavDownloadBinary(url, username, password),
+  webdavUploadBinary: (url, username, password, base64, passphrase) =>
+    api.webdavUploadBinary(url, username, password, base64, passphrase),
+  webdavDownloadBinary: (url, username, password, passphrases) =>
+    api.webdavDownloadBinary(url, username, password, passphrases),
+  webdavPropfind: (url, username, password) => api.webdavPropfind(url, username, password),
+  webdavDelete: (url, username, password) => api.webdavDelete(url, username, password),
 
   kvGet: (key) =>
     typeof localStorage !== "undefined" ? localStorage.getItem(key) : null,

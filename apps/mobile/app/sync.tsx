@@ -24,6 +24,7 @@ import {
 } from "lucide-react-native";
 import {
   createLogger,
+  formatFileSize,
   formatLogError,
   formatTimestamp,
   isInsecureWebdavUrl,
@@ -91,6 +92,8 @@ export default function SyncScreen() {
   const sync = useMobileStore((s) => s.sync);
   const updateSettings = useMobileStore((s) => s.updateSettings);
   const syncWithEncryption = useMobileStore((s) => s.syncWithEncryption);
+  const scanRemoteAttachments = useMobileStore((s) => s.scanRemoteAttachments);
+  const deleteRemoteAttachments = useMobileStore((s) => s.deleteRemoteAttachments);
 
   const [provider, setProvider] = useState<ProviderId>(() =>
     detectProvider(settings.webdavUrl),
@@ -105,6 +108,7 @@ export default function SyncScreen() {
   const [passphrase, setPassphrase] = useState("");
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
     text: string;
@@ -243,6 +247,47 @@ export default function SyncScreen() {
       });
     }
   };
+
+  const cleanRemote = async (run: () => Promise<string | null>) => {
+    setTestResult(null);
+    setCleaning(true);
+    try {
+      const text = await run();
+      if (text) setTestResult({ ok: true, text });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTestResult({ ok: false, text: t("sync.cleanFailed", { msg }) });
+    } finally {
+      setCleaning(false);
+    }
+  };
+
+  const handleCheckUnused = () =>
+    cleanRemote(async () => {
+      const files = await scanRemoteAttachments();
+      if (!files.length) return t("sync.cleanNone");
+      const size = formatFileSize(files.reduce((sum, f) => sum + f.size, 0));
+      Alert.alert(
+        t("sync.cleanConfirmTitle"),
+        t("sync.cleanConfirm", { n: files.length, size }),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.delete"),
+            style: "destructive",
+            onPress: () =>
+              void cleanRemote(async () => {
+                const n = await deleteRemoteAttachments(files.map((f) => f.relPath));
+                const failed = files.length - n;
+                return failed > 0
+                  ? t("sync.cleanPartial", { n, failed })
+                  : t("sync.cleanDone", { n });
+              }),
+          },
+        ],
+      );
+      return null;
+    });
 
   const handleClearConfig = () => {
     Alert.alert(t("sync.disconnectTitle"), t("sync.disconnectConfirm"), [
@@ -605,11 +650,25 @@ export default function SyncScreen() {
         </View>
 
         {settings.webdavUrl ? (
-          <Pressable style={styles.clearBtn} onPress={handleClearConfig}>
-            <Text style={{ color: palette.danger, fontSize: 14.5 }}>
-              {t("sync.disconnect")}
-            </Text>
-          </Pressable>
+          <>
+            <Pressable
+              style={styles.clearBtn}
+              onPress={() => void handleCheckUnused()}
+              disabled={cleaning || testing || sync.running}
+            >
+              <Text style={{ color: palette.accent, fontSize: 14.5 }}>
+                {t(cleaning ? "sync.cleanChecking" : "sync.cleanTitle")}
+              </Text>
+              <Text style={{ color: palette.textMuted, fontSize: 12.5, marginTop: 4 }}>
+                {t("sync.cleanDesc")}
+              </Text>
+            </Pressable>
+            <Pressable style={styles.clearBtn} onPress={handleClearConfig}>
+              <Text style={{ color: palette.danger, fontSize: 14.5 }}>
+                {t("sync.disconnect")}
+              </Text>
+            </Pressable>
+          </>
         ) : null}
       </ScrollView>
       </KeyboardAvoidingView>

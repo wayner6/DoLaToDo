@@ -25,7 +25,7 @@
 - **完成任务**：应用和 Agent 桥接都走 `completeTaskInDb`（`domain/completion.ts`），不要另写一份。撤销完成时，只收回 `updatedAt === createdAt` 的下一次。
 - **重复规则**：`totalOccurrences` 把跳过的日期也算作用掉的次数，与 RRULE 的 `COUNT` 一致。程序自动计算的日期不能改每月、每年的锚点。
 - **彻底删除**：`scrubPurgedTask` 清空内容。30 天自动净化不刷新 `updatedAt`，否则会盖掉其他设备上较晚的恢复操作。
-- **加密**：只能通过 `syncWithEncryption` 改变，不要直接改 `webdavEncrypt` 或口令。附件目前不加密。
+- **加密**：只能通过 `syncWithEncryption` 改变，不要直接改 `webdavEncrypt` 或口令。附件跟随同一设置加密，逻辑在 `packages/core/src/sync/attachmentSync.ts`：换加密方式后按 `mht-recrypt-base` 逐个重传，没传完时旧口令保留在 `sync-passphrase-previous`。
 - **上传的 `settings`**：应用只上传 `SHARED_SETTING_KEYS`（`sync/syncClient.ts`）。Agent 桥接需要新的设置项时要加到这里；桥接自己写回时原样保留远端设置。
 - **撤销**：新的破坏性操作用 `undoable(label, run)` 包起来。
 - **提醒**：判断逻辑在 `domain/reminderQueue.ts`，进度只存本机。Windows 通知进入操作中心后收不到点击，所以应用内另有提醒卡片。
@@ -87,7 +87,6 @@ GitHub 有时分配不到 macOS arm64 机器，任务会显示 cancelled，与�
 
 ## 等用户决定
 
-- 附件加密和远端附件清理：用户已同意做，具体方案待确认。
 - 介绍网页暂不需要，`pages.yml` 只保留手动运行。
 
 ## 新功能（未经用户确认不要做）

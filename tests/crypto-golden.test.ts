@@ -16,6 +16,8 @@ import {
   bytesToUtf8,
   mobileCryptoDecrypt,
   mobileCryptoEncrypt,
+  mobileDecryptBytes,
+  mobileEncryptBytes,
   registerNativeMht1Engine,
   utf8ToBytes,
 } from "../apps/mobile/src/adapter/mobileCrypto";
@@ -141,5 +143,28 @@ describe("cross-platform MHT1 crypto golden vector", () => {
     await expect(
       mobileCryptoDecrypt(GOLDEN.passphrase, bytesToBase64(tamperedBytes)),
     ).rejects.toThrow();
+  });
+
+  it("encrypts a batch of mobile attachments with one key derivation and a fresh nonce each", async () => {
+    let derived = 0;
+    let counter = 0;
+    registerNativeMht1Engine({
+      randomBytes: async (length) => new Uint8Array(length).fill(++counter),
+      argon2id: async (passphrase, salt) => {
+        derived += 1;
+        return new Uint8Array(32).fill(passphrase.length + salt[0]);
+      },
+      aes256GcmEncrypt: async (k, n, plain) => nodeAes256GcmEncrypt(k, n, plain),
+      aes256GcmDecrypt: async (k, n, cipher) => nodeAes256GcmDecrypt(k, n, cipher),
+    });
+    const file = Uint8Array.from([0, 255, 128, 7]);
+    const sealed = [];
+    for (let i = 0; i < 3; i++) sealed.push(await mobileEncryptBytes("pass", file));
+    expect(new Set(sealed.map((x) => bytesToHex(unpackMht1Bytes(x).nonce))).size).toBe(3);
+    for (const x of sealed) expect(await mobileDecryptBytes("pass", x)).toEqual(file);
+    expect(derived).toBe(1);
+    await expect(mobileDecryptBytes("wrong!", sealed[0])).rejects.toThrow();
+    await mobileEncryptBytes("another", file);
+    expect(derived).toBe(3);
   });
 });

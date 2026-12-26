@@ -31,6 +31,8 @@ export interface SyncOutcome {
   db: DB;
   uploaded: boolean;
   message: string;
+  /** 远端原来没有 data.json，这次是新建的 */
+  created?: boolean;
   /** 远端未变且本机也没有新内容，db 就是传入的本地数据 */
   notModified?: boolean;
   /** 同步完成时远端的状态；服务器没有返回 ETag 时缺省 */
@@ -357,6 +359,7 @@ export async function doSyncWith(
   return {
     db: merged,
     uploaded: true,
+    created: !remote,
     message: remote ? t("sync.mergedAndUploaded") : t("sync.createdAndUploaded"),
     remote: result.etag
       ? { etag: result.etag, fingerprint: fingerprint(merged) }

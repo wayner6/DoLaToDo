@@ -53,7 +53,7 @@ Built as a TypeScript monorepo with **Tauri v2 + React + Rust** (Desktop), **Exp
 - **Local-First Forever**: All todos, attachments, custom backgrounds, and daily snapshots stay directly on your device — instant offline startup, zero account lock-in, with one-click local JSON/CSV backup & restore.
 - **Zero-Overlap Minimalist Workflow**: Stripped down to three clear core views (**Todos**, **Calendar**, **Priority**) plus **Completed** and **Trash** archives — identical across desktop and mobile.
 - **Desktop + Mobile + AI Agents**: One shared pure-TypeScript domain core across Windows, macOS, Linux, Android, iOS, and external AI assistants (Claude Code, Cursor, etc.).
-- **Instant WebDAV Sync**: Sync automatically on every edit via any WebDAV server (Jianguoyun, Nextcloud, Synology NAS, etc.) with optional MHT1 end-to-end encryption of task data (attachments are not encrypted) and per-entity LWW merge.
+- **Instant WebDAV Sync**: Sync automatically on every edit via any WebDAV server (Jianguoyun, Nextcloud, Synology NAS, etc.) with optional MHT1 end-to-end encryption of tasks and attachments and per-entity LWW merge.
 
 ---
 
@@ -96,7 +96,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 
 ### Data Sovereignty, Instant Sync & Auto-Updates
 - **Local Backup Center**: Automatic daily snapshots kept for 21 days on desktop, one-click restore in **Settings → Sync & Data**, plus manual JSON and CSV export/import.
-- **Instant WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; automatically syncs shortly after every edit with per-entity LWW merge, tombstone deletes, `If-Match` conflict retry, optional **MHT1 end-to-end encryption** of task data (attachments are uploaded unencrypted), and mobile background sync.
+- **Instant WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; automatically syncs shortly after every edit with per-entity LWW merge, tombstone deletes, `If-Match` conflict retry, optional **MHT1 end-to-end encryption** of tasks and attachments, and mobile background sync.
 - **Built-in Accelerated Auto-Updater**: In-app update checks and SHA-256 verified downloads with built-in CDN acceleration and seamless silent self-update on Windows.
 - **Microsoft To Do Migration**: Built-in Microsoft Graph device-code wizard with selective list preview and `sourceId` deduplication.
 - **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents over WebDAV via `npx -y dolatodo-mcp` or `todo` CLI. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).

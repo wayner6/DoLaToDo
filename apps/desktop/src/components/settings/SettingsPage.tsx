@@ -31,6 +31,7 @@ import {
   type MessageKey,
   type MyDayRolloverMode,
   type StartupViewMode,
+  formatFileSize,
   type ToggleableSmartViewId,
   type UiDensity,
   type WeekStartsOnSetting,
@@ -74,6 +75,7 @@ import {
   StarOutlineIcon,
   SunIcon,
   SunriseIcon,
+  TrashIcon,
   UploadIcon,
 } from "../ui/icons";
 
@@ -280,6 +282,8 @@ export function SettingsPage() {
   const previewCsvImport = useStore((s) => s.previewCsvImport);
   const syncNow = useStore((s) => s.syncNow);
   const sync = useStore((s) => s.sync);
+  const scanRemoteAttachments = useStore((s) => s.scanRemoteAttachments);
+  const deleteRemoteAttachments = useStore((s) => s.deleteRemoteAttachments);
   const { avatarUrl, hasCustomAvatar, pickAvatar, clearAvatar } = useAvatar();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
@@ -717,6 +721,45 @@ export function SettingsPage() {
       setBusy(null);
     }
   };
+
+  const cleanRemote = async (run: () => Promise<string | null>) => {
+    setMessage(null);
+    setBusy("clean-remote");
+    try {
+      const text = await run();
+      if (text) setMessage({ kind: "ok", text });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setMessage({ kind: "err", text: t("sync.cleanFailed", { msg }) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const checkUnusedAttachments = () =>
+    cleanRemote(async () => {
+      const files = await scanRemoteAttachments();
+      if (!files.length) return t("sync.cleanNone");
+      confirmDelete({
+        always: true,
+        danger: true,
+        title: t("sync.cleanConfirmTitle"),
+        message: t("sync.cleanConfirm", {
+          n: files.length,
+          size: formatFileSize(files.reduce((sum, f) => sum + f.size, 0)),
+        }),
+        confirmLabel: t("common.delete"),
+        onConfirm: () =>
+          void cleanRemote(async () => {
+            const n = await deleteRemoteAttachments(files.map((f) => f.relPath));
+            const failed = files.length - n;
+            return failed > 0
+              ? t("sync.cleanPartial", { n, failed })
+              : t("sync.cleanDone", { n });
+          }),
+      });
+      return null;
+    });
 
   const hasWebdav = Boolean(settings.webdavUrl && settings.webdavUser);
   const agentReadiness = getAgentBridgeReadiness(settings);
@@ -1361,6 +1404,23 @@ export function SettingsPage() {
                     />
                   </div>
                 </div>
+
+                {hasWebdav ? (
+                  <SettingRow
+                    icon={<TrashIcon size={16} strokeWidth={1.5} />}
+                    label={t("sync.cleanTitle")}
+                    description={t("sync.cleanDesc")}
+                  >
+                    <button
+                      type="button"
+                      className="settings-chip-btn"
+                      disabled={busy !== null || sync.running}
+                      onClick={() => void checkUnusedAttachments()}
+                    >
+                      {t(busy === "clean-remote" ? "sync.cleanChecking" : "sync.cleanAction")}
+                    </button>
+                  </SettingRow>
+                ) : null}
 
                 <button
                   type="button"

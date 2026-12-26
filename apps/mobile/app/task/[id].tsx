@@ -70,6 +70,7 @@ import {
   isTaskOverdueOnDate,
   minutesToHHmm,
   sanitizeTaskTimeblock,
+  formatFileSize,
   isEventTask,
   listById,
   myDayOptionsFromSettings,
@@ -109,13 +110,6 @@ import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
-
-function formatFileSize(bytes: number): string {
-  if (!bytes || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export default function TaskDetailScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
@@ -897,7 +891,7 @@ export default function TaskDetailScreen() {
         {/* 附件列表 */}
         {activeAttachments.map((att) => {
           const isImg = att.mime.startsWith("image/");
-          const sizeText = formatFileSize(att.size);
+          const sizeText = att.size > 0 ? formatFileSize(att.size) : "";
           return (
             <Pressable
               key={att.id}

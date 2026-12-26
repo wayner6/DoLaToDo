@@ -1,4 +1,4 @@
-use crate::{logging, msg};
+use crate::{crypto, logging, msg, run_blocking};
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -192,11 +192,19 @@ pub async fn webdav_upload_binary(
     username: String,
     password: String,
     base64: String,
+    passphrase: Option<String>,
 ) -> Result<Value, String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
-    let bytes = STANDARD
-        .decode(base64)
-        .map_err(|e| format!("{}: {e}", msg("附件编码错误", "Attachment encoding error")))?;
+    let bytes = run_blocking(move || {
+        let bytes = STANDARD
+            .decode(base64)
+            .map_err(|e| format!("{}: {e}", msg("附件编码错误", "Attachment encoding error")))?;
+        match passphrase {
+            Some(p) => crypto::encrypt_bytes(&p, &bytes),
+            None => Ok(bytes),
+        }
+    })
+    .await?;
     let res = client()?
         .put(&url)
         .basic_auth(&username, Some(&password))
@@ -226,6 +234,7 @@ pub async fn webdav_download_binary(
     url: String,
     username: String,
     password: String,
+    passphrases: Option<Vec<String>>,
 ) -> Result<Option<String>, String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let res = client()?
@@ -253,5 +262,62 @@ pub async fn webdav_download_binary(
         .bytes()
         .await
         .map_err(|e| format!("{}: {e}", msg("读取附件失败", "Failed to read attachment")))?;
-    Ok(Some(STANDARD.encode(bytes)))
+    let passphrases = passphrases.unwrap_or_default();
+    run_blocking(move || {
+        if passphrases.is_empty() || !crypto::is_encrypted(&bytes) {
+            return Ok(Some(STANDARD.encode(bytes)));
+        }
+        let mut last_err = String::new();
+        for passphrase in &passphrases {
+            match crypto::decrypt_bytes(passphrase, &bytes) {
+                Ok(plain) => return Ok(Some(STANDARD.encode(plain))),
+                Err(e) => last_err = e,
+            }
+        }
+        Err(last_err)
+    })
+    .await
+}
+
+/// 列出目录内的文件，原样返回 multistatus XML，由 core 统一解析
+#[tauri::command]
+pub async fn webdav_propfind(
+    url: String,
+    username: String,
+    password: String,
+) -> Result<Value, String> {
+    let body = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>"#;
+    let res = client()?
+        .request(
+            reqwest::Method::from_bytes(b"PROPFIND").map_err(|e| e.to_string())?,
+            &url,
+        )
+        .basic_auth(&username, Some(&password))
+        .header("Depth", "1")
+        .header("Content-Type", "application/xml; charset=utf-8")
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| format!("{}: {e}", msg("连接失败", "Connection failed")))?;
+    let status = res.status().as_u16();
+    let body = res
+        .text()
+        .await
+        .map_err(|e| format!("{}: {e}", msg("读取响应失败", "Failed to read response")))?;
+    Ok(json!({ "status": status, "body": body }))
+}
+
+#[tauri::command]
+pub async fn webdav_delete(
+    url: String,
+    username: String,
+    password: String,
+) -> Result<Value, String> {
+    let res = client()?
+        .delete(&url)
+        .basic_auth(&username, Some(&password))
+        .send()
+        .await
+        .map_err(|e| format!("{}: {e}", msg("连接失败", "Connection failed")))?;
+    Ok(json!({ "status": res.status().as_u16() }))
 }

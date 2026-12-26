@@ -22,7 +22,9 @@ import {
 } from "../utils/feedback";
 import {
   mobileWebdavDownload,
+  mobileWebdavDelete,
   mobileWebdavDownloadBinary,
+  mobileWebdavPropfind,
   mobileWebdavMkcol,
   mobileWebdavTest,
   mobileWebdavUpload,
@@ -412,6 +414,8 @@ export const mobileAdapter: PlatformAdapter = {
   webdavMkcol: mobileWebdavMkcol,
   webdavUploadBinary: mobileWebdavUploadBinary,
   webdavDownloadBinary: mobileWebdavDownloadBinary,
+  webdavPropfind: mobileWebdavPropfind,
+  webdavDelete: mobileWebdavDelete,
 
   kvGet: async (key) => {
     const kv = await readKvStore();

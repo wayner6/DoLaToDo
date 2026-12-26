@@ -60,20 +60,32 @@ export interface SyncTransport {
     ifNoneMatch?: boolean,
   ): Promise<WebdavUploadResult>;
   webdavMkcol(url: string, username: string, password: string): Promise<{ status: number }>;
+  /** 传入 passphrase 时上传 MHT1 密文（原始字节，不再做 Base64） */
   webdavUploadBinary(
     url: string,
     username: string,
     password: string,
     base64: string,
+    passphrase?: string,
   ): Promise<{ status: number }>;
+  /** 传入口令时，MHT1 密文依次尝试解密，全部失败则抛错；明文文件原样返回 */
   webdavDownloadBinary(
     url: string,
     username: string,
     password: string,
+    passphrases?: string[],
   ): Promise<string | null>;
 }
 
 export interface PlatformAdapter extends SyncTransport {
+  /** 列目录（Depth: 1），返回原始 multistatus XML；未提供时不能清理远端附件 */
+  webdavPropfind?(
+    url: string,
+    username: string,
+    password: string,
+  ): Promise<{ status: number; body: string }>;
+  webdavDelete?(url: string, username: string, password: string): Promise<{ status: number }>;
+
   loadDb(): Promise<LoadResult>;
   saveDb(db: DB): Promise<void>;
   exportData(path: string, content: string): Promise<void>;

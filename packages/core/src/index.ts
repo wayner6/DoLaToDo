@@ -21,6 +21,7 @@ export * from "./store/adapter";
 export * from "./store/store";
 export * from "./store/widgetSnapshot";
 export * from "./sync/agentBridgeGuide";
+export * from "./sync/attachmentSync";
 export * from "./sync/cryptoSpec";
 export * from "./sync/graphImport";
 export * from "./sync/merge";

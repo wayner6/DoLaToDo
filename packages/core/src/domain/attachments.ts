@@ -1,5 +1,11 @@
 import type { DB } from "./model";
 
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 /** 每日备份保留 21 天，宽限期要更长，恢复旧备份时附件才还在 */
 export const ORPHAN_ATTACHMENT_GRACE_MS = 30 * 86400000;
 

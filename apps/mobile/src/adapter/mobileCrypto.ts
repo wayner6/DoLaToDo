@@ -63,6 +63,8 @@ let registeredEngine: NativeMht1Engine = DEFAULT_MHT1_ENGINE;
 /** 注册自定义/原生 Argon2id + AES-256-GCM 引擎（默认已内置与桌面端互通的纯 TS 引擎） */
 export function registerNativeMht1Engine(engine: NativeMht1Engine): void {
   registeredEngine = engine;
+  keyCache.clear();
+  sessionSalt = null;
 }
 
 const BASE64_CHARS =
@@ -121,33 +123,62 @@ export function bytesToUtf8(bytes: Uint8Array): string {
   return decodeURIComponent(escape(bin));
 }
 
+/** 纯 JS 的 Argon2id 在手机上要一秒以上，一批附件共用密钥 */
+const MAX_CACHED_KEYS = 4;
+const keyCache = new Map<string, Promise<Uint8Array>>();
+
+function deriveKey(passphrase: string, salt: Uint8Array): Promise<Uint8Array> {
+  const id = JSON.stringify([passphrase, bytesToBase64(salt)]);
+  const cached = keyCache.get(id);
+  if (cached) return cached;
+  const key = registeredEngine.argon2id(passphrase, salt, MHT1_ARGON2_PARAMS);
+  keyCache.set(id, key);
+  key.catch(() => keyCache.delete(id));
+  if (keyCache.size > MAX_CACHED_KEYS) {
+    keyCache.delete(keyCache.keys().next().value as string);
+  }
+  return key;
+}
+
+/** 本次运行中同一口令共用一个盐；随机数每次重新生成，密钥复用是安全的 */
+let sessionSalt: { passphrase: string; salt: Uint8Array } | null = null;
+
+export async function mobileEncryptBytes(
+  passphrase: string,
+  plaintext: Uint8Array,
+): Promise<Uint8Array> {
+  if (sessionSalt?.passphrase !== passphrase) {
+    sessionSalt = { passphrase, salt: await registeredEngine.randomBytes(MHT1_SALT_LEN) };
+  }
+  const { salt } = sessionSalt;
+  const nonce = await registeredEngine.randomBytes(MHT1_NONCE_LEN);
+  const key = await deriveKey(passphrase, salt);
+  const ciphertext = await registeredEngine.aes256GcmEncrypt(key, nonce, plaintext);
+  return packMht1Bytes({ salt, nonce, ciphertext });
+}
+
+export async function mobileDecryptBytes(
+  passphrase: string,
+  raw: Uint8Array,
+): Promise<Uint8Array> {
+  const { salt, nonce, ciphertext } = unpackMht1Bytes(raw);
+  return registeredEngine.aes256GcmDecrypt(
+    await deriveKey(passphrase, salt),
+    nonce,
+    ciphertext,
+  );
+}
+
 export async function mobileCryptoEncrypt(
   passphrase: string,
   plaintext: string,
 ): Promise<string> {
-  if (!registeredEngine) {
-    throw new Error(t("sync.errMobileCryptoNotReady"));
-  }
-  const salt = await registeredEngine.randomBytes(MHT1_SALT_LEN);
-  const nonce = await registeredEngine.randomBytes(MHT1_NONCE_LEN);
-  const key = await registeredEngine.argon2id(passphrase, salt, MHT1_ARGON2_PARAMS);
-  const ciphertext = await registeredEngine.aes256GcmEncrypt(
-    key,
-    nonce,
-    utf8ToBytes(plaintext),
-  );
-  return bytesToBase64(packMht1Bytes({ salt, nonce, ciphertext }));
+  return bytesToBase64(await mobileEncryptBytes(passphrase, utf8ToBytes(plaintext)));
 }
 
 export async function mobileCryptoDecrypt(
   passphrase: string,
   payload: string,
 ): Promise<string> {
-  if (!registeredEngine) {
-    throw new Error(t("sync.errMobileCryptoNotReady"));
-  }
-  const { salt, nonce, ciphertext } = unpackMht1Bytes(base64ToBytes(payload.trim()));
-  const key = await registeredEngine.argon2id(passphrase, salt, MHT1_ARGON2_PARAMS);
-  const plaintext = await registeredEngine.aes256GcmDecrypt(key, nonce, ciphertext);
-  return bytesToUtf8(plaintext);
+  return bytesToUtf8(await mobileDecryptBytes(passphrase, base64ToBytes(payload.trim())));
 }

@@ -186,19 +186,31 @@ export const api = {
     username: string,
     password: string,
     base64: string,
+    passphrase?: string,
   ) =>
     invoke<{ status: number }>("webdav_upload_binary", {
       url,
       username,
       password,
       base64,
+      passphrase,
     }),
-  webdavDownloadBinary: (url: string, username: string, password: string) =>
+  webdavDownloadBinary: (
+    url: string,
+    username: string,
+    password: string,
+    passphrases?: string[],
+  ) =>
     invoke<string | null>("webdav_download_binary", {
       url,
       username,
       password,
+      passphrases,
     }),
+  webdavPropfind: (url: string, username: string, password: string) =>
+    invoke<{ status: number; body: string }>("webdav_propfind", { url, username, password }),
+  webdavDelete: (url: string, username: string, password: string) =>
+    invoke<{ status: number }>("webdav_delete", { url, username, password }),
 
   graphDeviceStart: (clientId: string) =>
     invoke<GraphDeviceInfo>("graph_device_start", { clientId }),

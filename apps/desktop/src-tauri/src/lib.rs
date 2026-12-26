@@ -956,6 +956,8 @@ pub fn run() {
             sync::webdav_mkcol,
             sync::webdav_upload_binary,
             sync::webdav_download_binary,
+            sync::webdav_propfind,
+            sync::webdav_delete,
             graph::graph_device_start,
             graph::graph_poll_token,
             graph::graph_refresh,
