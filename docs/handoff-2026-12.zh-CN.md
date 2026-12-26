@@ -35,7 +35,7 @@
 
 - 应用标识 `com.dolatodo.app`、WebDAV 文件夹 `DoLaToDo`、npm 包 `dolatodo-mcp`。不兼容旧标识，代码里没有迁移逻辑。
 - `tests/legacy-name.test.ts` 检查所有受 git 管理的文件，出现旧名称就失败。只有 README 里带上游仓库链接的来源说明例外。
-- `dolatodo-mcp` 还没有发布到 npm。发布前要注册账号并配置 `NPM_TOKEN`，否则 AI 接入说明里的 `npx` 命令用不了。
+- `dolatodo-mcp` 没有发布到 npm，也不需要：桌面版自带脚本（`src-tauri/src/agent.rs` 在打开“AI Agent 接入”时把它写到数据目录的 `agent/`，以后每次启动自动更新；开发模式下没有打包脚本，弹窗会显示 `npx` 写法），发版时另附 `dolatodo-mcp.tgz` 供 `npx` 直接安装。`latest/download` 链接要等 v0.8.1 之后的第一个版本发布才有效。
 - v0.8.1 不能从 v0.8.0 在软件内更新：安装器的注册表位置跟着应用标识变了，自定义过安装目录时会装到默认位置。之后的版本不受影响。
 
 ## 性能实测

@@ -30,7 +30,7 @@ DoLaToDo is local-first, so AI tools talk to your tasks through your own **WebDA
 4. Click **Test Connection**, then **Save & Sync** once so the app creates `DoLaToDo/data.json` on your drive.
 
 > [!IMPORTANT]
-> Make sure **Node.js 20+** is installed on the computer running your AI client (needed for `npx -y dolatodo-mcp`). You can check by running `node -v` in your terminal.
+> Make sure **Node.js 20+** is installed on the computer running your AI client (it runs the MCP server). You can check by running `node -v` in your terminal.
 
 ---
 
@@ -63,7 +63,7 @@ Paste the copied JSON into your client's MCP config file (for example, `.mcp.jso
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
+      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -75,14 +75,17 @@ Paste the copied JSON into your client's MCP config file (for example, `.mcp.jso
 }
 ```
 
-Restart or reload your AI client's MCP servers — `dolatodo` will launch automatically via `npx` with zero manual installation.
+Restart or reload your AI client's MCP servers.
+
+> [!NOTE]
+> A config copied from the **desktop app** uses `"command": "node"` with a local script path. The script ships with the app, needs no download and is updated together with the app. The `npx` form above is for configs copied on a phone, or for computers without the desktop app; it downloads from GitHub on first start.
 
 ### Option B: Terminal CLI / Cloud Agent
 
 If you want to run commands from a terminal or a cloud agent (like OpenClaw / Hermes) that uses shell commands:
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 Then paste the environment variables copied from the **CLI / Environment Variables** tab, fill in your App Password, and run `todo tasks --myday`.

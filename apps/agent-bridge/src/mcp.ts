@@ -29,9 +29,12 @@ import { createToolSpecs, type McpDeps } from "./mcp-tools";
 
 export type { McpDeps } from "./mcp-tools";
 
+/** 由 scripts/build.mjs 写入；直接跑源码（测试）时没有 */
+declare const __BRIDGE_VERSION__: string | undefined;
+
 const SERVER_INFO = {
   name: "todo-mcp",
-  version: process.env.npm_package_version || "0.4.3",
+  version: typeof __BRIDGE_VERSION__ === "string" ? __BRIDGE_VERSION__ : "0.0.0-dev",
 } as const;
 const DEFAULT_HTTP_PORT = 8787;
 const MAX_BODY_BYTES = 1_000_000;

@@ -99,7 +99,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Instant WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; automatically syncs shortly after every edit with per-entity LWW merge, tombstone deletes, `If-Match` conflict retry, optional **MHT1 end-to-end encryption** of tasks and attachments, and mobile background sync.
 - **Built-in Accelerated Auto-Updater**: In-app update checks and SHA-256 verified downloads with built-in CDN acceleration and seamless silent self-update on Windows.
 - **Microsoft To Do Migration**: Built-in Microsoft Graph device-code wizard with selective list preview and `sourceId` deduplication.
-- **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents over WebDAV via `npx -y dolatodo-mcp` or `todo` CLI. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).
+- **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents over WebDAV via MCP or the `todo` CLI. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).
 
 ---
 
@@ -171,14 +171,14 @@ DoLaToDo desktop includes a built-in **4-step Migration Wizard** (**Settings →
 
 ## AI Agent Quickstart (MCP & CLI)
 
-Connect Claude Code, Cursor, or cloud agents to your todos over WebDAV with zero local repo checkout (enable **WebDAV Multi-Device Sync** in the app first, or copy a pre-filled redacted config from **Settings → Sync & Data → AI Agent Integration**):
+Connect Claude Code, Cursor, or cloud agents to your todos over WebDAV with zero local repo checkout (enable **WebDAV Multi-Device Sync** in the app first, or copy a pre-filled redacted config from **Settings → Sync & Data → AI Agent Integration**; the desktop app ships the scripts it needs):
 
 ```json
 {
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
+      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -194,7 +194,7 @@ Connect Claude Code, Cursor, or cloud agents to your todos over WebDAV with zero
 <summary>Standalone <code>todo</code> CLI quick commands</summary>
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'

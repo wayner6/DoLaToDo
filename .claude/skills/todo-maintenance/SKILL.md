@@ -38,6 +38,7 @@ todo add "Title" --remind-in 30m            # or --remind <ISO|epoch|YYYY-MM-DD 
 todo update <id> --due 2026-12-03 --notes ""
 todo update <id> --remind 2026-12-05T09:00:00+08:00
 todo update <id> --no-remind                # clear the reminder
+todo add "Meeting" --block "tomorrow 14:00-15:00"  # start-end time; --block "" clears it (MCP: timeblock)
 todo complete <id>
 todo uncomplete <id>
 todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]

@@ -876,7 +876,7 @@ export const en: MessageDictionary = {
   "agentGuide.copyFailed": "Copy failed. Please select and copy manually.",
   "agentGuide.shareConfig": "Share config",
   "agentGuide.openDocs": "View full docs",
-  "agentGuide.passwordNote": "For security, the password is redacted as a placeholder. Replace it with your WebDAV app password after pasting.",
+  "agentGuide.passwordNote": "For security, the password is redacted as a placeholder. Replace it with your WebDAV app password after pasting. The computer running the AI tool needs Node.js 20 or newer.",
 
   // Appearance & Window settings (Frosted Glass & Desktop behavior)
   "settings.glassBackdrop": "Canvas atmosphere",

@@ -30,7 +30,7 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
 4. 点击 **「测试连接」** 通过后，点击 **「保存并同步」**，让软件在网盘中自动生成 `DoLaToDo/data.json`。
 
 > [!IMPORTANT]
-> 运行 AI 客户端的电脑需要安装 **Node.js 20 及以上版本**（用于免安装启动 `npx -y dolatodo-mcp`）。可在终端输入 `node -v` 检查版本。
+> 运行 AI 客户端的电脑需要安装 **Node.js 20 及以上版本**（MCP 服务用它运行）。可在终端输入 `node -v` 检查版本。
 
 ---
 
@@ -63,7 +63,7 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
+      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -75,14 +75,17 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
 }
 ```
 
-保存并重载 AI 客户端的 MCP 服务即可，首次调用会通过 `npx` 自动拉取并运行，无需手动安装。
+保存并重载 AI 客户端的 MCP 服务即可。
+
+> [!NOTE]
+> 从**桌面版**复制的配置里是 `"command": "node"` 和本机的脚本路径。脚本随软件附带，不用联网下载，软件更新后会一起更新。上面的 `npx` 写法用于手机上复制的配置，或没有安装桌面版的电脑，首次启动会从 GitHub 下载。
 
 ### 方式 B：命令行 / 云端 Agent
 
 如果你希望在终端或具备 Shell 能力的云端 Agent（如 OpenClaw / Hermes）中使用：
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 然后粘贴从 **「CLI / 环境变量」** 标签页复制的环境变量、填入应用密码，即可运行 `todo tasks --myday` 查看待办。

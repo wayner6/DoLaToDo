@@ -99,7 +99,7 @@
 - **WebDAV 改动即同步**：原生支持坚果云、Nextcloud、群晖等任意 WebDAV 服务，修改待办后自动即时触发同步；采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试，支持可选 **MHT1 端到端加密**（任务和附件一起加密）与移动端后台定时同步。
 - **内置加速源 & 自动更新**：应用内检查更新时自动选用最快的下载源并强制校验 SHA-256 指纹；Windows 端支持后台静默更新并自动重启。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码只读授权，支持多清单预览勾选与重复导入自动去重。
-- **AI Agent 桥接（CLI / MCP）**：通过 `npx -y dolatodo-mcp` 或 `todo` CLI 经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；详细教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
+- **AI Agent 桥接（CLI / MCP）**：通过 MCP 或 `todo` CLI 经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；详细教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
 
 ---
 
@@ -171,14 +171,14 @@
 
 ## AI Agent 快速接入（MCP & CLI）
 
-无需拉取源码，通过 `npx` 一行命令即可让 Claude Code、Cursor 或云端 Agent 经 WebDAV 协同维护你的待办（请先在应用内开启 **WebDAV 多端同步**，也可在 **设置 → 同步与数据 → AI Agent 接入** 中直接复制脱敏配置）：
+无需拉取源码，复制一段配置即可让 Claude Code、Cursor 或云端 Agent 经 WebDAV 协同维护你的待办（请先在应用内开启 **WebDAV 多端同步**，也可在 **设置 → 同步与数据 → AI Agent 接入** 中直接复制脱敏配置，桌面版自带所需脚本）：
 
 ```json
 {
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
+      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -194,7 +194,7 @@
 <summary>独立 <code>todo</code> CLI 命令行快速上手</summary>
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'

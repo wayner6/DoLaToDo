@@ -78,14 +78,14 @@ https://dav.jianguoyun.com/dav/Todo/DoLaToDo/data.json -> used as-is
 
 ### Option A: `.mcp.json` / Client JSON Config (Claude Code, Cursor, Claude Desktop, Cherry Studio)
 
-Zero manual installation — `npx` runs `dolatodo-mcp` directly:
+On a computer with the desktop app, use the config copied from **Settings → Sync & Data → AI Agent Integration** (`node` plus a local script path, nothing to download). Elsewhere, `npx` runs it from the GitHub release (it is not on npm):
 
 ```json
 {
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
+      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -105,7 +105,7 @@ claude mcp add dolatodo \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- npx -y dolatodo-mcp
+  -- npx -y https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 Verify registration with `claude mcp list`. Every MCP tool returns a structured JSON envelope; failures set `isError: true` with `error.code`.
@@ -123,7 +123,7 @@ export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 export TODO_MCP_TOKEN='<STRONG_RANDOM_TOKEN>'
 export TODO_HTTP_PORT=8787
 
-npx -y dolatodo-mcp --http
+npx -y https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz --http
 ```
 
 - Listens on `127.0.0.1:8787` (`POST`, `GET`, `DELETE` on `/mcp`).
@@ -220,7 +220,7 @@ sequenceDiagram
 Install globally to register `todo`, `todo-mcp`, and `dolatodo-mcp`:
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 Set your environment variables (Bash / PowerShell):
@@ -248,6 +248,7 @@ todo add "Call Mom" --remind-in 30m
 todo add "Catch flight" --remind "2026-12-10 09:00" --timezone Asia/Shanghai
 todo update <taskId> --due 2026-12-12 --notes "Updated scope"
 todo update <taskId> --no-remind
+todo add "Meeting" --block "tomorrow 14:00-15:00"   # time block; --block "" clears it
 todo complete <taskId>
 todo myday <taskId> --remove
 

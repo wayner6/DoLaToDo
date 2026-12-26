@@ -328,6 +328,26 @@ jobs:
           zip -r "${OUT}" Payload
           gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
 
+  agent-package:
+    name: Package dolatodo-mcp
+    needs: create-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # 不在 npm 上，用户用 npx 直接安装这个附件；文件名固定，latest 链接才有效
+      - name: Pack and upload dolatodo-mcp.tgz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm pack --workspace dolatodo-mcp
+          mv dolatodo-mcp-*.tgz dolatodo-mcp.tgz
+          gh release upload "${{ needs.create-release.outputs.tag }}" dolatodo-mcp.tgz -R "${{ github.repository }}" --clobber
+
   publish-npm:
     name: Publish npm (dolatodo-mcp)
     needs: create-release
@@ -376,7 +396,7 @@ jobs:
 
   checksums:
     name: Generate SHA256SUMS
-    needs: [create-release, build, mobile-android, mobile-ios]
+    needs: [create-release, build, mobile-android, mobile-ios, agent-package]
     if: always() && needs.create-release.result == 'success'
     runs-on: ubuntu-latest
     steps:

@@ -2,7 +2,7 @@
 
 [English](mcp-setup.md) · **简体中文** · [← AI 接入入门（普通用户）](ai-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
 
-本文档为 **`dolatodo-mcp`**（独立零运行时依赖 npm 包，包含 MCP 服务器 `dolatodo-mcp` / `todo-mcp` 与命令行 `todo`）的完整配置与技术参考。
+本文档为 **`dolatodo-mcp`**（独立零运行时依赖的 Node.js 包，包含 MCP 服务器 `dolatodo-mcp` / `todo-mcp` 与命令行 `todo`）的完整配置与技术参考。
 
 > [!TIP]
 > 如果你只是想在 3 分钟内快速把待办接进 AI，推荐先看图文入门指南：[**AI 接入入门指南**](ai-setup.zh-CN.md)。
@@ -78,14 +78,14 @@ https://dav.jianguoyun.com/dav/Todo/DoLaToDo/data.json -> 原样使用
 
 ### 方式 A：配置文件（Claude Code / Cursor / Claude Desktop / Cherry Studio）
 
-无需手动安装，直接通过 `npx` 免安装拉起：
+装了桌面版的电脑，请直接用 **设置 → 同步与数据 → AI Agent 接入** 里复制的配置（`node` 加本机脚本路径，不用下载）。其他电脑用 `npx` 从 GitHub 发行版启动（没有发布到 npm）：
 
 ```json
 {
   "mcpServers": {
     "dolatodo": {
       "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
+      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -105,7 +105,7 @@ claude mcp add dolatodo \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- npx -y dolatodo-mcp
+  -- npx -y https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 配置后可用 `claude mcp list` 验证连接。所有 MCP 工具均返回统一 JSON 信封，失败时 `isError: true` 并携带 `error.code`。
@@ -123,7 +123,7 @@ export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 export TODO_MCP_TOKEN='<随机高强度Token>'
 export TODO_HTTP_PORT=8787
 
-npx -y dolatodo-mcp --http
+npx -y https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz --http
 ```
 
 - 默认绑定 `127.0.0.1:8787`，在 `/mcp` 上支持 `POST`、`GET`、`DELETE`。
@@ -220,7 +220,7 @@ sequenceDiagram
 全局安装后即可直接在终端使用 `todo`、`todo-mcp` 和 `dolatodo-mcp`：
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 配置环境变量（Bash 示例）：
@@ -248,6 +248,7 @@ todo add "给妈妈打电话" --remind-in 30m
 todo add "赶飞机" --remind "2026-12-10 09:00" --timezone Asia/Shanghai
 todo update <taskId> --due 2026-12-12 --notes "补充会议纪要"
 todo update <taskId> --no-remind
+todo add "开会" --block "tomorrow 14:00-15:00"   # 安排时段，--block "" 清除
 todo complete <taskId>
 todo myday <taskId> --remove
 

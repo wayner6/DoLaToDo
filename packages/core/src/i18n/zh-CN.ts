@@ -874,7 +874,7 @@ export const zhCN = {
   "agentGuide.copyFailed": "复制失败，请手动选中复制",
   "agentGuide.shareConfig": "分享配置",
   "agentGuide.openDocs": "查看完整文档",
-  "agentGuide.passwordNote": "出于安全原因，密码已替换为占位符，粘贴后请填入 WebDAV 应用密码。",
+  "agentGuide.passwordNote": "出于安全原因，密码已替换为占位符，粘贴后请填入 WebDAV 应用密码。运行 AI 工具的电脑要装有 Node.js 20 或更高版本。",
 
   // Appearance & Window settings (Frosted Glass & Desktop behavior)
   "settings.glassBackdrop": "画布氛围色",

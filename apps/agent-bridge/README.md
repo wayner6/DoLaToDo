@@ -20,7 +20,7 @@ Add the following to `.mcp.json` or your MCP client config (zero install require
       "command": "npx",
       "args": [
         "-y",
-        "dolatodo-mcp"
+        "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"
       ],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
@@ -41,14 +41,14 @@ claude mcp add dolatodo \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- npx -y dolatodo-mcp
+  -- npx -y https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
 ### Streamable HTTP Mode (Cloud Agents)
 
 ```bash
 export TODO_MCP_TOKEN='<STRONG_BEARER_TOKEN>'
-npx -y dolatodo-mcp --http --port 8787
+npx -y https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz --http --port 8787
 ```
 
 ## Quick Start: CLI (`todo`)
@@ -56,7 +56,7 @@ npx -y dolatodo-mcp --http --port 8787
 Install globally to use `todo` and `todo-mcp` directly from your terminal:
 
 ```bash
-npm install -g dolatodo-mcp
+npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 
 export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'

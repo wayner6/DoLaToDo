@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_BRIDGE_DOCS_URL,
-  AGENT_MCP_NPM_PACKAGE,
+  AGENT_PACKAGE_URL,
   AGENT_PASSWORD_PLACEHOLDER,
   AGENT_URL_PLACEHOLDER,
   AGENT_USER_PLACEHOLDER,
@@ -64,10 +64,24 @@ describe("agentBridgeGuide", () => {
     };
     const server = parsed.mcpServers["dolatodo"];
     expect(server.command).toBe("npx");
-    expect(server.args).toEqual(["-y", AGENT_MCP_NPM_PACKAGE]);
+    expect(server.args).toEqual(["-y", AGENT_PACKAGE_URL]);
     expect(server.env.TODO_WEBDAV_URL).toBe("https://dav.example.com/dav/Todo");
     expect(server.env.TODO_WEBDAV_USER).toBe("alice@example.com");
     expect(server.env.TODO_WEBDAV_PASSWORD).toBe(AGENT_PASSWORD_PLACEHOLDER);
+  });
+
+  it("starts the scripts shipped with the desktop app when their folder is known", () => {
+    const win = JSON.parse(buildAgentMcpSnippet({}, "C:\\Users\\a b\\agent"));
+    expect(win.mcpServers.dolatodo).toMatchObject({
+      command: "node",
+      args: ["C:\\Users\\a b\\agent\\mcp.mjs"],
+    });
+    const mac = JSON.parse(buildAgentMcpSnippet({}, "/Users/a/agent/"));
+    expect(mac.mcpServers.dolatodo.args).toEqual(["/Users/a/agent/mcp.mjs"]);
+    expect(buildAgentEnvSnippet({}, "/Users/a/agent")).toContain(
+      `todo() { node '/Users/a/agent/cli.mjs' "$@"; }`,
+    );
+    expect(buildAgentEnvSnippet({})).toContain(`npm install -g ${AGENT_PACKAGE_URL}`);
   });
 
   it("falls back to placeholders when settings are empty", () => {

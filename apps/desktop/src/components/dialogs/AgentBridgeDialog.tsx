@@ -1,11 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   AGENT_BRIDGE_DOCS_URL,
   buildAgentEnvSnippet,
   buildAgentMcpSnippet,
+  createLogger,
+  formatLogError,
   getAgentBridgeReadiness,
 } from "@dolatodo/core";
+import { api } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { Modal } from "./Modal";
@@ -18,6 +21,8 @@ import {
   WarningIcon,
 } from "../ui/icons";
 
+const log = createLogger("desktop.agentGuide");
+
 type GuideTab = "mcp" | "cli";
 
 export function AgentBridgeDialog() {
@@ -28,6 +33,14 @@ export function AgentBridgeDialog() {
   const [tab, setTab] = useState<GuideTab>("mcp");
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [scriptsDir, setScriptsDir] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .agentScriptsDir()
+      .then(setScriptsDir)
+      .catch((err: unknown) => log.warn("prepare agent scripts failed", { error: formatLogError(err) }));
+  }, []);
 
   const readiness = useMemo(
     () => getAgentBridgeReadiness(settings),
@@ -37,9 +50,9 @@ export function AgentBridgeDialog() {
   const snippet = useMemo(
     () =>
       tab === "mcp"
-        ? buildAgentMcpSnippet(settings)
-        : buildAgentEnvSnippet(settings),
-    [tab, settings.webdavUrl, settings.webdavUser],
+        ? buildAgentMcpSnippet(settings, scriptsDir)
+        : buildAgentEnvSnippet(settings, scriptsDir),
+    [tab, settings.webdavUrl, settings.webdavUser, scriptsDir],
   );
 
   const close = () => openDialog(null);

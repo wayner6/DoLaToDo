@@ -1,3 +1,4 @@
+mod agent;
 mod crypto;
 mod graph;
 mod logging;
@@ -756,6 +757,7 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 logging::set_app_dir(dir);
             }
+            agent::refresh_on_startup(app.handle());
 
             let init_zh = detect_os_locale()
                 .map(|l| l.to_ascii_lowercase().starts_with("zh"))
@@ -926,6 +928,7 @@ pub fn run() {
             show_main_window,
             logging::log_write,
             logging::log_file_path,
+            agent::agent_scripts_dir,
             storage::load_db,
             storage::save_db,
             storage::data_dir_path,
