@@ -37,7 +37,6 @@ import {
   resolveWeekStartsOn,
   todayISO,
   type MessageKey,
-  type TaskKind,
   type TaskReminder,
   type TaskScheduleFields,
   type WeekStartsOnSetting,
@@ -52,7 +51,6 @@ interface ReminderPickerSheetProps {
   visible: boolean;
   value?: number;
   schedule?: TaskScheduleFields;
-  kind?: TaskKind;
   weekStartsOn?: WeekStartsOnSetting;
   onClose: () => void;
   onDismiss?: () => void;
@@ -87,7 +85,6 @@ export function ReminderPickerSheet({
   visible,
   value,
   schedule,
-  kind = "todo",
   weekStartsOn = 1,
   onClose,
   onDismiss,
@@ -101,7 +98,7 @@ export function ReminderPickerSheet({
   const isZh = locale === "zh-CN";
   const today = todayISO();
   const isScheduleMode = Boolean(
-    onConfirmReminders && schedule && (schedule.startDate || schedule.dueDate),
+    onConfirmReminders && schedule?.dueDate,
   );
   const scheduleAllDay = schedule ? isTaskAllDay(schedule) : true;
   const schedulePresets = scheduleAllDay
@@ -171,7 +168,7 @@ export function ReminderPickerSheet({
       setHour(base.getHours());
       setMinute(base.getMinutes());
     } else {
-      const anchor = schedule?.startDate ?? schedule?.dueDate ?? today;
+      const anchor = schedule?.dueDate ?? today;
       const base = isoToDate(anchor);
       setCursorYear(base.getFullYear());
       setCursorMonth(base.getMonth());
@@ -179,7 +176,7 @@ export function ReminderPickerSheet({
       setHour(9);
       setMinute(0);
     }
-  }, [visible, value, schedule?.startDate, schedule?.dueDate, today]);
+  }, [visible, value, schedule?.dueDate, today]);
 
   const firstDay = useMemo(
     () => resolveWeekStartsOn(weekStartsOn),
@@ -403,13 +400,11 @@ export function ReminderPickerSheet({
               showsVerticalScrollIndicator={false}
             >
               <Text style={[styles.anchorHint, { color: palette.textMuted }]}>
-                {kind === "event"
-                  ? scheduleAllDay
-                    ? t("schedule.reminderAnchorStartDate")
-                    : t("schedule.reminderAnchorStart")
-                  : scheduleAllDay
-                    ? t("schedule.reminderAnchorDueDate")
-                    : t("schedule.reminderAnchorDue")}
+                {t(
+                  scheduleAllDay
+                    ? "schedule.reminderAnchorDueDate"
+                    : "schedule.reminderAnchorDue",
+                )}
               </Text>
               {schedulePresets.map((rem) => {
                 const key = reminderKey(rem);

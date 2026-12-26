@@ -23,13 +23,11 @@ function memoryStore(db: DB) {
 }
 
 describe("2.5 sidebar counts match what the pages show", () => {
-  it("excludes events from every list the todo pages render", () => {
+  it("counts every list the way the pages render it", () => {
     const db = createDB("dev");
     db.tasks.push(
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "todo", priority: 3, dueDate: "2099-01-01" }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "done", completed: true }),
-      createTask("dev", { listId: DEFAULT_LIST_ID, title: "event", priority: 3, kind: "event", startDate: "2099-01-01" }),
-      createTask("dev", { listId: DEFAULT_LIST_ID, title: "past", kind: "event", startDate: "2020-01-01" }),
     );
     const counts = smartCounts(db);
     for (const id of ["all", "important", "planned", "completed"] as const) {
@@ -37,7 +35,6 @@ describe("2.5 sidebar counts match what the pages show", () => {
     }
     expect(listCounts(db)[DEFAULT_LIST_ID]).toBe(1);
     expect(completedTasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toHaveLength(1);
-    expect(counts.calendar).toBe(1);
   });
 });
 

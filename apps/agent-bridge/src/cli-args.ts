@@ -21,13 +21,11 @@ const OPTIONS = {
   group: { type: "string" },
   confirm: { type: "boolean" },
   search: { type: "string" },
-  start: { type: "string" },
-  "start-time": { type: "string" },
   due: { type: "string" },
   time: { type: "string" },
+  block: { type: "string" },
   "all-day": { type: "boolean" },
   importance: { type: "string" },
-  kind: { type: "string" },
   notes: { type: "string" },
   step: { type: "string", multiple: true },
   title: { type: "string" },
@@ -53,13 +51,11 @@ export interface CliFlags {
   group: string | undefined;
   confirm: boolean;
   search: string | undefined;
-  start: string | undefined;
-  startTime: string | undefined;
   due: string | undefined;
   time: string | undefined;
+  block: string | undefined;
   allDay: boolean | undefined;
   importance: string | undefined;
-  kind: string | undefined;
   notes: string | undefined;
   steps: string[];
   title: string | undefined;
@@ -93,13 +89,11 @@ interface ParsedValues {
   group?: string;
   confirm?: boolean;
   search?: string;
-  start?: string;
-  "start-time"?: string;
   due?: string;
   time?: string;
+  block?: string;
   "all-day"?: boolean;
   importance?: string;
-  kind?: string;
   notes?: string;
   step?: string[];
   title?: string;
@@ -149,13 +143,11 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       group: values.group,
       confirm: values.confirm === true,
       search: values.search,
-      start: values.start,
-      startTime: values["start-time"],
       due: values.due,
       time: values.time,
+      block: values.block,
       allDay: values["all-day"],
       importance: values.importance,
-      kind: values.kind,
       notes: values.notes,
       steps: Array.isArray(values.step) ? values.step : [],
       title: values.title,
@@ -233,11 +225,21 @@ export function parseImportance(value: string): "normal" | "high" {
   );
 }
 
-export function parseKind(value: string): "todo" | "event" {
-  const normalized = value.trim().toLowerCase();
-  if (normalized === "todo" || normalized === "event") return normalized;
-  throw new BridgeError(
-    "INVALID_INPUT",
-    `Invalid kind "${value}". Use todo or event.`,
-  );
+/** Parses `--block "<date> HH:mm-HH:mm"`; `resolveDate` accepts today/tomorrow too. */
+export function parseTimeblock(
+  value: string,
+  resolveDate: (input: string) => string,
+): { date: string; startTime: string; endTime: string } {
+  const match = /^(\S+)\s+(\d{1,2}:\d{2})\s*[-–~]\s*(\d{1,2}:\d{2})$/.exec(value.trim());
+  if (!match) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      `Invalid time block "${value}". Use "YYYY-MM-DD HH:mm-HH:mm".`,
+    );
+  }
+  return {
+    date: resolveDate(match[1]),
+    startTime: match[2].padStart(5, "0"),
+    endTime: match[3].padStart(5, "0"),
+  };
 }

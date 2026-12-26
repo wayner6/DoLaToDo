@@ -1,4 +1,4 @@
-import { displayListName, formatTaskScheduleLabel, isEventTask } from "@dolatodo/core";
+import { displayListName, formatTaskScheduleLabel } from "@dolatodo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useReminders } from "../../hooks/useReminders";
 import { useStore } from "../../store/useStore";
@@ -16,7 +16,7 @@ export function ReminderToast({ ready }: { ready: boolean }) {
   // 在别处完成或删掉的任务不再提示
   const shown = items.flatMap((item) => {
     const task = tasks.find((x) => x.id === item.taskId);
-    if (!task || task.deletedAt || (!isEventTask(task) && task.completed)) return [];
+    if (!task || task.deletedAt || task.completed) return [];
     return [{ task, missed: item.missed }];
   });
   if (shown.length === 0) return null;
@@ -55,11 +55,9 @@ export function ReminderToast({ ready }: { ready: boolean }) {
               </small>
             </button>
             <div className="reminder-toast-actions">
-              {isEventTask(task) ? null : (
-                <button type="button" onClick={() => complete(task.id)}>
+              <button type="button" onClick={() => complete(task.id)}>
                   {t("reminder.complete")}
                 </button>
-              )}
               <button type="button" onClick={() => snooze(task.id)}>
                 {t("reminder.snooze")}
               </button>

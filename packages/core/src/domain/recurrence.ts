@@ -1,10 +1,8 @@
 import { createStep, nowMs, uid, type RecurrenceRule, type Task, type TaskReminder } from "./model";
-import { addDaysISO, dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
+import { dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
 import { isChineseStatutoryWorkday } from "./cnHolidays";
 import { getActiveLocale, type Locale } from "../i18n";
 import {
-  getTaskSpanDays,
-  isSpanTask,
   isValidISODate,
   primaryReminderAt,
 } from "./schedule";
@@ -134,7 +132,7 @@ export function nextOccurrenceOnOrAfter(
   return findOccurrenceOnOrAfter(currentISO, rule, minISO)?.date ?? null;
 }
 
-/** 完成一个重复任务时，生成下一次实例（不修改原任务）；段状任务自动保留时间跨度 */
+/** 完成一个重复任务时，生成下一次实例（不修改原任务） */
 export function buildNextTask(
   deviceId: string,
   task: Task,
@@ -147,12 +145,7 @@ export function buildNextTask(
     .filter((s) => !s.deletedAt)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map((s, i) => createStep(deviceId, s.title, i));
-
-  const span = isSpanTask(task);
-  const oldAnchorISO = span ? task.startDate! : (task.dueDate ?? nextISO);
-  const spanDays = span ? getTaskSpanDays(task) : 0;
-  const nextStartDate = span ? nextISO : undefined;
-  const nextDueDate = span ? addDaysISO(nextISO, spanDays) : nextISO;
+  const oldAnchorISO = task.dueDate ?? nextISO;
   const dayDelta = daysBetweenISO(oldAnchorISO, nextISO);
 
   let nextReminders: TaskReminder[] | undefined;
@@ -169,9 +162,7 @@ export function buildNextTask(
   if (nextReminders && nextReminders.length > 0) {
     reminderAt = primaryReminderAt(
       {
-        startDate: nextStartDate,
-        startTime: task.startTime,
-        dueDate: nextDueDate,
+        dueDate: nextISO,
         dueTime: task.dueTime,
         isAllDay: task.isAllDay,
         reminders: nextReminders,
@@ -198,8 +189,7 @@ export function buildNextTask(
     createdAt: now,
     updatedAt: now,
     updatedBy: deviceId,
-    startDate: nextStartDate,
-    dueDate: nextDueDate,
+    dueDate: nextISO,
     // 专注时段是单次执行的临时排块，新周期不继承旧日期的时间块（避免重复实例堆叠在旧时段）
     timeblock: undefined,
     reminders: nextReminders,
@@ -218,7 +208,7 @@ export function buildNextTask(
 }
 
 /**
- * 任务完成时应生成的下一次（点状为新 dueDate，段状为新 startDate）；系列已结束返回 null。
+ * 任务完成时应生成的下一次；系列已结束返回 null。
  * 默认跳过已经过去的日期，落在完成当天或之后；`catchUp` 为真时只前进一次，逐次补做。
  */
 export function nextOccurrenceForTask(
@@ -231,12 +221,8 @@ export function nextOccurrenceForTask(
   const anchor =
     basis === "completion"
       ? completedDateISO
-      : (task.startDate ?? task.dueDate ?? todayISO());
-  // 跨天任务只要还没结束就不算过去
-  const earliest = isSpanTask(task)
-    ? addDaysISO(completedDateISO, -getTaskSpanDays(task))
-    : completedDateISO;
-  return findOccurrenceOnOrAfter(anchor, task.recurrence, catchUp ? "" : earliest);
+      : (task.dueDate ?? todayISO());
+  return findOccurrenceOnOrAfter(anchor, task.recurrence, catchUp ? "" : completedDateISO);
 }
 
 /**
@@ -252,8 +238,8 @@ export function anchorAfterDateChange(
   const rule = next.recurrence;
   if (!rule || (rule.freq !== "monthly" && rule.freq !== "yearly")) return next;
   if (options.patchedRule?.anchorDay !== undefined) return next;
-  const before = prev.startDate ?? prev.dueDate;
-  const after = next.startDate ?? next.dueDate;
+  const before = prev.dueDate;
+  const after = next.dueDate;
   if (!after || after === before) return next;
   if (options.keep && (rule.anchorDay !== undefined || !before)) return next;
   const date = isoToDate(options.keep ? before! : after);

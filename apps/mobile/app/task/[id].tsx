@@ -6,11 +6,9 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -23,7 +21,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
   Calendar,
-  CalendarCheck,
   Camera,
   Check,
   ChevronDown,
@@ -39,8 +36,6 @@ import {
   Search,
   Share2,
   Star,
-  Sun,
-  Sunrise,
   Tag,
   Trash2,
   X,
@@ -51,7 +46,6 @@ import {
   addDaysISO,
   buildTaskTimeblock,
   clearTaskDueDate,
-  clearTaskSchedule,
   dateToISO,
   daysBetweenISO,
   describeRecurrence,
@@ -59,19 +53,14 @@ import {
   displayListName,
   dueDateLabel,
   formatShortMonthDayWeekday,
-  formatSpanProgressLabel,
   formatTaskScheduleLabel,
-  getTaskSpanDays,
   hhmmToMinutes,
-  isSpanTask,
-  isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
   isTaskOverdueOnDate,
   minutesToHHmm,
   sanitizeTaskTimeblock,
   formatFileSize,
-  isEventTask,
   listById,
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
@@ -83,7 +72,6 @@ import {
   taskPriority,
   todayISO,
   type TaskPriority,
-  toggleScheduleAllDay,
   type Task,
   tomorrowISO,
   type Attachment,
@@ -215,21 +203,18 @@ export default function TaskDetailScreen() {
     db.settings.showDueTodayInMyDay ?? true,
   );
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
-  const isEvent = isEventTask(task);
-  const eventEnd = task.dueDate ?? task.startDate;
-  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
-  const allDay = isTaskAllDay(task);
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
-  const spanProgress =
-    isEvent || !task.completed
-      ? formatSpanProgressLabel(task, today, locale)
-      : null;
+  const scheduleColor = overdue
+    ? palette.danger
+    : scheduleSummary
+      ? palette.accent
+      : palette.textSecondary;
   const activeReminders = task.reminders ?? [];
   const activeSteps = task.steps
     .filter((s) => !s.deletedAt)
     .sort((a, b) => a.order - b.order);
 
-  const jumpAnchor = task.startDate ?? task.dueDate;
+  const jumpAnchor = task.dueDate;
   const jumpTarget =
     overdue && task.recurrence && jumpAnchor
       ? nextOccurrenceOnOrAfter(jumpAnchor, task.recurrence, today)
@@ -239,7 +224,7 @@ export default function TaskDetailScreen() {
     ? displayListName(ownerList, locale)
     : t("list.defaultName");
   const footerDateLabel =
-    !isEvent && task.completedAt
+    task.completedAt
       ? t("date.completedAt", {
           date: formatShortMonthDayWeekday(task.completedAt, locale),
         })
@@ -257,8 +242,8 @@ export default function TaskDetailScreen() {
       return;
     }
     Alert.alert(
-      t(isEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
-      t(isEvent ? "event.deleteConfirmMessage" : "task.deleteConfirmMessage", {
+      t("task.deleteConfirmTitle"),
+      t("task.deleteConfirmMessage", {
         title: task.title,
       }),
       [
@@ -519,16 +504,7 @@ export default function TaskDetailScreen() {
       >
         {/* 标题行 */}
         <View style={styles.titleRow}>
-          {isEvent ? (
-            <View style={styles.eventIcon}>
-              {isPastEvent ? (
-                <CalendarCheck size={20} color={palette.textMuted} />
-              ) : (
-                <Calendar size={20} color={palette.textMuted} />
-              )}
-            </View>
-          ) : (
-            <Pressable
+          <Pressable
               style={[
                 styles.checkCircle,
                 {
@@ -543,7 +519,6 @@ export default function TaskDetailScreen() {
                 <Check size={15} color="#ffffff" strokeWidth={3} />
               ) : null}
             </Pressable>
-          )}
 
           <TextInput
             value={task.title}
@@ -553,11 +528,11 @@ export default function TaskDetailScreen() {
               styles.titleInput,
               {
                 color:
-                  (!isEvent && task.completed) || isPastEvent
+                  task.completed
                     ? palette.textMuted
                     : palette.text,
               },
-              ((!isEvent && task.completed) || isPastEvent) && styles.titleDone,
+              task.completed && styles.titleDone,
             ]}
           />
 
@@ -584,8 +559,6 @@ export default function TaskDetailScreen() {
         </View>
 
         {/* 步骤列表（支持勾选、拖拽调序、提升为任务、删除） */}
-        {!isEvent ? (
-          <>
         {activeSteps.length > 0 ? (
           <DraggableStepList
             steps={activeSteps}
@@ -613,49 +586,8 @@ export default function TaskDetailScreen() {
             style={[styles.stepInput, { color: palette.text }]}
           />
         </View>
-          </>
-        ) : null}
 
-        {/* 日程全天行：标准原生 Switch 开关（对齐 PC 端 Fluent 规范） */}
-        {isEvent ? (
-          <View
-            style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          >
-            <Clock size={20} color={palette.textSecondary} />
-            <Text style={[styles.attrText, { color: palette.text }]}>
-              {t("schedule.allDay")}
-            </Text>
-            <Switch
-              value={allDay}
-              onValueChange={(next) =>
-                updateTask(
-                  task.id,
-                  toggleScheduleAllDay(taskToScheduleFields(task), next, today),
-                )
-              }
-              trackColor={{
-                false: palette.dark ? "#48484c" : "#c7c7cc",
-                true: palette.accent,
-              }}
-              thumbColor="#ffffff"
-              accessibilityLabel={t("schedule.allDay")}
-            />
-          </View>
-        ) : null}
-
-        {/* 日期与时间段 */}
-        {(() => {
-          const eventEndDate = task.dueDate ?? task.startDate;
-          const eventPast =
-            isEvent && Boolean(eventEndDate && eventEndDate < today);
-          const scheduleColor = overdue
-            ? palette.danger
-            : eventPast
-              ? palette.textSecondary
-              : scheduleSummary
-                ? palette.accent
-                : palette.textSecondary;
-          return (
+        {/* 截止日期 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
           onPress={() => {
@@ -671,21 +603,15 @@ export default function TaskDetailScreen() {
             ]}
           >
             {scheduleSummary
-              ? `${
-                  isSpanTask(task)
-                    ? scheduleSummary
-                    : t("date.dueSuffix", { date: scheduleSummary })
-                }${spanProgress ? ` · ${spanProgress}` : ""}`
+              ? t("date.dueSuffix", { date: scheduleSummary })
               : t("schedule.add")}
           </Text>
-          {scheduleSummary && !isEvent ? (
+          {scheduleSummary ? (
             <Pressable
               onPress={() =>
                 updateTask(
                   task.id,
-                  isSpanTask(task)
-                    ? clearTaskSchedule()
-                    : clearTaskDueDate(taskToScheduleFields(task)),
+                  clearTaskDueDate(taskToScheduleFields(task)),
                 )
               }
               hitSlop={10}
@@ -694,11 +620,9 @@ export default function TaskDetailScreen() {
             </Pressable>
           ) : null}
         </Pressable>
-          );
-        })()}
 
-        {/* 安排专注时段（仅待办，不改变截止日期） */}
-        {!isEvent ? (() => {
+        {/* 安排专注时段（不改变截止日期） */}
+        {(() => {
           const activeTb = sanitizeTaskTimeblock(task.timeblock);
           const openTbSheet = () => {
             Keyboard.dismiss();
@@ -746,7 +670,7 @@ export default function TaskDetailScreen() {
               ) : null}
             </Pressable>
           );
-        })() : null}
+        })()}
 
         {/* 提醒：始终打开独立的提醒面板（有日期时支持预设多选 + 自定义日期时间钻取） */}
         <Pressable
@@ -784,7 +708,6 @@ export default function TaskDetailScreen() {
         </Pressable>
 
         {/* 重复 */}
-        {!isEvent ? (
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
           onPress={() => setRepeatSheetOpen(true)}
@@ -816,7 +739,6 @@ export default function TaskDetailScreen() {
             </Pressable>
           ) : null}
         </Pressable>
-        ) : null}
 
         {/* 逾期定期任务提示卡 */}
         {jumpTarget ? (
@@ -830,13 +752,9 @@ export default function TaskDetailScreen() {
             <Pressable
               style={styles.warnBtn}
               onPress={() => {
-                const anchor = task.startDate ?? task.dueDate ?? today;
-                const span = isSpanTask(task);
-                const spanDays = span ? getTaskSpanDays(task) : 0;
-                const nextDue = span ? addDaysISO(jumpTarget, spanDays) : jumpTarget;
+                const anchor = task.dueDate ?? today;
                 const patch: Partial<Task> = {
-                  startDate: span ? jumpTarget : undefined,
-                  dueDate: nextDue,
+                  dueDate: jumpTarget,
                   occurrenceKey: `${task.seriesId ?? task.id}:${jumpTarget}`,
                 };
                 if (task.reminders && task.reminders.length > 0) {
@@ -849,8 +767,6 @@ export default function TaskDetailScreen() {
                   });
                   patch.reminders = shiftedReminders;
                   patch.reminderAt = primaryReminderAt({
-                    startDate: patch.startDate,
-                    startTime: task.startTime,
                     dueDate: patch.dueDate,
                     dueTime: task.dueTime,
                     isAllDay: task.isAllDay,
@@ -1140,7 +1056,7 @@ export default function TaskDetailScreen() {
         <Pressable
           onPress={handleDelete}
           hitSlop={10}
-          accessibilityLabel={t(isEvent ? "event.delete" : "task.delete")}
+          accessibilityLabel={t("task.delete")}
         >
           <Trash2 size={20} color={palette.textSecondary} />
         </Pressable>
@@ -1359,7 +1275,6 @@ export default function TaskDetailScreen() {
       <SchedulePickerSheet
         visible={dueSheetOpen}
         value={taskToScheduleFields(task)}
-        kind={isEvent ? "event" : "todo"}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueSheetOpen(false)}
         onConfirm={(next) => {
@@ -1377,18 +1292,11 @@ export default function TaskDetailScreen() {
         visible={reminderSheetOpen}
         value={task.reminderAt}
         schedule={taskToScheduleFields(task)}
-        kind={isEvent ? "event" : "todo"}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setReminderSheetOpen(false)}
         onConfirmReminders={(reminders) => {
-          const next = normalizeTaskSchedule(
-            {
-              ...taskToScheduleFields(task),
-              reminders: reminders.length > 0 ? reminders : undefined,
-            },
-            undefined,
-            { kind: isEvent ? "event" : "todo" },
-          );
+          // 传空数组表示清空；传 undefined 会保留原来的提醒时间
+          const next = normalizeTaskSchedule({ ...taskToScheduleFields(task), reminders });
           updateTask(task.id, {
             reminders: next.reminders,
             reminderAt: next.reminderAt,
@@ -1421,7 +1329,6 @@ export default function TaskDetailScreen() {
         visible={repeatSheetOpen}
         value={task.recurrence}
         weekStartsOn={db.settings.weekStartsOn}
-        hideCompletionBasis={isEvent}
         onClose={() => setRepeatSheetOpen(false)}
         onConfirm={(recurrence) => {
           if (!recurrence) {
@@ -1429,8 +1336,7 @@ export default function TaskDetailScreen() {
             return;
           }
           const nextDue = task.dueDate ?? today;
-          const anchorIso = task.startDate ?? nextDue;
-          const anchorBase = new Date(`${anchorIso}T00:00:00`);
+          const anchorBase = new Date(`${nextDue}T00:00:00`);
           const withAnchor =
             recurrence.freq === "monthly" || recurrence.freq === "yearly"
               ? {

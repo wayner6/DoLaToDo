@@ -6,8 +6,6 @@ import {
   activeLists,
   displayListName,
   hasTaskTimeblock,
-  isEventTask,
-  shiftEventStartDate,
   type Task,
   type TaskList,
 } from "@dolatodo/core";
@@ -94,15 +92,10 @@ export function TaskContextMenu({
     setSubmenuTop(clampedTop - flyRect.top);
   }, [moveOpen, orderedLists.length]);
 
-  const isEvent = isEventTask(task);
-
   const requestDelete = () => {
     confirmDelete({
-      title: t(isEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
-      message: t(
-        isEvent ? "event.deleteConfirmMessage" : "task.deleteConfirmMessage",
-        { title: task.title },
-      ),
+      title: t("task.deleteConfirmTitle"),
+      message: t("task.deleteConfirmMessage", { title: task.title }),
       confirmLabel: t("common.delete"),
       danger: true,
       onConfirm: () => deleteTask(task.id),
@@ -136,7 +129,7 @@ export function TaskContextMenu({
   }, [onClose, task.id, task.title]);
 
   const menuWidth = 264;
-  const estHeight = isEvent ? 290 : task.dueDate ? 468 : 430;
+  const estHeight = task.dueDate ? 468 : 430;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - estHeight - 8));
   const flipLeft = left + menuWidth + 216 > window.innerWidth;
@@ -152,163 +145,122 @@ export function TaskContextMenu({
       ref={menuRef}
       className="menu task-context-menu"
       role="menu"
-      aria-label={t(isEvent ? "event.menuAria" : "task.menuAria")}
+      aria-label={t("task.menuAria")}
       style={{ position: "fixed", left, top }}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
       }}
     >
-      {isEvent ? (
-        <>
-          <button
-            role="menuitem"
-            onClick={() => {
-              updateTask(task.id, shiftEventStartDate(task, today));
-              onClose();
-            }}
-          >
-            <CalendarTodayIcon size={18} strokeWidth={1.4} />
-            <span>{t("event.moveTodayAction")}</span>
-          </button>
+      <button
+        role="menuitem"
+        onClick={() => {
+          setMyDay(task.id, inMyDay ? null : today);
+          onClose();
+        }}
+      >
+        <SunIcon size={18} strokeWidth={1.4} />
+        <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
+      </button>
+      <button
+        role="menuitem"
+        onClick={() => {
+          setMyDay(task.id, inTomorrow ? null : tomorrow);
+          onClose();
+        }}
+      >
+        <SunriseIcon size={18} strokeWidth={1.4} />
+        <span>
+          {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
+        </span>
+      </button>
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              updateTask(task.id, shiftEventStartDate(task, tomorrow));
-              onClose();
-            }}
-          >
-            <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
-            <span>{t("event.moveTomorrowAction")}</span>
-          </button>
+      <button
+        role="menuitem"
+        onClick={() => {
+          toggleComplete(task.id);
+          onClose();
+        }}
+      >
+        {task.completed ? (
+          <CircleIcon size={18} strokeWidth={1.4} />
+        ) : (
+          <CompletedIcon size={18} strokeWidth={1.4} />
+        )}
+        <span>{task.completed ? t("task.uncomplete") : t("task.complete")}</span>
+        {!task.completed ? <span className="menu-hint">Ctrl+D</span> : null}
+      </button>
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              onClose();
-              onPickDate(task, left, top);
-            }}
-          >
-            <CalendarDaysIcon size={18} strokeWidth={1.4} />
-            <span>{t("date.pickDate")}</span>
-          </button>
+      <div className="sep" />
 
-          <div className="sep" />
-        </>
-      ) : (
-        <>
-          <button
-            role="menuitem"
-            onClick={() => {
-              setMyDay(task.id, inMyDay ? null : today);
-              onClose();
-            }}
-          >
-            <SunIcon size={18} strokeWidth={1.4} />
-            <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
-          </button>
-          <button
-            role="menuitem"
-            onClick={() => {
-              setMyDay(task.id, inTomorrow ? null : tomorrow);
-              onClose();
-            }}
-          >
-            <SunriseIcon size={18} strokeWidth={1.4} />
-            <span>
-              {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
-            </span>
-          </button>
+      <button
+        role="menuitem"
+        onClick={() => {
+          updateTask(
+            task.id,
+            { dueDate: today, dueTime: undefined },
+            { keepRecurrenceAnchor: true },
+          );
+          onClose();
+        }}
+      >
+        <CalendarTodayIcon size={18} strokeWidth={1.4} />
+        <span>{t("task.dueTodayAction")}</span>
+      </button>
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              toggleComplete(task.id);
-              onClose();
-            }}
-          >
-            {task.completed ? (
-              <CircleIcon size={18} strokeWidth={1.4} />
-            ) : (
-              <CompletedIcon size={18} strokeWidth={1.4} />
-            )}
-            <span>{task.completed ? t("task.uncomplete") : t("task.complete")}</span>
-            {!task.completed ? <span className="menu-hint">Ctrl+D</span> : null}
-          </button>
+      <button
+        role="menuitem"
+        onClick={() => {
+          updateTask(
+            task.id,
+            { dueDate: tomorrow, dueTime: undefined },
+            { keepRecurrenceAnchor: true },
+          );
+          onClose();
+        }}
+      >
+        <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
+        <span>{t("task.dueTomorrowAction")}</span>
+      </button>
 
-          <div className="sep" />
+      <button
+        role="menuitem"
+        onClick={() => {
+          onClose();
+          onPickDate(task, left, top);
+        }}
+      >
+        <CalendarDaysIcon size={18} strokeWidth={1.4} />
+        <span>{t("date.pickDate")}</span>
+      </button>
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              updateTask(
-                task.id,
-                { dueDate: today, dueTime: undefined },
-                { keepRecurrenceAnchor: true },
-              );
-              onClose();
-            }}
-          >
-            <CalendarTodayIcon size={18} strokeWidth={1.4} />
-            <span>{t("task.dueTodayAction")}</span>
-          </button>
+      {task.dueDate ? (
+        <button
+          role="menuitem"
+          onClick={() => {
+            updateTask(task.id, { dueDate: undefined, dueTime: undefined });
+            onClose();
+          }}
+        >
+          <CalendarDaysIcon size={18} strokeWidth={1.4} />
+          <span>{t("task.removeDueDate")}</span>
+        </button>
+      ) : null}
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              updateTask(
-                task.id,
-                { dueDate: tomorrow, dueTime: undefined },
-                { keepRecurrenceAnchor: true },
-              );
-              onClose();
-            }}
-          >
-            <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
-            <span>{t("task.dueTomorrowAction")}</span>
-          </button>
+      {hasTaskTimeblock(task) ? (
+        <button
+          role="menuitem"
+          onClick={() => {
+            setTaskTimeblock(task.id, null);
+            onClose();
+          }}
+        >
+          <ClockIcon size={18} strokeWidth={1.4} />
+          <span>{t("calendar.timeblockClear")}</span>
+        </button>
+      ) : null}
 
-          <button
-            role="menuitem"
-            onClick={() => {
-              onClose();
-              onPickDate(task, left, top);
-            }}
-          >
-            <CalendarDaysIcon size={18} strokeWidth={1.4} />
-            <span>{t("date.pickDate")}</span>
-          </button>
-
-          {task.dueDate ? (
-            <button
-              role="menuitem"
-              onClick={() => {
-                updateTask(task.id, { dueDate: undefined, dueTime: undefined });
-                onClose();
-              }}
-            >
-              <CalendarDaysIcon size={18} strokeWidth={1.4} />
-              <span>{t("task.removeDueDate")}</span>
-            </button>
-          ) : null}
-
-          {hasTaskTimeblock(task) ? (
-            <button
-              role="menuitem"
-              onClick={() => {
-                setTaskTimeblock(task.id, null);
-                onClose();
-              }}
-            >
-              <ClockIcon size={18} strokeWidth={1.4} />
-              <span>{t("calendar.timeblockClear")}</span>
-            </button>
-          ) : null}
-
-          <div className="sep" />
-        </>
-      )}
+      <div className="sep" />
 
       <button
         role="menuitem"
@@ -339,7 +291,7 @@ export function TaskContextMenu({
           onClick={() => setMoveOpen((open) => !open)}
         >
           <MoveToListIcon size={18} strokeWidth={1.4} />
-          <span>{t(isEvent ? "event.moveToEllipsis" : "task.moveToEllipsis")}</span>
+          <span>{t("task.moveToEllipsis")}</span>
           <span className="menu-caret">
             <ChevronRightIcon size={15} strokeWidth={1.4} />
           </span>
@@ -405,7 +357,7 @@ export function TaskContextMenu({
         }}
       >
         <TrashIcon size={18} strokeWidth={1.4} />
-        <span>{t(isEvent ? "event.delete" : "task.delete")}</span>
+        <span>{t("task.delete")}</span>
         <span className="menu-hint">Delete</span>
       </button>
     </div>,

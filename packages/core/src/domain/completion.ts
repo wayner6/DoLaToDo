@@ -1,7 +1,6 @@
 import { scrubPurgedTask, type DB, type Task } from "./model";
 import { dateToISO } from "./dates";
 import { buildNextTask, nextOccurrenceForTask } from "./recurrence";
-import { isEventTask } from "./schedule";
 
 export interface CompletionOutcome {
   db: DB;
@@ -11,7 +10,7 @@ export interface CompletionOutcome {
   nextTask?: Task;
   /** 撤销完成时一并移除的、未被改动过的下一次实例 */
   removedTask?: Task;
-  /** false 表示什么都没做（日程、已处于目标状态、任务不存在） */
+  /** false 表示什么都没做（已处于目标状态、任务不存在） */
   changed: boolean;
 }
 
@@ -33,8 +32,8 @@ export function completeTaskInDb(
   now: number,
 ): CompletionOutcome {
   const task = db.tasks.find((t) => t.id === id && !t.deletedAt);
-  // 日程没有完成语义；已处于目标状态时不重写 completedAt
-  if (!task || isEventTask(task) || task.completed === completed) {
+  // 已处于目标状态时不重写 completedAt
+  if (!task || task.completed === completed) {
     return { db, task, changed: false };
   }
 

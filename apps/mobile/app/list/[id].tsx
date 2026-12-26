@@ -43,16 +43,11 @@ import {
   UNGROUPED_SECTION_KEY,
   activeGroups,
   activeLists,
-  buildCalendarAgendaSections,
   completedTasksForView,
   defaultCollapsedSections,
   displayListName,
-  eventsForView,
   formatDateHeader,
-  formatShortMonthDayWeekday,
-  getChineseDaySubLabel,
   isoToDate,
-  isEventTask,
   listById,
   listSections,
   moveList,
@@ -60,7 +55,6 @@ import {
   presetTone,
   resolveThemeBackgroundWith,
   sectionsForView,
-  shiftEventStartDate,
   smartTheme,
   smartThemeKey,
   sortTasks,
@@ -71,13 +65,11 @@ import {
   todayISO,
   tomorrowISO,
   viewKey,
-  viewSupportsKindSwitch,
   type ListTheme,
   type MessageKey,
   type PlannedBucketKey,
   type SmartViewId,
   type Task,
-  type TaskKind,
   type View as TodoView,
 } from "@dolatodo/core";
 import { mobileAdapter } from "../../src/adapter/mobileAdapter";
@@ -325,15 +317,8 @@ export default function TaskListScreen() {
   const dayListOpacity = useRef(new Animated.Value(1)).current;
   const dayListShift = useRef(new Animated.Value(0)).current;
   const [daySwitchWidth, setDaySwitchWidth] = useState(0);
-  const [kindTab, setKindTab] = useState<TaskKind>("todo");
-  const kindTabAnim = useRef(new Animated.Value(0)).current;
-  const [kindSwitchWidth, setKindSwitchWidth] = useState(0);
-  const [showPastEvents, setShowPastEvents] = useState(false);
 
   useEffect(() => {
-    setKindTab("todo");
-    kindTabAnim.setValue(0);
-    setShowPastEvents(false);
     if (
       routeView.type === "smart" &&
       (routeView.id === "myday" || routeView.id === "tomorrow")
@@ -341,38 +326,7 @@ export default function TaskListScreen() {
       setActiveDayTab(routeView.id);
       dayTabAnim.setValue(routeView.id === "tomorrow" ? 1 : 0);
     }
-  }, [routeView, dayTabAnim, kindTabAnim]);
-
-  const handleSwitchKindTab = useCallback(
-    (next: TaskKind) => {
-      if (next === kindTab) return;
-      const goingRight = next === "event";
-      setKindTab(next);
-      Animated.timing(kindTabAnim, {
-        toValue: goingRight ? 1 : 0,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-      dayListOpacity.setValue(0.35);
-      dayListShift.setValue(goingRight ? 14 : -14);
-      Animated.parallel([
-        Animated.timing(dayListOpacity, {
-          toValue: 1,
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(dayListShift, {
-          toValue: 0,
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    },
-    [kindTab, kindTabAnim, dayListOpacity, dayListShift],
-  );
+  }, [routeView, dayTabAnim]);
 
   const handleSwitchDayTab = useCallback(
     (next: "myday" | "tomorrow") => {
@@ -421,28 +375,8 @@ export default function TaskListScreen() {
       prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag],
     );
   };
-  const supportsKindSwitch = false;
-  void viewSupportsKindSwitch;
-  const isEventTab = supportsKindSwitch && kindTab === "event";
   const vKey = viewKey(view);
   const today = todayISO();
-  const viewEvents = useMemo(
-    () => (supportsKindSwitch ? eventsForView(db, view, today) : []),
-    [db, view, supportsKindSwitch, today],
-  );
-  const eventTabCount = useMemo(() => {
-    if (view.type === "smart" && view.id === "completed") {
-      return viewEvents.length;
-    }
-    return viewEvents.filter((t) => {
-      const endDate = t.dueDate ?? t.startDate;
-      return Boolean(endDate && endDate >= today);
-    }).length;
-  }, [view, viewEvents, today]);
-  const eventAgenda = useMemo(
-    () => (isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null),
-    [isEventTab, viewEvents, today],
-  );
   const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
   const includeOverdue = db.settings.showOverdueInMyDay ?? false;
 
@@ -651,15 +585,9 @@ export default function TaskListScreen() {
         deleteTask(task.id);
         return;
       }
-      const targetIsEvent = isEventTask(task);
       Alert.alert(
-        t(targetIsEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
-        t(
-          targetIsEvent
-            ? "event.deleteConfirmMessage"
-            : "task.deleteConfirmMessage",
-          { title: task.title },
-        ),
+        t("task.deleteConfirmTitle"),
+        t("task.deleteConfirmMessage", { title: task.title }),
         [
           { text: t("common.cancel"), style: "cancel" },
           {
@@ -782,65 +710,6 @@ export default function TaskListScreen() {
   // 展平所有可见分组与任务供 FlatList 虚拟化渲染；小规模可排序分组保留平滑长按拖拽
   const listRows = useMemo<ListRowItem[]>(() => {
     const out: ListRowItem[] = [];
-    if (isEventTab && eventAgenda) {
-      const isCompletedView = view.type === "smart" && view.id === "completed";
-      const primarySections = isCompletedView
-        ? eventAgenda.past
-        : eventAgenda.upcoming;
-      const todayYear = isoToDate(today).getFullYear();
-      for (const section of primarySections) {
-        const dateObj = isoToDate(section.date);
-        const baseDate = formatShortMonthDayWeekday(dateObj.getTime(), locale);
-        const dateLabel =
-          dateObj.getFullYear() !== todayYear
-            ? locale === "zh-CN"
-              ? `${dateObj.getFullYear()}年${baseDate}`
-              : `${baseDate}, ${dateObj.getFullYear()}`
-            : baseDate;
-        const prefix = section.isToday
-          ? `${t("calendar.today")} · `
-          : section.isTomorrow
-            ? `${t("date.tomorrow")} · `
-            : "";
-        const lunar =
-          locale === "zh-CN" ? getChineseDaySubLabel(section.date) : null;
-        const secKey = `ev:${section.date}`;
-        const secCollapsed = collapsed.has(secKey);
-        out.push({
-          kind: "section-header",
-          key: `sh:${secKey}`,
-          sectionKey: secKey,
-          title: `${prefix}${dateLabel}${lunar ? ` · ${lunar.text}` : ""}`,
-          count: section.tasks.length,
-          collapsed: secCollapsed,
-        });
-        if (!secCollapsed) {
-          for (const task of section.tasks) {
-            out.push({ kind: "task", key: `ev:${task.id}`, task });
-          }
-        }
-      }
-      if (!isCompletedView && eventAgenda.pastCount > 0) {
-        const pastCollapsed = !showPastEvents && eventAgenda.upcomingCount > 0;
-        out.push({
-          kind: "section-header",
-          key: "sh:__past_events__",
-          sectionKey: "__past_events__",
-          title: t("calendar.pastSection"),
-          count: eventAgenda.pastCount,
-          collapsed: pastCollapsed,
-        });
-        if (!pastCollapsed) {
-          for (const section of eventAgenda.past) {
-            for (const task of section.tasks) {
-              out.push({ kind: "task", key: `evp:${task.id}`, task });
-            }
-          }
-        }
-      }
-      return out;
-    }
-
     if (visibleSections) {
       for (const section of visibleSections) {
         const isCollapsed = collapsed.has(section.key);
@@ -872,67 +741,11 @@ export default function TaskListScreen() {
         }
       }
     } else if (tasks.length > 0) {
-      const isDayView =
-        view.type === "smart" &&
-        (view.id === "myday" || view.id === "tomorrow");
-      const dayEvents = isDayView ? tasks.filter(isEventTask) : [];
-      const flatTodos = isDayView
-        ? tasks.filter((item) => !isEventTask(item))
-        : tasks;
-
-      if (dayEvents.length > 0) {
-        const eventsCollapsed = collapsed.has("events");
-        out.push({
-          kind: "section-header",
-          key: "sh:events",
-          sectionKey: "events",
-          title: t(
-            view.type === "smart" && view.id === "tomorrow"
-              ? "section.tomorrowEvents"
-              : "section.todayEvents",
-          ),
-          count: dayEvents.length,
-          collapsed: eventsCollapsed,
-        });
-        if (!eventsCollapsed) {
-          for (const task of dayEvents) {
-            out.push({ kind: "task", key: `t:${task.id}`, task });
-          }
-        }
-      }
-
-      const showTasksHeader = dayEvents.length > 0 && flatTodos.length > 0;
-      const tasksCollapsed = showTasksHeader && collapsed.has("tasks");
-      if (showTasksHeader) {
-        out.push({
-          kind: "section-header",
-          key: "sh:tasks",
-          sectionKey: "tasks",
-          title: t(
-            view.type === "smart" && view.id === "tomorrow"
-              ? "section.tomorrowTasks"
-              : "section.todayTasks",
-          ),
-          count: flatTodos.length,
-          collapsed: tasksCollapsed,
-        });
-      }
-
-      if (!tasksCollapsed) {
-        if (
-          canReorderFlat &&
-          flatTodos.length > 1 &&
-          flatTodos.length <= DRAG_REORDER_LIMIT
-        ) {
-          out.push({
-            kind: "draggable-group",
-            key: "dg:flat",
-            tasks: flatTodos,
-          });
-        } else {
-          for (const task of flatTodos) {
-            out.push({ kind: "task", key: `t:${task.id}`, task });
-          }
+      if (canReorderFlat && tasks.length > 1 && tasks.length <= DRAG_REORDER_LIMIT) {
+        out.push({ kind: "draggable-group", key: "dg:flat", tasks });
+      } else {
+        for (const task of tasks) {
+          out.push({ kind: "task", key: `t:${task.id}`, task });
         }
       }
     }
@@ -955,12 +768,6 @@ export default function TaskListScreen() {
     }
     return out;
   }, [
-    isEventTab,
-    eventAgenda,
-    showPastEvents,
-    today,
-    locale,
-    view,
     visibleSections,
     collapsed,
     canReorderSection,
@@ -971,13 +778,7 @@ export default function TaskListScreen() {
   ]);
 
   const handleToggleSection = useCallback(
-    (sectionKey: string) => {
-      if (sectionKey === "__past_events__") {
-        setShowPastEvents((v) => !v);
-        return;
-      }
-      toggleSection(vKey, sectionKey);
-    },
+    (sectionKey: string) => toggleSection(vKey, sectionKey),
     [toggleSection, vKey],
   );
 
@@ -1083,20 +884,6 @@ export default function TaskListScreen() {
     title: string;
     description: string;
   }>(() => {
-    if (isEventTab) {
-      if (view.type === "smart" && view.id === "completed") {
-        return {
-          kind: "completed",
-          title: t("empty.completedEventsTitle"),
-          description: t("empty.completedEventsHint"),
-        };
-      }
-      return {
-        kind: "calendar",
-        title: t("calendar.noUpcomingEvents"),
-        description: t("task.addEventPlaceholder"),
-      };
-    }
     if (view.type === "smart") {
       switch (view.id) {
         case "myday":
@@ -1148,7 +935,7 @@ export default function TaskListScreen() {
       title: t("empty.listTitle"),
       description: t("empty.mobileListHint"),
     };
-  }, [isEventTab, view, t]);
+  }, [view, t]);
 
   const keyExtractor = useCallback((item: ListRowItem) => item.key, []);
 
@@ -1248,80 +1035,6 @@ export default function TaskListScreen() {
               {titleSplit.text || title}
             </Text>
           </View>
-          {supportsKindSwitch ? (
-            <View
-              style={[styles.daySwitch, { backgroundColor: pillBg }]}
-              onLayout={(e) => {
-                const w = e.nativeEvent.layout.width;
-                if (w > 0 && Math.abs(w - kindSwitchWidth) > 0.5) {
-                  setKindSwitchWidth(w);
-                }
-              }}
-            >
-              {kindSwitchWidth > 0 ? (
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.dayTabThumb,
-                    {
-                      backgroundColor: palette.card,
-                      width: (kindSwitchWidth - 4) / 2,
-                      transform: [
-                        {
-                          translateX: kindTabAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0, (kindSwitchWidth - 4) / 2],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              ) : null}
-              <Pressable
-                style={[
-                  styles.dayTab,
-                  kindSwitchWidth === 0 &&
-                    !isEventTab && { backgroundColor: palette.card },
-                ]}
-                onPress={() => handleSwitchKindTab("todo")}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: !isEventTab }}
-              >
-                <Text
-                  style={[
-                    styles.dayTabText,
-                    { color: !isEventTab ? palette.text : headerFg },
-                  ]}
-                >
-                  {tasks.length > 0
-                    ? `${t("task.kind.todo")} ${tasks.length}`
-                    : t("task.kind.todo")}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.dayTab,
-                  kindSwitchWidth === 0 &&
-                    isEventTab && { backgroundColor: palette.card },
-                ]}
-                onPress={() => handleSwitchKindTab("event")}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isEventTab }}
-              >
-                <Text
-                  style={[
-                    styles.dayTabText,
-                    { color: isEventTab ? palette.text : headerFg },
-                  ]}
-                >
-                  {eventTabCount > 0
-                    ? `${t("task.kind.event")} ${eventTabCount}`
-                    : t("task.kind.event")}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
         </View>
         {isMyDay || isTomorrow ? (
           <View style={styles.myDaySubRow}>
@@ -1439,7 +1152,7 @@ export default function TaskListScreen() {
             </View>
           </View>
         ) : null}
-        {view.type === "smart" && view.id === "planned" && !isEventTab ? (
+        {view.type === "smart" && view.id === "planned" ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -1754,8 +1467,6 @@ export default function TaskListScreen() {
           addBarBg={addBarBg}
           defaultDueDate={isCalendar ? calendarDate : undefined}
           defaultDueTime={isCalendar ? calendarAddTime : undefined}
-          defaultKind="todo"
-          allowKindSwitch={false}
           hideClosedBar={isCalendar}
           onOpenChange={handleQuickOpenChange}
         />
@@ -1772,13 +1483,7 @@ export default function TaskListScreen() {
         onToggleStar={(target) => toggleImportance(target.id)}
         onToggleComplete={(target) => toggleComplete(target.id)}
         onSetDueDate={(target, dueDate) =>
-          updateTask(
-            target.id,
-            isEventTask(target)
-              ? shiftEventStartDate(target, dueDate)
-              : { dueDate },
-            { keepRecurrenceAnchor: true },
-          )
+          updateTask(target.id, { dueDate }, { keepRecurrenceAnchor: true })
         }
         onPickDueDate={(target) => setDueEditTask(target)}
         onClearDueDate={(target) =>
@@ -1790,29 +1495,13 @@ export default function TaskListScreen() {
       />
       <DatePickerSheet
         visible={Boolean(dueEditTask)}
-        value={
-          dueEditTask
-            ? isEventTask(dueEditTask)
-              ? (dueEditTask.startDate ?? dueEditTask.dueDate)
-              : dueEditTask.dueDate
-            : undefined
-        }
-        timeValue={
-          dueEditTask && !isEventTask(dueEditTask)
-            ? dueEditTask.dueTime
-            : undefined
-        }
+        value={dueEditTask?.dueDate}
+        timeValue={dueEditTask?.dueTime}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueEditTask(null)}
         onConfirm={(dueDate, dueTime) => {
           if (!dueEditTask) return;
-          if (isEventTask(dueEditTask)) {
-            if (dueDate) {
-              updateTask(dueEditTask.id, shiftEventStartDate(dueEditTask, dueDate));
-            }
-          } else {
-            updateTask(dueEditTask.id, { dueDate, dueTime });
-          }
+          updateTask(dueEditTask.id, { dueDate, dueTime });
         }}
       />
       {isMyDay || isTomorrow ? (

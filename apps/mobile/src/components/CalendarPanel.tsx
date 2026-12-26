@@ -13,7 +13,6 @@ import {
 import {
   Bell,
   Calendar as CalendarIcon,
-  CalendarCheck,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -21,7 +20,6 @@ import {
   ChevronRight,
   ChevronUp,
   FileText,
-  Hourglass,
   List as ListIcon,
   MoreHorizontal,
   Paperclip,
@@ -40,16 +38,12 @@ import {
   displayListName,
   dueDateLabel,
   formatShortMonthDayWeekday,
-  formatSpanProgressLabel,
   formatTaskScheduleLabel,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
-  isCalendarItemEnded,
-  isEventTask,
   isRecurringOverdueOnDate,
-  isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
   listAccentColor,
@@ -102,7 +96,7 @@ function alpha(hex: string, hexAlpha: string): string {
   return hex.startsWith("#") && hex.length === 7 ? `${hex}${hexAlpha}` : hex;
 }
 
-/** 统一日历项配色：日程用 Fluent 实底浅蓝 + 左竖线，待办用干净白/暗卡，逾期用 Fluent 浅红 */
+/** 统一日历项配色：待办用干净白/暗卡，逾期用 Fluent 浅红 */
 function resolveAgendaColors(
   task: Task,
   today: string,
@@ -115,27 +109,6 @@ function resolveAgendaColors(
   borderColor: string;
   leftBarColor?: string;
 } {
-  if (isEventTask(task)) {
-    const endDate = task.dueDate ?? task.startDate;
-    const past = Boolean(endDate && endDate < today);
-    const barColor = listAccent ?? (palette.dark ? "#479ef5" : "#0f6cbd");
-    if (past) {
-      return {
-        titleColor: palette.textMuted,
-        subColor: palette.textMuted,
-        bgColor: alpha(barColor, palette.dark ? "14" : "0d"),
-        borderColor: "transparent",
-        leftBarColor: alpha(barColor, "73"),
-      };
-    }
-    return {
-      titleColor: palette.text,
-      subColor: palette.textSecondary,
-      bgColor: alpha(barColor, palette.dark ? "26" : "1c"),
-      borderColor: "transparent",
-      leftBarColor: barColor,
-    };
-  }
   const hasTb = Boolean(sanitizeTaskTimeblock(task.timeblock));
   if (task.completed) {
     return {
@@ -164,7 +137,7 @@ function resolveAgendaColors(
   };
 }
 
-/** 计算某天格子的圆点指示器（最多 3 个：日程蓝点 / 逾期待办红点 / 普通待办灰点） */
+/** 计算某天格子的圆点指示器（最多 3 个：逾期红点 / 其他灰点） */
 function resolveDayDots(
   items: readonly Task[],
   today: string,
@@ -172,18 +145,12 @@ function resolveDayDots(
 ): string[] {
   if (items.length === 0) return [];
   const dots: string[] = [];
-  const eventColor = palette.dark ? "#479ef5" : "#0f6cbd";
-  const pastEventColor = palette.dark ? "#4f7294" : "#8abce6";
   const overdueColor = palette.danger;
   const todoColor = palette.textMuted;
 
   for (const task of items) {
     if (dots.length >= 3) break;
-    if (isEventTask(task)) {
-      const endDate = task.dueDate ?? task.startDate;
-      const past = Boolean(endDate && endDate < today);
-      dots.push(past ? pastEventColor : eventColor);
-    } else if (!task.completed && isTaskOverdueOnDate(task, today)) {
+    if (!task.completed && isTaskOverdueOnDate(task, today)) {
       dots.push(overdueColor);
     } else {
       dots.push(todoColor);
@@ -273,13 +240,8 @@ export function CalendarPanel({
 
   const tasksByDate = useMemo(
     () =>
-      groupTasksByCalendarDate(db, {
-        includeTodos: true,
-        includeCompleted: showEnded,
-        includePastEvents: showEnded,
-        today,
-      }),
-    [db, showEnded, today],
+      groupTasksByCalendarDate(db, { includeCompleted: showEnded }),
+    [db, showEnded],
   );
 
   const selectedDayItems = useMemo(
@@ -289,7 +251,7 @@ export function CalendarPanel({
 
   const agendaData = useMemo(() => {
     const visible = activeTasks(db).filter((item) => {
-      if (!showEnded && isCalendarItemEnded(item, today)) return false;
+      if (!showEnded && item.completed) return false;
       return true;
     });
     return buildCalendarAgendaSections(visible, today);
@@ -473,7 +435,7 @@ export function CalendarPanel({
           onPress={onAdd}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={t("calendar.addEventForDate", {
+          accessibilityLabel={t("calendar.addTodoForDate", {
             date: dueDateLabel(selectedDate, locale),
           })}
         >
@@ -496,7 +458,7 @@ export function CalendarPanel({
         ) : null}
       </View>
 
-      {/* 主卡片：日程列表模式 OR 可折叠月历/周条 + 选中日列表 */}
+      {/* 主卡片：列表模式 OR 可折叠月历/周条 + 选中日列表 */}
       <View
         style={[
           styles.calendarCard,
@@ -543,7 +505,7 @@ export function CalendarPanel({
                   compact={false}
                   accentColor={palette.accent}
                   title={t("calendar.noUpcomingTasks")}
-                  actionLabel={t("task.addEventPlaceholder")}
+                  actionLabel={t("task.addPlaceholder")}
                   actionIcon={<Plus size={15} color={palette.accent} />}
                   onAction={onAdd}
                 />
@@ -838,7 +800,7 @@ export function CalendarPanel({
           </Pressable>
         </View>
 
-        {/* 下半屏：选中日期的完整日程/待办列表（清晰可读，零省略号挤压） */}
+        {/* 下半屏：选中日期的完整待办列表（清晰可读，零省略号挤压） */}
         <View style={styles.agendaHeader}>
           <Text style={[styles.agendaTitle, { color: palette.text }]}>
             {selectedDateTitle}
@@ -867,7 +829,7 @@ export function CalendarPanel({
               compact={mode === "month"}
               accentColor={palette.accent}
               title={t("calendar.noTasksOnDay")}
-              actionLabel={t("task.addEventPlaceholder")}
+              actionLabel={t("task.addPlaceholder")}
               actionIcon={<Plus size={15} color={palette.accent} />}
               onAction={onAdd}
             />
@@ -1109,27 +1071,14 @@ function AgendaCard({
 }) {
   const palette = usePalette();
   const { locale, t } = useI18n();
-  const isEvent = isEventTask(task);
-  const eventEnd = task.dueDate ?? task.startDate;
-  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
-  const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
-  const recurringOverdue = !isEvent && isRecurringOverdueOnDate(task, today);
+  const tb = sanitizeTaskTimeblock(task.timeblock);
+  const recurringOverdue = isRecurringOverdueOnDate(task, today);
   const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
     resolveAgendaColors(task, today, palette, listAccent);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
-  const spanProgress =
-    isEvent || !task.completed
-      ? formatSpanProgressLabel(task, today, locale)
-      : null;
-  const timeText = isEvent
-    ? isTaskAllDay(task)
-      ? t("calendar.allDay")
-      : task.startTime && task.dueTime
-        ? `${task.startTime}–${task.dueTime}`
-        : (task.startTime ?? scheduleLabel)
-    : tb
-      ? `${tb.startTime}–${tb.endTime}`
-      : (task.dueTime ?? scheduleLabel);
+  const timeText = tb
+    ? `${tb.startTime}–${tb.endTime}`
+    : (task.dueTime ?? scheduleLabel);
   const reminderCount = resolveTaskReminderTimestamps(task).length;
   const attachmentCount = (task.attachments ?? []).filter(
     (a) => !a.deletedAt,
@@ -1157,16 +1106,7 @@ function AgendaCard({
           style={[styles.agendaLeftBar, { backgroundColor: leftBarColor }]}
         />
       ) : null}
-      {isEvent ? (
-        <View style={styles.agendaLead}>
-          {isPastEvent ? (
-            <CalendarCheck size={16} color={leftBarColor ?? palette.accent} />
-          ) : (
-            <CalendarIcon size={16} color={leftBarColor ?? palette.accent} />
-          )}
-        </View>
-      ) : (
-        <Pressable
+      <Pressable
           style={[
             styles.agendaCheck,
             {
@@ -1189,15 +1129,13 @@ function AgendaCard({
             <Check size={11} color="#ffffff" strokeWidth={3} />
           ) : null}
         </Pressable>
-      )}
       <View style={styles.agendaBody}>
         <Text
           numberOfLines={2}
           style={[
             styles.agendaCardTitle,
             { color: titleColor },
-            ((!isEvent && task.completed) || isPastEvent) &&
-              styles.agendaCardTitleDone,
+            task.completed && styles.agendaCardTitleDone,
           ]}
         >
           {task.title}
@@ -1221,23 +1159,16 @@ function AgendaCard({
               <Text style={[styles.agendaMeta, { color: subColor }]}>
                 {timeText}
               </Text>
-              {task.recurrence && !isEvent ? (
+              {task.recurrence ? (
                 <Repeat size={11} color={subColor} strokeWidth={1.8} />
               ) : null}
             </View>
-          ) : task.recurrence && !isEvent ? (
+          ) : task.recurrence ? (
             <View style={styles.agendaMetaChip}>
               <Repeat size={11} color={subColor} strokeWidth={1.8} />
             </View>
           ) : null}
-          {spanProgress ? (
-            <View style={styles.agendaMetaChip}>
-              <Hourglass size={11.5} color={subColor} strokeWidth={1.8} />
-              <Text style={[styles.agendaMeta, { color: subColor }]}>
-                {spanProgress}
-              </Text>
-            </View>
-          ) : null}
+          
           {reminderCount > 0 ? (
             <View style={styles.agendaMetaChip}>
               <Bell size={11.5} color={subColor} strokeWidth={1.8} />

@@ -6,7 +6,7 @@ import { SectionHeader } from "./SectionHeader";
 
 const PAGE = 100;
 
-/** 全局搜索结果：跨列表，按未完成 / 已完成 / 日程分组 */
+/** 全局搜索结果：跨列表，按未完成 / 已完成分组 */
 export function SearchResults({
   db,
   query,
@@ -25,7 +25,6 @@ export function SearchResults({
   const sections: { key: string; titleKey: MessageKey; tasks: Task[] }[] = [
     { key: "open", titleKey: "search.open", tasks: results.open },
     { key: "completed", titleKey: "section.completed", tasks: results.completed },
-    { key: "events", titleKey: "task.kind.event", tasks: results.events },
   ];
 
   if (sections.every((s) => s.tasks.length === 0)) {

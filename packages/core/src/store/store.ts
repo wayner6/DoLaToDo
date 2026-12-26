@@ -1,3 +1,4 @@
+import { convertLegacyEvent } from "../domain/legacyEvent";
 import { create } from "zustand";
 import type { PlatformAdapter, SyncTransport } from "./adapter";
 import {
@@ -19,7 +20,6 @@ import {
   createGroup,
   createStep,
   createTask,
-  displayListName,
   ensureDefaultList,
   isValidAppBadgeMode,
   isValidMyDayRolloverMode,
@@ -41,7 +41,6 @@ import {
   type SortKey,
   type Step,
   type Task,
-  type TaskKind,
   type TaskPriority,
   type TaskReminder,
   type TaskTimeblock,
@@ -54,11 +53,7 @@ import { completeTaskInDb } from "../domain/completion";
 import { planCsvImport, tasksToCsv } from "../domain/csv";
 import { anchorAfterDateChange } from "../domain/recurrence";
 import {
-  isEventTask,
-  isValidHHmm,
-  isValidISODate,
   normalizeTaskSchedule,
-  resolveTaskKind,
   sanitizeTaskReminders,
   sanitizeTaskTimeblock,
 } from "../domain/schedule";
@@ -81,7 +76,7 @@ import {
   eligibleMyDayRolloverTasks,
   type View,
 } from "../domain/views";
-import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
+import { todayISO, yesterdayISO } from "../domain/dates";
 
 const LS_KEY = "dolatodo-db";
 const DEVICE_KEY = "mht-device-id";
@@ -138,7 +133,7 @@ export interface UndoNotice {
 
 export const UNDO_NOTICE_MS = 6_000;
 const UNDO_LIMIT = 20;
-const SCHEDULE_FIELDS = ["startDate", "startTime", "dueDate", "dueTime", "isAllDay", "timeblock"];
+const SCHEDULE_FIELDS = ["dueDate", "dueTime", "isAllDay", "timeblock"];
 
 export interface LoadErrorState {
   kind: "read_error" | "corrupt" | "unsupported_schema";
@@ -203,9 +198,6 @@ export interface StoreState {
   addTask: (input: {
     listId: string;
     title: string;
-    kind?: TaskKind;
-    startDate?: string;
-    startTime?: string;
     dueDate?: string;
     dueTime?: string;
     isAllDay?: boolean;
@@ -357,24 +349,15 @@ export function normalizeDb(raw: Partial<DB>): DB {
     tasks: Array.isArray(raw.tasks)
       ? raw.tasks
           .filter((t): t is Task => Boolean(t && typeof t === "object"))
-          .map((t) => {
-          const startDate = isValidISODate(t.startDate) ? t.startDate : undefined;
-          const kind = startDate ? "event" : "todo";
-          const isEvent = kind === "event";
+          .map((raw) => {
+          const t = convertLegacyEvent(raw);
           return {
             ...t,
-            kind,
-            completed: isEvent ? false : Boolean(t.completed),
-            completedAt: isEvent ? undefined : t.completedAt,
-            startDate,
-            startTime:
-              isEvent && isValidHHmm(t.startTime)
-                ? t.startTime
-                : undefined,
+            kind: "todo" as const,
+            completed: Boolean(t.completed),
             isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
-            timeblock: isEvent ? undefined : sanitizeTaskTimeblock(t.timeblock),
+            timeblock: sanitizeTaskTimeblock(t.timeblock),
             reminders: sanitizeTaskReminders(t.reminders),
-            recurrence: isEvent ? undefined : t.recurrence,
             steps: Array.isArray(t.steps) ? t.steps : [],
             attachments: Array.isArray(t.attachments) ? t.attachments : [],
           };
@@ -1548,9 +1531,6 @@ export function createTodoStore(adapter: PlatformAdapter) {
       addTask: ({
         listId,
         title,
-        kind,
-        startDate,
-        startTime,
         dueDate,
         dueTime,
         isAllDay,
@@ -1576,27 +1556,19 @@ export function createTodoStore(adapter: PlatformAdapter) {
               : Math.max(...existingOrders) + 1;
         const resolvedMyDay =
           typeof myDay === "string" ? myDay : myDay ? todayISO() : null;
-        const resolvedKind = resolveTaskKind({ kind, startDate });
-        const schedule = normalizeTaskSchedule(
-          {
-            startDate,
-            startTime,
-            dueDate,
-            dueTime,
-            isAllDay,
-            reminders,
-            reminderAt,
-            recurrence,
-          },
-          undefined,
-          { kind: resolvedKind },
-        );
+        const schedule = normalizeTaskSchedule({
+          dueDate,
+          dueTime,
+          isAllDay,
+          reminders,
+          reminderAt,
+          recurrence,
+        });
         const task = createTask(db.deviceId, {
           listId,
           title: trimmed,
-          kind: resolvedKind,
           ...schedule,
-          myDay: resolvedKind === "event" ? null : resolvedMyDay,
+          myDay: resolvedMyDay,
           importance: importance ?? "normal",
           priority,
           order,
@@ -1606,33 +1578,17 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       updateTask: (id, patch, options) =>
-        undoable("dueDate" in patch || "startDate" in patch ? "undo.rescheduled" : null, () => {
+        undoable("dueDate" in patch ? "undo.rescheduled" : null, () => {
           updateTaskWith(id, (t, deviceId) => {
-            // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成且不带时间块
-            const kind: TaskKind = isEventTask(t) ? "event" : "todo";
-            const merged =
-              kind === "event"
-                ? {
-                    ...t,
-                    ...patch,
-                    kind,
-                    completed: false,
-                    completedAt: undefined,
-                    timeblock: undefined,
-                  }
-                : {
-                    ...t,
-                    ...patch,
-                    kind,
-                    timeblock:
-                      "timeblock" in patch
-                        ? sanitizeTaskTimeblock(patch.timeblock)
-                        : sanitizeTaskTimeblock(t.timeblock),
-                  };
+            const merged = {
+              ...t,
+              ...patch,
+              timeblock: sanitizeTaskTimeblock(
+                "timeblock" in patch ? patch.timeblock : t.timeblock,
+              ),
+            };
             const touchesSchedule = (
               [
-                "startDate",
-                "startTime",
                 "dueDate",
                 "dueTime",
                 "isAllDay",
@@ -1642,7 +1598,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               ] as const
             ).some((key) => key in patch);
             const next = touchesSchedule
-              ? { ...merged, ...normalizeTaskSchedule(merged, t, { kind }) }
+              ? { ...merged, ...normalizeTaskSchedule(merged) }
               : merged;
             const anchored = anchorAfterDateChange(t, next, {
               patchedRule: patch.recurrence,
@@ -1655,8 +1611,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       toggleComplete: (id) => {
         const before = get().db;
         const task = before.tasks.find((t) => t.id === id && !t.deletedAt);
-        // 日程没有完成语义，忽略完成切换
-        if (!task || isEventTask(task)) return;
+        if (!task) return;
         const completing = !task.completed;
         undoable(completing ? "undo.completed" : "undo.reopened", () =>
           commit((db) => completeTaskInDb(db, id, completing, db.deviceId, nowMs()).db),
@@ -1945,17 +1900,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
       setMyDay: (id, date) => {
         const beforeDb = get().db;
         const before = beforeDb.tasks.find((t) => t.id === id && !t.deletedAt);
-        if (!before || isEventTask(before)) return;
+        if (!before) return;
         const changed = (before.myDay ?? null) !== date;
-        updateTaskWith(id, (t, deviceId) =>
-          isEventTask(t)
-            ? t
-            : {
-                ...t,
-                myDay: date,
-                ...touch(deviceId),
-              },
-        );
+        updateTaskWith(id, (t, deviceId) => ({
+          ...t,
+          myDay: date,
+          ...touch(deviceId),
+        }));
         if (changed) {
           adapter.onFeedback?.(
             date ? "task-myday-add" : "task-myday-remove",
@@ -1966,17 +1917,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       setTaskTimeblock: (id, timeblock) =>
         undoable("undo.rescheduled", () => {
-          updateTaskWith(id, (t, deviceId) =>
-            isEventTask(t)
-              ? t
-              : {
-                  ...t,
-                  timeblock: timeblock
-                    ? sanitizeTaskTimeblock(timeblock)
-                    : undefined,
-                  ...touch(deviceId),
-                },
-          );
+          updateTaskWith(id, (t, deviceId) => ({
+            ...t,
+            timeblock: timeblock ? sanitizeTaskTimeblock(timeblock) : undefined,
+            ...touch(deviceId),
+          }));
         }),
 
       addStep: (taskId, title) => {

@@ -110,7 +110,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 | `Ctrl + Alt + T` | Global (even when minimized to tray) | Show window and focus Quick Add |
 | `Ctrl + Alt + W` | Global | Show or hide the desktop widget |
 | `Ctrl + N` | Main window | Focus Quick Add |
-| `Ctrl + F` | Main window | Search all lists, completed todos and events |
+| `Ctrl + F` | Main window | Search all lists and completed todos |
 | `↑` / `↓` | Task list | Move between tasks |
 | `Enter` | Focused task | Open or close details |
 | `Space` | Focused todo | Toggle completed |

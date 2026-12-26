@@ -19,15 +19,12 @@ import {
   dateToISO,
   displayListName,
   dueDateLabel,
-  eventsForView,
   formatLogError,
-  formatTaskScheduleLabel,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
   getSortOptions,
   groupTasksByCalendarDate,
-  isEventTask,
   isoToDate,
   normalizeDb,
   normalizeDesktopWidgetSettings,
@@ -39,7 +36,6 @@ import {
   t,
   tasksForView,
   todayISO,
-  viewSupportsKindSwitch,
   widgetTaskSections,
   type DB,
   type DesktopWidgetDisplayMode,
@@ -48,7 +44,6 @@ import {
   type DesktopWidgetThemeMode,
   type Locale,
   type MessageKey,
-  type SortKey,
   type Task,
   type TaskPriority,
 } from "@dolatodo/core";
@@ -290,14 +285,8 @@ export function DesktopWidget() {
 
   const listTasks = useMemo(() => {
     if (!db) return [];
-    const todos = sortTasks(tasksForView(db, view), sortKey);
-    if (!viewSupportsKindSwitch(view)) return todos;
-    const upcomingEvents = eventsForView(db, view, today).filter((t) => {
-      const endDate = t.dueDate ?? t.startDate;
-      return Boolean(endDate && endDate >= today);
-    });
-    return [...upcomingEvents, ...todos];
-  }, [db, view, sortKey, today]);
+    return sortTasks(tasksForView(db, view), sortKey);
+  }, [db, view, sortKey]);
 
   const sections = useMemo(() => {
     if (!db) return [];
@@ -312,12 +301,7 @@ export function DesktopWidget() {
   const timelineBuckets = useMemo(() => {
     if (!db) return { timed: [], allDay: [] };
     const allTasks = tasksForView(db, { type: "smart", id: "all" });
-    const todayTasks = allTasks.filter(
-      (task) =>
-        task.dueDate === today ||
-        task.startDate === today ||
-        (!task.dueDate && !task.startDate),
-    );
+    const todayTasks = allTasks.filter((task) => !task.dueDate || task.dueDate === today);
     return buildTimelineBuckets(todayTasks);
   }, [db, today]);
 
@@ -605,12 +589,9 @@ export function DesktopWidget() {
   };
 
   const renderTaskRow = (task: Task, showMeta = true) => {
-    const isEvent = isEventTask(task);
-    const overdue = !isEvent && Boolean(task.dueDate && task.dueDate < today);
+    const overdue = Boolean(task.dueDate && task.dueDate < today);
     let metaLabel: string | null = null;
-    if (isEvent) {
-      metaLabel = formatTaskScheduleLabel(task, locale);
-    } else if (task.dueDate) {
+    if (task.dueDate) {
       metaLabel = task.dueTime
         ? `${dueDateLabel(task.dueDate, locale)} ${task.dueTime}`
         : dueDateLabel(task.dueDate, locale);
@@ -628,15 +609,10 @@ export function DesktopWidget() {
     return (
       <div
         key={task.id}
-        className={`widget-task-row ${isEvent ? "is-event" : ""}`}
+        className="widget-task-row"
         onClick={() => openTask(task.id)}
       >
-        {isEvent ? (
-          <span className="widget-event-icon" aria-hidden="true">
-            <CalendarDaysIcon size={14} strokeWidth={1.7} />
-          </span>
-        ) : (
-          <button
+        <button
             type="button"
             className="widget-check-btn"
             aria-label={t("task.complete", undefined, locale)}
@@ -647,7 +623,6 @@ export function DesktopWidget() {
           >
             <CheckIcon size={11} strokeWidth={2.5} />
           </button>
-        )}
         <div className="widget-task-main">
           <div className="widget-task-title">{task.title}</div>
           {roomy && showMeta && metaLabel ? (
@@ -1190,12 +1165,7 @@ export function DesktopWidget() {
             <div className="widget-empty">{emptyLabel()}</div>
           ) : null}
           {timelineBuckets.timed.map((task) => {
-            const eventItem = isEventTask(task);
-            const timeLabel = eventItem
-              ? task.startTime && task.dueTime && task.dueTime !== task.startTime
-                ? `${task.startTime}-${task.dueTime}`
-                : task.startTime || task.dueTime
-              : task.dueTime;
+            const timeLabel = task.dueTime;
             return (
               <div
                 className="widget-timeline-row"
@@ -1206,10 +1176,7 @@ export function DesktopWidget() {
                   <ClockIcon size={11} />
                   {timeLabel}
                 </span>
-                {eventItem ? (
-                  <span className="widget-event-dot" aria-hidden="true" />
-                ) : (
-                  <button
+                <button
                     type="button"
                     className="widget-check-btn"
                     aria-label={t("task.complete", undefined, locale)}
@@ -1220,7 +1187,6 @@ export function DesktopWidget() {
                   >
                     <CheckIcon size={11} strokeWidth={2.5} />
                   </button>
-                )}
                 <span className="widget-task-title">{task.title}</span>
               </div>
             );

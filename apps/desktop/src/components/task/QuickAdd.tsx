@@ -7,7 +7,6 @@ import {
   displayListName,
   dueDateLabel,
   todayISO,
-  type TaskKind,
   type TaskPriority,
 } from "@dolatodo/core";
 import { DateTimePicker } from "../ui/DateTimePicker";
@@ -24,9 +23,6 @@ type QuickPickerKind = "due" | "reminder" | null;
 
 export function QuickAdd({
   listId,
-  kind = "todo",
-  allowKindSwitch = false,
-  onKindChange,
   myDay,
   important,
   dueToday,
@@ -34,9 +30,6 @@ export function QuickAdd({
   placeholder,
 }: {
   listId?: string;
-  kind?: TaskKind;
-  allowKindSwitch?: boolean;
-  onKindChange?: (next: TaskKind) => void;
   myDay?: boolean | string;
   important?: boolean;
   dueToday?: boolean;
@@ -154,7 +147,6 @@ export function QuickAdd({
     };
   }, [openPicker]);
 
-  const isEvent = kind === "event";
   const effectiveListId = pickedListId ?? listId;
 
   const resetDraft = () => {
@@ -178,14 +170,11 @@ export function QuickAdd({
     const id = addTask({
       listId: effectiveListId,
       title: value,
-      kind,
-      myDay: isEvent ? false : myDay,
+      myDay,
       importance: pickedPriority > 0 ? "high" : "normal",
       priority: pickedPriority,
-      startDate: isEvent ? (date ?? todayISO()) : undefined,
-      startTime: isEvent ? time : undefined,
-      dueDate: isEvent ? undefined : date,
-      dueTime: isEvent ? undefined : time,
+      dueDate: date,
+      dueTime: time,
       reminderAt,
     });
     if (id) {
@@ -201,8 +190,7 @@ export function QuickAdd({
   };
 
   const labelText = effectiveListId
-    ? (placeholder ??
-      (isEvent ? t("task.addEventPlaceholder") : t("task.addPlaceholder")))
+    ? (placeholder ?? t("task.addPlaceholder"))
     : t("quickAdd.noList");
 
   const dueDisplay = pickedDueDate
@@ -213,36 +201,6 @@ export function QuickAdd({
   const reminderDisplay = pickedReminderDate
     ? `${dueDateLabel(pickedReminderDate, locale)} ${pickedReminderTime}`
     : t("date.remindMe");
-
-  const kindSwitcher =
-    allowKindSwitch && onKindChange ? (
-      <div
-        className="myday-day-switch"
-        role="tablist"
-        aria-label={t("task.kind.todo")}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!isEvent}
-          className={`myday-day-tab ${!isEvent ? "active" : ""}`}
-          onClick={() => onKindChange("todo")}
-        >
-          {t("task.kind.todo")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isEvent}
-          className={`myday-day-tab ${isEvent ? "active" : ""}`}
-          onClick={() => onKindChange("event")}
-        >
-          {t("task.kind.event")}
-        </button>
-      </div>
-    ) : null;
 
   return (
     <div
@@ -268,13 +226,7 @@ export function QuickAdd({
       {editing ? (
         <div className="quick-add-expanded">
           <div className="quick-add-editing">
-            {isEvent ? (
-              <span className="task-event-icon quick-add-event-icon" aria-hidden>
-                <CalendarIcon strokeWidth={1.6} />
-              </span>
-            ) : (
-              <span className="checkbox add-task-checkbox" aria-hidden />
-            )}
+            <span className="checkbox add-task-checkbox" aria-hidden />
             <textarea
               ref={ref}
               rows={1}
@@ -296,7 +248,6 @@ export function QuickAdd({
                 }
               }}
             />
-            {kindSwitcher}
           </div>
 
           <div className="quick-add-toolbar">
@@ -411,7 +362,6 @@ export function QuickAdd({
             </span>
             <span className="quick-add-label">{labelText}</span>
           </button>
-          {kindSwitcher}
         </>
       )}
 

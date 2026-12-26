@@ -17,9 +17,7 @@ import {
   activeLists,
   activeTasks,
   displayListName,
-  isEventTask,
   searchTasks,
-  shiftEventStartDate,
   todayISO,
   tomorrowISO,
   type Task,
@@ -60,15 +58,9 @@ export default function SearchScreen() {
         deleteTask(task.id);
         return;
       }
-      const targetIsEvent = isEventTask(task);
       Alert.alert(
-        t(targetIsEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
-        t(
-          targetIsEvent
-            ? "event.deleteConfirmMessage"
-            : "task.deleteConfirmMessage",
-          { title: task.title },
-        ),
+        t("task.deleteConfirmTitle"),
+        t("task.deleteConfirmMessage", { title: task.title }),
         [
           { text: t("common.cancel"), style: "cancel" },
           {
@@ -221,13 +213,7 @@ export default function SearchScreen() {
         onToggleStar={(t) => toggleImportance(t.id)}
         onToggleComplete={(t) => toggleComplete(t.id)}
         onSetDueDate={(target, dueDate) =>
-          updateTask(
-            target.id,
-            isEventTask(target)
-              ? shiftEventStartDate(target, dueDate)
-              : { dueDate },
-            { keepRecurrenceAnchor: true },
-          )
+          updateTask(target.id, { dueDate }, { keepRecurrenceAnchor: true })
         }
         onPickDueDate={(t) => setDueEditTask(t)}
         onClearDueDate={(t) =>
@@ -239,29 +225,13 @@ export default function SearchScreen() {
       />
       <DatePickerSheet
         visible={Boolean(dueEditTask)}
-        value={
-          dueEditTask
-            ? isEventTask(dueEditTask)
-              ? (dueEditTask.startDate ?? dueEditTask.dueDate)
-              : dueEditTask.dueDate
-            : undefined
-        }
-        timeValue={
-          dueEditTask && !isEventTask(dueEditTask)
-            ? dueEditTask.dueTime
-            : undefined
-        }
+        value={dueEditTask?.dueDate}
+        timeValue={dueEditTask?.dueTime}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueEditTask(null)}
         onConfirm={(dueDate, dueTime) => {
           if (!dueEditTask) return;
-          if (isEventTask(dueEditTask)) {
-            if (dueDate) {
-              updateTask(dueEditTask.id, shiftEventStartDate(dueEditTask, dueDate));
-            }
-          } else {
-            updateTask(dueEditTask.id, { dueDate, dueTime });
-          }
+          updateTask(dueEditTask.id, { dueDate, dueTime });
         }}
       />
     </GlassCanvas>

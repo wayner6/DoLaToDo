@@ -12,9 +12,7 @@ import type { Task, TaskPriority } from "@dolatodo/core";
 import {
   dateToISO,
   dueDateLabel,
-  formatSpanProgressLabel,
   formatTaskScheduleLabel,
-  isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
   primaryReminderAt,
@@ -31,11 +29,9 @@ import { useStore } from "../../store/useStore";
 import {
   AttachIcon,
   BellIcon,
-  CalendarCheckIcon,
   CalendarIcon,
   CheckIcon,
   CheckSmallIcon,
-  HourglassIcon,
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
@@ -127,17 +123,10 @@ const TaskRowView = memo(function TaskRowView({
   const { locale, t } = useI18n();
   const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
-  const isEvent = isEventTask(task);
-  const eventEnd = task.dueDate ?? task.startDate;
-  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const dueToday =
-    !isEvent && !task.completed && !overdue && isTaskActiveOnDate(task, today);
+    !task.completed && !overdue && isTaskActiveOnDate(task, today);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
-  const spanProgress =
-    isEvent || !task.completed
-      ? formatSpanProgressLabel(task, today, locale)
-      : null;
   const overdueRecurring = overdue && Boolean(task.recurrence);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt).length;
   const reminderTimestamps = resolveTaskReminderTimestamps(task);
@@ -190,7 +179,7 @@ const TaskRowView = memo(function TaskRowView({
       ),
     });
   }
-  if (!isEvent && total > 0) {
+  if (total > 0) {
     meta.push({
       key: "steps",
       node: (
@@ -212,7 +201,7 @@ const TaskRowView = memo(function TaskRowView({
         >
           <CalendarIcon strokeWidth={1.6} />
           <span>{scheduleLabel}</span>
-          {task.recurrence && !isEvent ? (
+          {task.recurrence ? (
             <RepeatIcon
               className="meta-repeat"
               strokeWidth={1.6}
@@ -222,23 +211,12 @@ const TaskRowView = memo(function TaskRowView({
         </span>
       ),
     });
-  } else if (task.recurrence && !isEvent) {
+  } else if (task.recurrence) {
     meta.push({
       key: "rep",
       node: (
         <span className="meta" title={t("task.repeating")}>
           <RepeatIcon strokeWidth={1.6} />
-        </span>
-      ),
-    });
-  }
-  if (spanProgress) {
-    meta.push({
-      key: "spanProgress",
-      node: (
-        <span className="meta">
-          <HourglassIcon strokeWidth={1.6} />
-          <span>{spanProgress}</span>
         </span>
       ),
     });
@@ -338,7 +316,6 @@ const TaskRowView = memo(function TaskRowView({
         onToggleBatch?.();
         return;
       }
-      if (isEvent) return;
       const fallback = adjacentRow(row, 1) ?? adjacentRow(row, -1);
       onToggle();
       // 完成后这一行会离开当前位置，把焦点留给相邻行
@@ -396,16 +373,7 @@ const TaskRowView = memo(function TaskRowView({
         </div>
       ) : null}
       {!batchMode ? (
-        isEvent ? (
-          <span className="task-event-icon" aria-hidden>
-            {isPastEvent ? (
-              <CalendarCheckIcon strokeWidth={1.6} />
-            ) : (
-              <CalendarIcon strokeWidth={1.6} />
-            )}
-          </span>
-        ) : (
-          <button
+        <button
             className={`checkbox ${task.completed ? "checked" : ""}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -416,12 +384,11 @@ const TaskRowView = memo(function TaskRowView({
           >
             <CheckIcon />
           </button>
-        )
       ) : null}
       <div className="task-main">
         <div
           className={`task-title ${
-            (!isEvent && task.completed) || isPastEvent ? "completed" : ""
+            task.completed ? "completed" : ""
           }`}
         >
           {task.title}

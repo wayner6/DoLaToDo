@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_ID, addDaysISO, todayISO, type DB } from "@dolatodo/core";
+import { DEFAULT_LIST_ID, todayISO, type DB } from "@dolatodo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addStep,
@@ -418,47 +418,6 @@ describe("task mutations", () => {
     );
   });
 
-  it("creates, updates and lists span tasks preserving settings and active-day filtering", () => {
-    const db = seedDb();
-    const today = todayISO();
-    const created = createTask(
-      db,
-      {
-        listId: DEFAULT_LIST_ID,
-        title: "Beijing trip",
-        startDate: today,
-        dueDate: addDaysISO(today, 2),
-        isAllDay: true,
-        reminders: [{ kind: "dayOffset", days: 0, time: "09:00" }],
-      },
-      AGENT_ID,
-    );
-    expect(created.result.startDate).toBe(today);
-    expect(created.result.dueDate).toBe(addDaysISO(today, 2));
-    expect(created.result.isAllDay).toBe(true);
-    expect(created.result.reminders).toEqual([
-      { kind: "dayOffset", days: 0, time: "09:00" },
-    ]);
-    expect(typeof created.result.reminderAt).toBe("number");
-    expect(listTasks(created.db, { filter: "today" }).result.map((t) => t.id)).toContain(
-      created.result.id,
-    );
-    expect(listTasks(created.db, { filter: "overdue" }).result.map((t) => t.id)).not.toContain(
-      created.result.id,
-    );
-    expectPreserved(db, created.db);
-
-    const updated = updateTask(
-      created.db,
-      created.result.id,
-      { dueTime: "15:00", isAllDay: false },
-      AGENT_ID,
-    );
-    expect(updated.result.startDate).toBe(today);
-    expect(updated.result.dueTime).toBe("15:00");
-    expect(updated.result.isAllDay).toBe(false);
-    expectPreserved(db, updated.db);
-  });
 });
 
 describe("list and group creation", () => {
@@ -589,87 +548,40 @@ describe("step mutations", () => {
   });
 });
 
-describe("event semantics", () => {
-  it("creates events, derives kind from startDate, and rejects invalid ranges", () => {
+describe("time blocks and ordering", () => {
+  it("places a task on the calendar with a time block and leaves the due date alone", () => {
     const db = seedDb();
+    const timeblock = { date: "2026-12-28", startTime: "14:00", endTime: "15:00" };
     const created = createTask(
       db,
-      {
-        listId: DEFAULT_LIST_ID,
-        title: "会议",
-        kind: "event",
-        dueDate: "2026-12-09",
-      },
+      { listId: DEFAULT_LIST_ID, title: "会议", dueDate: "2026-12-30", timeblock },
       AGENT_ID,
     );
-    expect(created.result.kind).toBe("event");
-    expect(created.result.startDate).toBe("2026-12-09");
+    expect(created.result).toMatchObject({ kind: "todo", dueDate: "2026-12-30", timeblock });
 
     const completed = completeTask(created.db, created.result.id, true, AGENT_ID);
-    expect(completed.result.completed).toBe(false);
+    expect(completed.result.completed).toBe(true);
 
-    const derived = createTask(
-      db,
-      { listId: DEFAULT_LIST_ID, title: "出差", startDate: "2026-12-09" },
-      AGENT_ID,
-    );
-    expect(derived.result.kind).toBe("event");
+    const cleared = updateTask(created.db, created.result.id, { timeblock: null }, AGENT_ID);
+    expect(cleared.result.timeblock).toBeUndefined();
+    expect(cleared.result.dueDate).toBe("2026-12-30");
 
     expectCode(
       () =>
-        createTask(
-          db,
-          {
-            listId: DEFAULT_LIST_ID,
-            title: "x",
-            kind: "todo",
-            startDate: "2026-12-09",
-          },
+        updateTask(
+          created.db,
+          created.result.id,
+          { timeblock: { ...timeblock, endTime: "13:00" } },
           AGENT_ID,
         ),
       "INVALID_INPUT",
     );
-    expectCode(
-      () =>
-        createTask(
-          db,
-          { listId: DEFAULT_LIST_ID, title: "y", kind: "event" },
-          AGENT_ID,
-        ),
-      "INVALID_INPUT",
-    );
+  });
 
-    const todo = createTask(
-      db,
-      { listId: DEFAULT_LIST_ID, title: "买菜", dueDate: "2026-12-09" },
-      AGENT_ID,
-    );
-    expect(todo.result.kind).toBe("todo");
-    expectCode(
-      () =>
-        updateTask(todo.db, todo.result.id, { startDate: "2026-12-09" }, AGENT_ID),
-      "INVALID_INPUT",
-    );
-    expectCode(
-      () => updateTask(created.db, created.result.id, { startDate: null }, AGENT_ID),
-      "INVALID_INPUT",
-    );
-    expectCode(
-      () => setMyDay(created.db, created.result.id, "2026-12-09", AGENT_ID),
-      "INVALID_INPUT",
-    );
-    expectCode(
-      () => updateTask(created.db, created.result.id, { myDay: "2026-12-09" }, AGENT_ID),
-      "INVALID_INPUT",
-    );
-
-    const pastEvent = createTask(
-      { ...db, settings: { ...db.settings, showOverdueInMyDay: true } },
-      { listId: DEFAULT_LIST_ID, title: "旧日程", kind: "event", startDate: "2020-01-01" },
-      AGENT_ID,
-    );
-    const myDayList = listTasks(pastEvent.db, { filter: "myDay" });
-    expect(myDayList.result.some((t) => t.id === pastEvent.result.id)).toBe(false);
+  it("rejects the retired event fields", () => {
+    const created = createTask(seedDb(), { listId: DEFAULT_LIST_ID, title: "买菜" }, AGENT_ID);
+    const patch = { startDate: "2026-12-09" } as unknown as Parameters<typeof updateTask>[2];
+    expectCode(() => updateTask(created.db, created.result.id, patch, AGENT_ID), "INVALID_INPUT");
   });
 
   it("moveTask updates orderUpdatedAt and orderUpdatedBy monotonically", () => {

@@ -36,7 +36,6 @@ import {
   todayISO,
   tomorrowISO,
   type RecurrenceRule,
-  type TaskKind,
   type View as TodoView,
 } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
@@ -62,9 +61,6 @@ interface QuickAddBarProps {
   addBarBg: string;
   defaultDueDate?: string;
   defaultDueTime?: string;
-  defaultKind?: TaskKind;
-  /** 允许在输入栏内原地切换日程 / 待办（用于日历视图） */
-  allowKindSwitch?: boolean;
   /** 沉浸式页面（如日历）不渲染底部收起态，仅由外部按钮打开 */
   hideClosedBar?: boolean;
   onOpenChange: (open: boolean) => void;
@@ -80,8 +76,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       addBarBg,
       defaultDueDate,
       defaultDueTime,
-      defaultKind,
-      allowKindSwitch,
       hideClosedBar,
       onOpenChange,
     },
@@ -103,19 +97,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
 
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const [quickTitle, setQuickTitle] = useState("");
-    const [selectedKind, setSelectedKind] = useState<TaskKind>(
-      defaultKind ?? "todo",
-    );
-    const quickKind: TaskKind = allowKindSwitch
-      ? selectedKind
-      : (defaultKind ?? "todo");
     const [quickMyDay, setQuickMyDay] = useState(false);
-
-    useEffect(() => {
-      if (allowKindSwitch) {
-        setSelectedKind(defaultKind ?? "event");
-      }
-    }, [allowKindSwitch, defaultKind]);
     const [quickImportant, setQuickImportant] = useState(false);
     const [quickDueDate, setQuickDueDate] = useState<string | undefined>(
       undefined,
@@ -173,7 +155,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       setQuickDueTime(defaultDueTime);
       setQuickReminderAt(undefined);
       setQuickRecurrence(undefined);
-    }, [view, defaultDueDate, defaultDueTime, defaultKind]);
+    }, [view, defaultDueDate, defaultDueTime]);
 
     const closeQuickAdd = () => {
       suppressAutoCloseRef.current = false;
@@ -253,12 +235,9 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       const trimmed = quickTitle.trim();
       if (!trimmed) return;
       const targetListId = view.type === "list" ? view.id : DEFAULT_LIST_ID;
-      const isEvent = quickKind === "event";
-      const eventDate = quickDueDate ?? todayISO();
       const todoDueDate =
         quickDueDate ?? (quickRecurrence ? todayISO() : undefined);
-      const normalizedRecurrence =
-        !isEvent && quickRecurrence
+      const normalizedRecurrence = quickRecurrence
           ? {
               ...quickRecurrence,
               occurrenceIndex: quickRecurrence.occurrenceIndex ?? 1,
@@ -282,21 +261,15 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       addTask({
         listId: targetListId,
         title: trimmed,
-        kind: quickKind,
-        myDay: isEvent
-          ? false
-          : view.type === "smart" && view.id === "tomorrow"
+        myDay:
+          view.type === "smart" && view.id === "tomorrow"
             ? quickMyDay
               ? todayISO()
               : tomorrowISO()
             : quickMyDay,
         importance: quickImportant ? "high" : "normal",
-        // 日程：开始日期必填，结束由 normalizeTaskSchedule 按时间补全；
-        // 待办：只写截止日期（可选时间）
-        startDate: isEvent ? eventDate : undefined,
-        startTime: isEvent ? quickDueTime : undefined,
-        dueDate: isEvent ? undefined : todoDueDate,
-        dueTime: isEvent ? undefined : quickDueTime,
+        dueDate: todoDueDate,
+        dueTime: quickDueTime,
         reminderAt: quickReminderAt,
         reminders: quickReminderAt
           ? [{ kind: "absolute", at: quickReminderAt }]
@@ -338,23 +311,13 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
             ]}
           >
             <View style={styles.composerInputRow}>
-              {quickKind === "event" ? (
-                <View style={styles.composerLeadingIcon}>
-                  <Calendar
-                    size={20}
-                    color={palette.textMuted}
-                    strokeWidth={1.7}
-                  />
-                </View>
-              ) : (
-                <View
-                  style={[
-                    styles.emptyCircle,
-                    styles.composerLeadingIcon,
-                    { borderColor: palette.textMuted },
-                  ]}
-                />
-              )}
+              <View
+                style={[
+                  styles.emptyCircle,
+                  styles.composerLeadingIcon,
+                  { borderColor: palette.textMuted },
+                ]}
+              />
               <TextInput
                 ref={quickInputRef}
                 editable={!anyPickerOpen}
@@ -362,19 +325,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                 textAlignVertical="top"
                 value={quickTitle}
                 onChangeText={setQuickTitle}
-                placeholder={
-                  quickKind === "event"
-                    ? quickDueDate
-                      ? t("calendar.addEventForDate", {
-                          date: dueDateLabel(quickDueDate, locale),
-                        })
-                      : t("task.addEventPlaceholder")
-                    : allowKindSwitch && quickDueDate
-                      ? t("calendar.addTodoForDate", {
-                          date: dueDateLabel(quickDueDate, locale),
-                        })
-                      : t("task.addPlaceholder")
-                }
+                placeholder={t("task.addPlaceholder")}
                 placeholderTextColor={palette.textMuted}
                 returnKeyType="done"
                 submitBehavior="submit"
@@ -400,7 +351,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                 keyboardShouldPersistTaps="always"
                 contentContainerStyle={styles.composerToolRow}
               >
-              {quickKind === "todo" ? (
               <Pressable
                 style={[
                   styles.toolBtn,
@@ -422,7 +372,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                   </Text>
                 ) : null}
               </Pressable>
-              ) : null}
 
               <Pressable
                 style={[
@@ -495,7 +444,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                 ) : null}
               </Pressable>
 
-              {quickKind === "todo" ? (
               <Pressable
                 style={[
                   styles.toolBtn,
@@ -530,7 +478,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                   </>
                 ) : null}
               </Pressable>
-              ) : null}
 
               <Pressable
                 style={[
@@ -556,44 +503,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               </Pressable>
               </ScrollView>
 
-              {allowKindSwitch ? (
-                <View
-                  style={[
-                    styles.daySwitch,
-                    { backgroundColor: palette.bgGrouped },
-                  ]}
-                  accessibilityRole="tablist"
-                >
-                  {(["todo", "event"] as const).map((k) => {
-                    const active = quickKind === k;
-                    return (
-                      <Pressable
-                        key={k}
-                        style={[
-                          styles.dayTab,
-                          active && { backgroundColor: palette.card },
-                        ]}
-                        onPress={() => setSelectedKind(k)}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                      >
-                        <Text
-                          style={[
-                            styles.dayTabText,
-                            {
-                              color: active
-                                ? palette.text
-                                : palette.textSecondary,
-                            },
-                          ]}
-                        >
-                          {t(k === "todo" ? "task.kind.todo" : "task.kind.event")}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
             </View>
           </LiquidGlassSurface>
         ) : hideClosedBar ? null : (
@@ -624,9 +533,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               >
                 <Plus size={22} color={headerFg} />
                 <Text style={[styles.addBarPlaceholder, { color: headerFg }]}>
-                  {quickKind === "event"
-                    ? t("task.addEventPlaceholder")
-                    : t("task.addPlaceholder")}
+                  {t("task.addPlaceholder")}
                 </Text>
               </Pressable>
             </LiquidGlassSurface>

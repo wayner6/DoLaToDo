@@ -4,8 +4,6 @@ import { getActiveLocale, type Locale } from "../i18n";
 import {
   hasTaskTimeblock,
   hhmmToMinutes,
-  isEventTask,
-  isSpanTask,
   isTaskAllDay,
   isValidHHmm,
   isValidISODate,
@@ -35,13 +33,10 @@ export interface CalendarDayCell {
   inMonth: boolean;
 }
 
-/** 日历中任务的生效起始日期：日程取开始日期，有时间块的待办取计划日期，否则取截止/提醒日期 */
+/** 日历中任务的生效起始日期：有时间块的取计划日期，否则取截止/提醒日期 */
 export function taskCalendarDate(task: Task): string | undefined {
-  if (isValidISODate(task.startDate)) return task.startDate;
-  if (!isEventTask(task)) {
-    const tb = sanitizeTaskTimeblock(task.timeblock);
-    if (tb) return tb.date;
-  }
+  const tb = sanitizeTaskTimeblock(task.timeblock);
+  if (tb) return tb.date;
   if (isValidISODate(task.dueDate)) return task.dueDate;
   if (task.reminderAt != null) return dateToISO(new Date(task.reminderAt));
   return undefined;
@@ -51,17 +46,8 @@ export function taskCalendarDate(task: Task): string | undefined {
 export function taskCalendarRange(
   task: Task,
 ): { start: string; end: string } | null {
-  if (isValidISODate(task.startDate)) {
-    const end =
-      isValidISODate(task.dueDate) && task.dueDate >= task.startDate
-        ? task.dueDate
-        : task.startDate;
-    return { start: task.startDate, end };
-  }
-  if (!isEventTask(task)) {
-    const tb = sanitizeTaskTimeblock(task.timeblock);
-    if (tb) return { start: tb.date, end: tb.date };
-  }
+  const tb = sanitizeTaskTimeblock(task.timeblock);
+  if (tb) return { start: tb.date, end: tb.date };
   if (isValidISODate(task.dueDate)) {
     return { start: task.dueDate, end: task.dueDate };
   }
@@ -121,26 +107,21 @@ export function calendarWeekDays(
 }
 
 function compareCalendarTasks(a: Task, b: Task): number {
-  const aDone = !isEventTask(a) && a.completed;
-  const bDone = !isEventTask(b) && b.completed;
-  if (aDone !== bDone) return aDone ? 1 : -1;
-  const aTb = !isEventTask(a) ? sanitizeTaskTimeblock(a.timeblock) : undefined;
-  const bTb = !isEventTask(b) ? sanitizeTaskTimeblock(b.timeblock) : undefined;
+  if (a.completed !== b.completed) return a.completed ? 1 : -1;
+  const aTb = sanitizeTaskTimeblock(a.timeblock);
+  const bTb = sanitizeTaskTimeblock(b.timeblock);
   const aAllDay = !aTb && isTaskAllDay(a);
   const bAllDay = !bTb && isTaskAllDay(b);
-  const aSpan = isSpanTask(a) && (a.dueDate ?? a.startDate) !== a.startDate;
-  const bSpan = isSpanTask(b) && (b.dueDate ?? b.startDate) !== b.startDate;
-  if (aSpan !== bSpan) return aSpan ? -1 : 1;
   const aTime = aTb
     ? aTb.startTime
     : aAllDay
       ? undefined
-      : (a.startTime ?? a.dueTime);
+      : a.dueTime;
   const bTime = bTb
     ? bTb.startTime
     : bAllDay
       ? undefined
-      : (b.startTime ?? b.dueTime);
+      : b.dueTime;
   if (aTime && bTime && aTime !== bTime) {
     return aTime.localeCompare(bTime);
   }
@@ -152,32 +133,15 @@ function compareCalendarTasks(a: Task, b: Task): number {
   return a.order - b.order;
 }
 
-const MAX_CALENDAR_SPAN_DAYS = 366;
-
-/** 判断日历项是否已结束：待办为已完成，日程为结束日期早于今天 */
-export function isCalendarItemEnded(task: Task, today = todayISO()): boolean {
-  if (isEventTask(task)) {
-    const endDate = task.dueDate ?? task.startDate;
-    return Boolean(endDate && endDate < today);
-  }
-  return Boolean(task.completed);
-}
-
-/** 按日期聚合有排期任务（跨天段状任务会出现在覆盖的每一天；支持按清单 ID 集合过滤） */
+/** 按日期聚合有排期任务（支持按清单 ID 集合过滤） */
 export function groupTasksByCalendarDate(
   db: DB,
   options?: {
     includeCompleted?: boolean;
-    includePastEvents?: boolean;
-    includeTodos?: boolean;
-    today?: string;
     listIds?: readonly string[] | ReadonlySet<string>;
   },
 ): Map<string, Task[]> {
   const includeCompleted = options?.includeCompleted ?? true;
-  const includePastEvents = options?.includePastEvents ?? true;
-  const includeTodos = options?.includeTodos ?? true;
-  const today = options?.today ?? todayISO();
   const listFilter =
     options?.listIds === undefined
       ? null
@@ -187,23 +151,12 @@ export function groupTasksByCalendarDate(
   const map = new Map<string, Task[]>();
   for (const task of activeTasks(db)) {
     if (listFilter && !listFilter.has(task.listId)) continue;
-    if (!includeTodos && !isEventTask(task)) continue;
-    if (!includeCompleted && !isEventTask(task) && task.completed) continue;
-    if (!includePastEvents && isEventTask(task) && isCalendarItemEnded(task, today)) {
-      continue;
-    }
-    const range = taskCalendarRange(task);
-    if (!range) continue;
-    const spanDays = Math.min(
-      MAX_CALENDAR_SPAN_DAYS,
-      Math.max(0, daysBetweenISO(range.start, range.end)),
-    );
-    for (let offset = 0; offset <= spanDays; offset += 1) {
-      const date = offset === 0 ? range.start : addDaysISO(range.start, offset);
-      const list = map.get(date);
-      if (list) list.push(task);
-      else map.set(date, [task]);
-    }
+    if (!includeCompleted && task.completed) continue;
+    const date = taskCalendarDate(task);
+    if (!date) continue;
+    const list = map.get(date);
+    if (list) list.push(task);
+    else map.set(date, [task]);
   }
   for (const list of map.values()) {
     list.sort(compareCalendarTasks);
@@ -308,9 +261,8 @@ export interface CalendarTimeBlock {
 
 /**
  * 将周视图可见任务互斥拆分为：
- * - `allDayOrMulti`：全天项与跨天日程（展示在顶部「全天 / 跨天」横幅区）
- * - `singleDayTimed`：单日非全天项与已排时间块的待办（展示在下方小时时间轴）
- * 避免跨天带时间日程同时在顶部横幅和小时网格中重复渲染、铺满整周背景。
+ * - `allDayOrMulti`：没有时间的待办（展示在顶部全天区）
+ * - `singleDayTimed`：有时间或已排时间块的待办（展示在下方小时时间轴）
  */
 export function partitionWeekCalendarTasks(tasks: readonly Task[]): {
   allDayOrMulti: Task[];
@@ -323,9 +275,7 @@ export function partitionWeekCalendarTasks(tasks: readonly Task[]): {
       singleDayTimed.push(task);
       continue;
     }
-    const isMultiDay =
-      isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
-    if (isTaskAllDay(task) || isMultiDay) {
+    if (isTaskAllDay(task)) {
       allDayOrMulti.push(task);
     } else {
       singleDayTimed.push(task);
@@ -348,38 +298,23 @@ export function buildDayTimeBlocks(
 
   const raw: RawBlock[] = [];
   for (const task of tasks) {
-    if (!isEventTask(task)) {
-      const tb = sanitizeTaskTimeblock(task.timeblock);
-      if (tb) {
-        if (tb.date !== dateISO) continue;
-        const startMin = hhmmToMinutes(tb.startTime);
-        const endMin = Math.max(startMin + 15, hhmmToMinutes(tb.endTime));
-        raw.push({
-          task,
-          startMinutes: startMin,
-          endMinutes: Math.min(1440, endMin),
-          isTimeblock: true,
-        });
-        continue;
-      }
+    const tb = sanitizeTaskTimeblock(task.timeblock);
+    if (tb) {
+      if (tb.date !== dateISO) continue;
+      const startMin = hhmmToMinutes(tb.startTime);
+      const endMin = Math.max(startMin + 15, hhmmToMinutes(tb.endTime));
+      raw.push({
+        task,
+        startMinutes: startMin,
+        endMinutes: Math.min(1440, endMin),
+        isTimeblock: true,
+      });
+      continue;
     }
     if (isTaskAllDay(task)) continue;
-    const range = taskCalendarRange(task);
-    if (!range || dateISO < range.start || dateISO > range.end) continue;
-
-    let startMin: number;
-    let endMin: number;
-    if (isSpanTask(task)) {
-      const s = isValidHHmm(task.startTime) ? hhmmToMinutes(task.startTime) : 540;
-      const e = isValidHHmm(task.dueTime) ? hhmmToMinutes(task.dueTime) : Math.min(1440, s + 60);
-      startMin = dateISO === range.start ? s : 0;
-      endMin = dateISO === range.end ? e : 1440;
-      if (endMin <= startMin) endMin = Math.min(1440, startMin + 30);
-    } else {
-      if (!isValidHHmm(task.dueTime)) continue;
-      startMin = hhmmToMinutes(task.dueTime);
-      endMin = Math.min(1440, startMin + 30);
-    }
+    if (taskCalendarDate(task) !== dateISO || !isValidHHmm(task.dueTime)) continue;
+    const startMin = hhmmToMinutes(task.dueTime);
+    const endMin = Math.min(1440, startMin + 30);
     raw.push({
       task,
       startMinutes: startMin,
@@ -482,10 +417,8 @@ export interface CalendarAgendaSection {
 }
 
 /**
- * 将可见的日历日程/待办按日期聚合成连续议程列表（供桌面端与移动端日历「列表」模式共享）。
- * - 正在进行中的跨天日程锚定在 `today`，避免连续刷屏重复多天；
- * - 未开始或已结束的跨天日程锚定在其 `start` 日期；
- * - 返回拆分好的 `upcoming`（含今天，日期升序）与 `past`（今天之前，日期降序，便于折叠展示）。
+ * 将日历上的待办按日期聚合成连续议程列表（供桌面端与移动端日历「列表」模式共享）。
+ * 返回拆分好的 `upcoming`（含今天，日期升序）与 `past`（今天之前，日期降序，便于折叠展示）。
  */
 export function buildCalendarAgendaSections(
   tasks: readonly Task[],
@@ -500,13 +433,11 @@ export function buildCalendarAgendaSections(
   const byDate = new Map<string, Task[]>();
 
   for (const task of tasks) {
-    const range = taskCalendarRange(task);
-    if (!range) continue;
-    const anchor =
-      range.start <= today && range.end >= today ? today : range.start;
-    const bucket = byDate.get(anchor);
+    const date = taskCalendarDate(task);
+    if (!date) continue;
+    const bucket = byDate.get(date);
     if (bucket) bucket.push(task);
-    else byDate.set(anchor, [task]);
+    else byDate.set(date, [task]);
   }
 
   const upcoming: CalendarAgendaSection[] = [];

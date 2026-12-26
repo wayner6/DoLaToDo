@@ -123,13 +123,6 @@ describe("notifications: computeAppBadgeCount & settings", () => {
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "MyDay manual", myDay: today }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "Due today", dueDate: today }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "Overdue", dueDate: yesterday }),
-      createTask("dev", {
-        listId: DEFAULT_LIST_ID,
-        title: "Past event should not count as overdue",
-        kind: "event",
-        startDate: yesterday,
-        dueDate: yesterday,
-      }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "Tomorrow", dueDate: tomorrow }),
       createTask("dev", {
         listId: DEFAULT_LIST_ID,

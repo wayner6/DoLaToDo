@@ -13,7 +13,6 @@ import {
   displayListName,
   formatLogError,
   formatTaskScheduleLabel,
-  isEventTask,
   parseReminderState,
   type ReminderState,
   type Task,
@@ -145,7 +144,7 @@ export function useReminders(ready: boolean) {
           id,
           title,
           body,
-          actionTypeId: task && !isEventTask(task) ? TODO_ACTIONS : undefined,
+          actionTypeId: task ? TODO_ACTIONS : undefined,
         });
       } catch (err) {
         log.warn("Send notification failed", { error: formatLogError(err) });

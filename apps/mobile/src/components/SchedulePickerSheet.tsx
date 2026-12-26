@@ -28,7 +28,6 @@ import {
   todayISO,
   toggleScheduleAllDay,
   type MessageKey,
-  type TaskKind,
   type TaskScheduleFields,
   type WeekStartsOnSetting,
 } from "@dolatodo/core";
@@ -40,7 +39,6 @@ import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
 interface SchedulePickerSheetProps {
   visible: boolean;
   value: TaskScheduleFields;
-  kind: TaskKind;
   weekStartsOn: WeekStartsOnSetting;
   onClose: () => void;
   onConfirm: (next: TaskScheduleFields) => void;
@@ -62,7 +60,6 @@ function formatHHmm(hour: number, minute: number): string {
 export function SchedulePickerSheet({
   visible,
   value,
-  kind,
   weekStartsOn,
   onClose,
   onConfirm,
@@ -75,29 +72,25 @@ export function SchedulePickerSheet({
   const today = todayISO();
 
   const [draft, setDraft] = useState<TaskScheduleFields>(() =>
-    normalizeTaskSchedule(value, undefined, { kind }),
+    normalizeTaskSchedule(value),
   );
   const [cursorYear, setCursorYear] = useState(() => isoToDate(today).getFullYear());
   const [cursorMonth, setCursorMonth] = useState(() => isoToDate(today).getMonth());
   const [yearMonthOpen, setYearMonthOpen] = useState(false);
-  const [activeField, setActiveField] = useState<"start" | "end">("start");
-  const [editingTime, setEditingTime] = useState<"start" | "end" | "due" | null>(null);
+  const [editingTime, setEditingTime] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    const norm = normalizeTaskSchedule(value, undefined, { kind });
+    const norm = normalizeTaskSchedule(value);
     setDraft(norm);
-    const anchor = norm.startDate ?? norm.dueDate ?? today;
+    const anchor = norm.dueDate ?? today;
     const d = isoToDate(anchor);
     setCursorYear(d.getFullYear());
     setCursorMonth(d.getMonth());
     setYearMonthOpen(false);
-    setActiveField("start");
-    setEditingTime(null);
-  }, [visible, value, kind, today]);
+    setEditingTime(false);
+  }, [visible, value, today]);
 
-  // 形态由类型决定：日程只有时间段，待办只有日期
-  const mode = kind === "event" ? "span" : "date";
   const allDay = isTaskAllDay(draft);
 
   const firstDay = useMemo(
@@ -124,83 +117,19 @@ export function SchedulePickerSheet({
     setCursorMonth(next.getMonth());
   };
 
-  const updateDraft = (
-    patch: Partial<TaskScheduleFields>,
-    edited?: "start" | "end",
-  ) => {
-    setDraft((prev) =>
-      normalizeTaskSchedule({ ...prev, ...patch }, prev, { edited, kind }),
-    );
+  const updateDraft = (patch: Partial<TaskScheduleFields>) => {
+    setDraft((prev) => normalizeTaskSchedule({ ...prev, ...patch }));
   };
 
   const handleSelectDay = (iso: string) => {
-    setEditingTime(null);
-    if (mode === "date") {
-      updateDraft({ dueDate: iso });
-      return;
-    }
-    if (activeField === "start") {
-      // 第一下：直接定新开始日期为单日（不平移旧跨度），焦点切到结束等待第二下
-      setDraft((prev) =>
-        normalizeTaskSchedule(
-          { ...prev, startDate: iso, dueDate: iso },
-          undefined,
-          { kind },
-        ),
-      );
-      setActiveField("end");
-    } else if (draft.startDate && iso < draft.startDate) {
-      // 第二下点了更早的日期：直接作为新单日起点，继续等待选结束日期
-      setDraft((prev) =>
-        normalizeTaskSchedule(
-          { ...prev, startDate: iso, dueDate: iso },
-          undefined,
-          { kind },
-        ),
-      );
-    } else {
-      // 第二下：定结束日期，形成 start..end 区间，焦点回开始方便下次重选
-      setDraft((prev) =>
-        normalizeTaskSchedule({ ...prev, dueDate: iso }, undefined, {
-          edited: "end",
-          kind,
-        }),
-      );
-      setActiveField("start");
-    }
+    setEditingTime(false);
+    updateDraft({ dueDate: iso });
   };
 
-  const focusDateField = (field: "start" | "end") => {
-    setActiveField(field);
-    setEditingTime(null);
-    setYearMonthOpen(false);
-    const targetIso =
-      field === "start"
-        ? (draft.startDate ?? today)
-        : (draft.dueDate ?? draft.startDate ?? today);
-    const d = isoToDate(targetIso);
-    setCursorYear(d.getFullYear());
-    setCursorMonth(d.getMonth());
-  };
-
-  const timeBeingEdited =
-    editingTime === "start"
-      ? parseTime(draft.startTime)
-      : editingTime === "end"
-        ? parseTime(draft.dueTime)
-        : editingTime === "due"
-          ? parseTime(draft.dueTime)
-          : null;
+  const editedTime = parseTime(draft.dueTime);
 
   const setEditedTime = (hour: number, minute: number) => {
-    const formatted = formatHHmm(hour, minute);
-    if (editingTime === "start") {
-      updateDraft({ startTime: formatted }, "start");
-    } else if (editingTime === "end") {
-      updateDraft({ dueTime: formatted }, "end");
-    } else if (editingTime === "due") {
-      updateDraft({ dueDate: draft.dueDate ?? today, dueTime: formatted });
-    }
+    updateDraft({ dueDate: draft.dueDate ?? today, dueTime: formatHHmm(hour, minute) });
   };
 
   const jumpToToday = () => {
@@ -254,7 +183,7 @@ export function SchedulePickerSheet({
           <Pressable
             style={[styles.headerSide, styles.headerRight]}
             onPress={() => {
-              onConfirm(normalizeTaskSchedule(draft, undefined, { kind }));
+              onConfirm(normalizeTaskSchedule(draft));
               onClose();
             }}
             hitSlop={10}
@@ -335,20 +264,7 @@ export function SchedulePickerSheet({
 
               <View style={styles.calGrid}>
                 {monthCells.map((cell) => {
-                  const isStart = mode === "span" && draft.startDate === cell.iso;
-                  const isEnd =
-                    mode === "span"
-                      ? (draft.dueDate ?? draft.startDate) === cell.iso
-                      : draft.dueDate === cell.iso;
-                  const inRange =
-                    mode === "span" &&
-                    Boolean(
-                      draft.startDate &&
-                        draft.dueDate &&
-                        cell.iso > draft.startDate &&
-                        cell.iso < draft.dueDate,
-                    );
-                  const selected = isStart || isEnd;
+                  const selected = draft.dueDate === cell.iso;
                   const isToday = cell.iso === today;
                   const lunar = isZh ? getLunarDayLabel(isoToDate(cell.iso)) : "";
 
@@ -357,7 +273,6 @@ export function SchedulePickerSheet({
                       key={cell.iso}
                       style={[
                         styles.dayCell,
-                        inRange && { backgroundColor: `${palette.accent}1A` },
                         selected && { backgroundColor: palette.accent, borderRadius: 6 },
                       ]}
                       onPress={() => handleSelectDay(cell.iso)}
@@ -424,187 +339,18 @@ export function SchedulePickerSheet({
               }}
               thumbColor="#ffffff"
               onValueChange={(checked) => {
-                setEditingTime(null);
+                setEditingTime(false);
                 setDraft((prev) => toggleScheduleAllDay(prev, checked, today));
               }}
             />
           </View>
 
-          {mode === "span" ? (
-            <>
-              <Pressable
-                style={[
-                  styles.row,
-                  { borderBottomColor: palette.border },
-                  activeField === "start" &&
-                    !editingTime && {
-                      backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
-                    },
-                ]}
-                onPress={() => focusDateField("start")}
-              >
-                {activeField === "start" && !editingTime ? (
-                  <View
-                    style={[
-                      styles.activeBar,
-                      { backgroundColor: palette.accent },
-                    ]}
-                  />
-                ) : null}
-                <Text
-                  style={[
-                    styles.rowLabel,
-                    {
-                      color:
-                        activeField === "start" && !editingTime
-                          ? palette.accent
-                          : palette.textSecondary,
-                      fontWeight:
-                        activeField === "start" && !editingTime ? "600" : "400",
-                    },
-                  ]}
-                >
-                  {t("schedule.start")}
-                </Text>
-                <View style={styles.rowRightGroup}>
-                  <Text
-                    style={[
-                      styles.rowVal,
-                      {
-                        color:
-                          activeField === "start" && !editingTime
-                            ? palette.accent
-                            : palette.text,
-                      },
-                    ]}
-                  >
-                    {draft.startDate ?? today}
-                  </Text>
-                  {!allDay ? (
-                    <Pressable
-                      style={[
-                        styles.timePill,
-                        {
-                          backgroundColor:
-                            editingTime === "start"
-                              ? palette.accent
-                              : palette.bgGrouped,
-                        },
-                      ]}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        setYearMonthOpen(false);
-                        setEditingTime((cur) =>
-                          cur === "start" ? null : "start",
-                        );
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.timePillText,
-                          {
-                            color:
-                              editingTime === "start"
-                                ? "#ffffff"
-                                : palette.accent,
-                          },
-                        ]}
-                      >
-                        {draft.startTime ?? "09:00"}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.row,
-                  { borderBottomColor: palette.border },
-                  activeField === "end" &&
-                    !editingTime && {
-                      backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
-                    },
-                ]}
-                onPress={() => focusDateField("end")}
-              >
-                {activeField === "end" && !editingTime ? (
-                  <View
-                    style={[
-                      styles.activeBar,
-                      { backgroundColor: palette.accent },
-                    ]}
-                  />
-                ) : null}
-                <Text
-                  style={[
-                    styles.rowLabel,
-                    {
-                      color:
-                        activeField === "end" && !editingTime
-                          ? palette.accent
-                          : palette.textSecondary,
-                      fontWeight:
-                        activeField === "end" && !editingTime ? "600" : "400",
-                    },
-                  ]}
-                >
-                  {t("schedule.end")}
-                </Text>
-                <View style={styles.rowRightGroup}>
-                  <Text
-                    style={[
-                      styles.rowVal,
-                      {
-                        color:
-                          activeField === "end" && !editingTime
-                            ? palette.accent
-                            : palette.text,
-                      },
-                    ]}
-                  >
-                    {draft.dueDate ?? draft.startDate ?? today}
-                  </Text>
-                  {!allDay ? (
-                    <Pressable
-                      style={[
-                        styles.timePill,
-                        {
-                          backgroundColor:
-                            editingTime === "end"
-                              ? palette.accent
-                              : palette.bgGrouped,
-                        },
-                      ]}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        setYearMonthOpen(false);
-                        setEditingTime((cur) => (cur === "end" ? null : "end"));
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.timePillText,
-                          {
-                            color:
-                              editingTime === "end"
-                                ? "#ffffff"
-                                : palette.accent,
-                          },
-                        ]}
-                      >
-                        {draft.dueTime ?? "10:00"}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </Pressable>
-            </>
-          ) : !allDay ? (
+          {!allDay ? (
             <Pressable
               style={[styles.row, { borderBottomColor: palette.border }]}
               onPress={() => {
                 setYearMonthOpen(false);
-                setEditingTime((cur) => (cur === "due" ? null : "due"));
+                setEditingTime((cur) => !cur);
               }}
             >
               <View style={styles.rowIconLabel}>
@@ -620,7 +366,7 @@ export function SchedulePickerSheet({
                   styles.timePill,
                   {
                     backgroundColor:
-                      editingTime === "due"
+                      editingTime
                         ? palette.accent
                         : palette.bgGrouped,
                   },
@@ -630,7 +376,7 @@ export function SchedulePickerSheet({
                   style={[
                     styles.timePillText,
                     {
-                      color: editingTime === "due" ? "#ffffff" : palette.accent,
+                      color: editingTime ? "#ffffff" : palette.accent,
                     },
                   ]}
                 >
@@ -641,18 +387,18 @@ export function SchedulePickerSheet({
           ) : null}
         </View>
 
-        {timeBeingEdited ? (
+        {editingTime ? (
           <View style={styles.wheelWrap}>
             <TimeWheelPicker
-              hour={timeBeingEdited.hour}
-              minute={timeBeingEdited.minute}
-              onChangeHour={(h) => setEditedTime(h, timeBeingEdited.minute)}
-              onChangeMinute={(m) => setEditedTime(timeBeingEdited.hour, m)}
+              hour={editedTime.hour}
+              minute={editedTime.minute}
+              onChangeHour={(h) => setEditedTime(h, editedTime.minute)}
+              onChangeMinute={(m) => setEditedTime(editedTime.hour, m)}
             />
           </View>
         ) : null}
 
-        {kind === "todo" && (draft.dueDate || draft.startDate) ? (
+        {draft.dueDate ? (
           <Pressable
             style={[
               styles.clearBtn,

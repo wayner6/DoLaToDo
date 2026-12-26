@@ -39,40 +39,27 @@ import {
   activeLists,
   activeTasks,
   addDaysISO,
-  addMinutesToDateTime,
-  buildCalendarAgendaSections,
   buildTaskTimeblock,
-  diffDateTimeMinutes,
   displayListName,
   dueDateLabel,
-  eventsForView,
   formatDateHeader,
-  formatShortMonthDayWeekday,
-  getChineseDaySubLabel,
-  getTaskSpanDays,
   hasTaskTimeblock,
-  isEventTask,
-  isSpanTask,
   isoToDate,
   listAccentColor,
-  minutesToHHmm,
   normalizeTaskSchedule,
   presetTone,
   resizeTaskTimeblock,
   resolveWeekStartsOn,
   sanitizeTaskTimeblock,
-  shiftEventStartDate,
   taskCalendarDate,
   taskCalendarRange,
   taskToScheduleFields,
   timeblockDurationMinutes,
   todayISO,
   tomorrowISO,
-  viewSupportsKindSwitch,
   type ListTheme,
   type MessageKey,
   type Task,
-  type TaskKind,
   type TaskPriority,
 } from "@dolatodo/core";
 import {
@@ -91,11 +78,9 @@ import {
   resolveThemeBackground,
   smartTheme,
   themeAccent,
-  themeFallback,
 } from "../../theme/themes";
 import { splitLeadingEmoji } from "@dolatodo/core";
 import { QuickAdd } from "../task/QuickAdd";
-import { GlassSelect } from "../ui/GlassSelect";
 import { ArrowUpDown, ListChecks, Search } from "lucide-react";
 import { StarRating } from "../ui/StarRating";
 import { TagGlobe3D } from "../ui/TagGlobe3D";
@@ -122,7 +107,6 @@ import {
   LightbulbIcon,
   ListLinesIcon,
   MenuIcon,
-  MoreIcon,
   StarOutlineIcon,
   SunIcon,
   SunriseIcon,
@@ -189,8 +173,6 @@ export function MainPane({
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
-  const [calendarQuickKind, setCalendarQuickKind] = useState<TaskKind>("event");
-  const [kindTab, setKindTab] = useState<TaskKind>("todo");
   const [batchMode, setBatchMode] = useState(false);
   const [batchIds, setBatchIds] = useState<Set<string>>(() => new Set());
   const [batchMoveOpen, setBatchMoveOpen] = useState(false);
@@ -241,7 +223,6 @@ export function MainPane({
       return next;
     });
   };
-  const [showPastEvents, setShowPastEvents] = useState<boolean | null>(null);
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
   const [skipPlannerAnim, setSkipPlannerAnim] = useState(false);
   const weekPlannerOpenRef = useRef(false);
@@ -310,10 +291,7 @@ export function MainPane({
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const isCalendar = view.type === "smart" && view.id === "calendar";
   const isCompleted = view.type === "smart" && view.id === "completed";
-  const supportsKindSwitch = false;
-  void viewSupportsKindSwitch;
-  const isEventTab = supportsKindSwitch && kindTab === "event";
-  const canOpenWeekPlanner = !isCalendar && !isCompleted && !isEventTab;
+  const canOpenWeekPlanner = !isCalendar && !isCompleted;
   const plannerVisible = weekPlannerOpen && canOpenWeekPlanner && !selectedTaskId;
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
@@ -329,22 +307,8 @@ export function MainPane({
   );
 
   const resolvePlannerDuration = (task: Task): number => {
-    if (!isEventTask(task)) {
-      const tb = sanitizeTaskTimeblock(task.timeblock);
-      return tb ? timeblockDurationMinutes(tb) : DEFAULT_TIMEBLOCK_MINUTES;
-    }
-    if (task.startDate && task.dueDate && task.startTime && task.dueTime) {
-      return Math.max(
-        30,
-        diffDateTimeMinutes(
-          task.startDate,
-          task.startTime,
-          task.dueDate,
-          task.dueTime,
-        ),
-      );
-    }
-    return DEFAULT_TIMEBLOCK_MINUTES;
+    const tb = sanitizeTaskTimeblock(task.timeblock);
+    return tb ? timeblockDurationMinutes(tb) : DEFAULT_TIMEBLOCK_MINUTES;
   };
 
   const handlePlannerDragStart = (event: DragStartEvent) => {
@@ -405,25 +369,13 @@ export function MainPane({
         return;
       }
       const base = taskToScheduleFields(task);
-      if (isSpanTask(task)) {
-        const spanDays = getTaskSpanDays(task);
-        updateTask(
-          task.id,
-          normalizeTaskSchedule({
-            ...base,
-            startDate: targetISO,
-            dueDate: addDaysISO(targetISO, spanDays),
-          }),
-        );
-      } else {
-        updateTask(
-          task.id,
-          normalizeTaskSchedule({
-            ...base,
-            dueDate: targetISO,
-          }),
-        );
-      }
+      updateTask(
+        task.id,
+        normalizeTaskSchedule({
+          ...base,
+          dueDate: targetISO,
+        }),
+      );
       setPlannerSelectedDate(targetISO);
       return;
     }
@@ -432,57 +384,16 @@ export function MainPane({
       const [, targetISO, minStr] = overId.split(":");
       const startMinutes = Number(minStr);
       if (!targetISO || !Number.isFinite(startMinutes)) return;
-      if (isEventTask(task)) {
-        const newStartTime = minutesToHHmm(startMinutes);
-        const base = taskToScheduleFields(task);
-        const prevDuration = resolvePlannerDuration(task);
-        const end = addMinutesToDateTime(targetISO, newStartTime, prevDuration);
-        updateTask(
-          task.id,
-          normalizeTaskSchedule(
-            {
-              ...base,
-              startDate: targetISO,
-              startTime: newStartTime,
-              dueDate: end.iso,
-              dueTime: end.time,
-              isAllDay: false,
-            },
-            base,
-            { kind: "event" },
-          ),
-        );
-      } else {
-        const duration = resolvePlannerDuration(task);
-        setTaskTimeblock(
-          task.id,
-          buildTaskTimeblock(targetISO, startMinutes, duration),
-        );
-      }
+      const duration = resolvePlannerDuration(task);
+      setTaskTimeblock(
+        task.id,
+        buildTaskTimeblock(targetISO, startMinutes, duration),
+      );
       setPlannerSelectedDate(targetISO);
     }
   };
 
   const today = todayISO();
-  const viewEvents = useMemo(
-    () =>
-      supportsKindSwitch
-        ? eventsForView(db, view, today)
-        : [],
-    [db, view, supportsKindSwitch, today],
-  );
-  const eventTabCount = useMemo(() => {
-    if (isCompleted) return viewEvents.length;
-    return viewEvents.filter((t) => {
-      const endDate = t.dueDate ?? t.startDate;
-      return Boolean(endDate && endDate >= today);
-    }).length;
-  }, [isCompleted, viewEvents, today]);
-  const eventAgenda = useMemo(
-    () =>
-      isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null,
-    [isEventTab, viewEvents, today],
-  );
 
   const groupedView =
     view.type === "smart" &&
@@ -583,17 +494,12 @@ export function MainPane({
     },
   });
 
-  /** 从搜索结果跳到任务所在的列表；日程不在列表里显示，跳到日历当天 */
+  /** 从搜索结果跳到任务所在的列表 */
   const locateTask = (task: Task) => {
-    if (isEventTask(task)) {
-      setCalendarDate(task.startDate ?? task.dueDate ?? todayISO());
-      setView({ type: "smart", id: "calendar" });
-    } else {
-      const key = viewKey({ type: "list", id: task.listId });
-      const folded = db.settings.collapsedSections?.[key] ?? defaultCollapsedSections(key);
-      if (task.completed && folded.includes("completed")) toggleSection(key, "completed");
-      setView({ type: "list", id: task.listId });
-    }
+    const key = viewKey({ type: "list", id: task.listId });
+    const folded = db.settings.collapsedSections?.[key] ?? defaultCollapsedSections(key);
+    if (task.completed && folded.includes("completed")) toggleSection(key, "completed");
+    setView({ type: "list", id: task.listId });
     selectTask(task.id);
     requestAnimationFrame(() => revealTaskRow(task.id));
   };
@@ -682,8 +588,6 @@ export function MainPane({
     setRenaming(false);
     setTaskMenu(null);
     setDatePickerTarget(null);
-    setKindTab("todo");
-    setShowPastEvents(null);
   }, [view, isMyDay, isTomorrow, narrow]);
 
   const startRename = () => {
@@ -737,37 +641,6 @@ export function MainPane({
             onClick={() => setView({ type: "smart", id: "tomorrow" })}
           >
             {t("view.tomorrow")}
-          </button>
-        </div>
-      ) : supportsKindSwitch ? (
-        <div
-          className="myday-day-switch"
-          role="tablist"
-          aria-label={t("task.kind.todo")}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isEventTab}
-            className={`myday-day-tab ${!isEventTab ? "active" : ""}`}
-            onClick={() => setKindTab("todo")}
-          >
-            <span>{t("task.kind.todo")}</span>
-            {visible.length > 0 ? (
-              <span className="kind-tab-count">{visible.length}</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isEventTab}
-            className={`myday-day-tab ${isEventTab ? "active" : ""}`}
-            onClick={() => setKindTab("event")}
-          >
-            <span>{t("task.kind.event")}</span>
-            {eventTabCount > 0 ? (
-              <span className="kind-tab-count">{eventTabCount}</span>
-            ) : null}
           </button>
         </div>
       ) : null}
@@ -863,8 +736,6 @@ export function MainPane({
     </>
   );
 
-  const mainStyle = undefined;
-
   const accent = themeAccent(theme);
   const accentStyle = accent
     ? ({
@@ -874,11 +745,6 @@ export function MainPane({
         "--theme-accent-hover-dark": accent.darkHover,
       } as CSSProperties)
     : undefined;
-  const paneStyle =
-    mainStyle || accentStyle
-      ? { ...(mainStyle ?? {}), ...(accentStyle ?? {}) }
-      : undefined;
-
   const mainElement = (
     <main
       className={`main ${isCalendar ? "calendar-page" : ""} ${
@@ -888,7 +754,7 @@ export function MainPane({
       } ${theme?.color ? "on-color" : ""} ${
         themeColorLight ? "on-light" : ""
       } ${artLight ? "on-art-light" : ""}`}
-      style={paneStyle}
+      style={accentStyle}
     >
       <div className="main-header">
         {onOpenSidebar ? (
@@ -1223,111 +1089,7 @@ export function MainPane({
                 </div>
               </div>
             ) : null}
-            {isEventTab && eventAgenda ? (
-              eventAgenda.upcomingCount === 0 && eventAgenda.pastCount === 0 ? (
-                <div className="empty-state">
-                  <div className="empty-inner">
-                    <div className="empty-art" aria-hidden>
-                      <EmptyIllustration
-                        view={{
-                          type: "smart",
-                          id: isCompleted ? "completed" : "calendar",
-                        }}
-                      />
-                    </div>
-                    <div className="big">
-                      {t(
-                        isCompleted
-                          ? "empty.completedEventsTitle"
-                          : "calendar.noUpcomingEvents",
-                      )}
-                    </div>
-                    <div>
-                      {t(
-                        isCompleted
-                          ? "empty.completedEventsHint"
-                          : "task.addEventPlaceholder",
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {(isCompleted ? eventAgenda.past : eventAgenda.upcoming).map(
-                    (section) => {
-                      const dateObj = isoToDate(section.date);
-                      const todayYear = isoToDate(today).getFullYear();
-                      const baseDate = formatShortMonthDayWeekday(
-                        dateObj.getTime(),
-                        locale,
-                      );
-                      const dateLabel =
-                        dateObj.getFullYear() !== todayYear
-                          ? locale === "zh-CN"
-                            ? `${dateObj.getFullYear()}年${baseDate}`
-                            : `${baseDate}, ${dateObj.getFullYear()}`
-                          : baseDate;
-                      const prefix = section.isToday
-                        ? `${t("calendar.today")} · `
-                        : section.isTomorrow
-                          ? `${t("date.tomorrow")} · `
-                          : "";
-                      const lunar =
-                        locale === "zh-CN"
-                          ? getChineseDaySubLabel(section.date)
-                          : null;
-                      const sectionTitle = `${prefix}${dateLabel}${
-                        lunar ? ` · ${lunar.text}` : ""
-                      }`;
-                      const secKey = `ev:${section.date}`;
-                      const isCollapsed = collapsed.includes(secKey);
-                      return (
-                        <div key={section.date} className="section-block">
-                          <SectionHeader
-                            title={sectionTitle}
-                            count={section.tasks.length}
-                            collapsed={isCollapsed}
-                            onToggle={() => toggleSection(viewKey(view), secKey)}
-                          />
-                          {!isCollapsed
-                            ? section.tasks.map((task) => (
-                                <TaskRow
-                                  key={task.id}
-                                  {...rowProps(task, view.type === "smart")}
-                                />
-                              ))
-                            : null}
-                        </div>
-                      );
-                    },
-                  )}
-                  {!isCompleted && eventAgenda.pastCount > 0 ? (() => {
-                    const pastExpanded =
-                      showPastEvents ?? eventAgenda.upcomingCount === 0;
-                    return (
-                      <div className="section-block">
-                        <SectionHeader
-                          title={t("calendar.pastSection")}
-                          count={eventAgenda.pastCount}
-                          collapsed={!pastExpanded}
-                          onToggle={() => setShowPastEvents(!pastExpanded)}
-                        />
-                        {pastExpanded
-                          ? eventAgenda.past.flatMap((section) =>
-                              section.tasks.map((task) => (
-                                <TaskRow
-                                  key={task.id}
-                                  {...rowProps(task, view.type === "smart")}
-                                />
-                              )),
-                            )
-                          : null}
-                      </div>
-                    );
-                  })() : null}
-                </>
-              )
-            ) : groupedView ? (
+            {groupedView ? (
               sections.map((section) => {
                 const isCollapsed = collapsed.includes(section.key);
                 return (
@@ -1340,7 +1102,7 @@ export function MainPane({
                     />
                     {!isCollapsed
                       ? section.tasks.map((task) =>
-                          plannerVisible && !isEventTask(task) && !task.completed ? (
+                          plannerVisible && !task.completed ? (
                             <PlannerDraggableTaskRow
                               key={task.id}
                               {...rowProps(task, sectionListName)}
@@ -1356,97 +1118,42 @@ export function MainPane({
                   </div>
                 );
               })
+            ) : plannerVisible ? (
+              visible.map((task) => (
+                <PlannerDraggableTaskRow
+                  key={task.id}
+                  {...rowProps(task)}
+                />
+              ))
             ) : (
-              (() => {
-                const isDayView = isMyDay || isTomorrow;
-                const dayEvents =
-                  isDayView && !plannerVisible ? visible.filter(isEventTask) : [];
-                const flatTodos = isDayView
-                  ? visible.filter((item) => !isEventTask(item))
-                  : visible;
-                const showTasksHeader = dayEvents.length > 0 && flatTodos.length > 0;
-                const tasksCollapsed = showTasksHeader && collapsed.includes("tasks");
-                return (
-                  <>
-                    {dayEvents.length > 0 ? (
-                      <div className="section-block">
-                        <SectionHeader
-                          title={t(
-                            isTomorrow
-                              ? "section.tomorrowEvents"
-                              : "section.todayEvents",
-                          )}
-                          count={dayEvents.length}
-                          collapsed={collapsed.includes("events")}
-                          onToggle={() => toggleSection(viewKey(view), "events")}
-                        />
-                        {!collapsed.includes("events")
-                          ? dayEvents.map((task) => (
-                              <TaskRow key={task.id} {...rowProps(task)} />
-                            ))
-                          : null}
-                      </div>
-                    ) : null}
-                    <div className={showTasksHeader ? "section-block" : undefined}>
-                      {showTasksHeader ? (
-                        <SectionHeader
-                          title={t(
-                            isTomorrow
-                              ? "section.tomorrowTasks"
-                              : "section.todayTasks",
-                          )}
-                          count={flatTodos.length}
-                          collapsed={tasksCollapsed}
-                          onToggle={() => toggleSection(viewKey(view), "tasks")}
-                        />
-                      ) : null}
-                      {!tasksCollapsed ? (
-                        plannerVisible ? (
-                          flatTodos.map((task) => (
-                            <PlannerDraggableTaskRow
-                              key={task.id}
-                              {...rowProps(task)}
-                            />
-                          ))
-                        ) : (
-                          <DndContext
-                            sensors={sensors}
-                            collisionDetection={closestCenter}
-                            onDragEnd={onDragEnd}
-                          >
-                            <SortableContext
-                              items={flatTodos.map((item) => item.id)}
-                              strategy={verticalListSortingStrategy}
-                            >
-                              {flatTodos.map((task) =>
-                                sortable ? (
-                                  <SortableTaskRow
-                                    key={task.id}
-                                    {...rowProps(task)}
-                                  />
-                                ) : (
-                                  <TaskRow key={task.id} {...rowProps(task)} />
-                                ),
-                              )}
-                            </SortableContext>
-                          </DndContext>
-                        )
-                      ) : null}
-                    </div>
-                  </>
-                );
-              })()
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={onDragEnd}
+              >
+                <SortableContext
+                  items={visible.map((item) => item.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {visible.map((task) =>
+                    sortable ? (
+                      <SortableTaskRow
+                        key={task.id}
+                        {...rowProps(task)}
+                      />
+                    ) : (
+                      <TaskRow key={task.id} {...rowProps(task)} />
+                    ),
+                  )}
+                </SortableContext>
+              </DndContext>
             )}
 
             {(() => {
-              const displayedCount =
-                plannerVisible && (isMyDay || isTomorrow)
-                  ? visible.filter((item) => !isEventTask(item)).length
-                  : visible.length;
-              if (!isEventTab && isMyDay && displayedCount === 0) {
+              if (isMyDay && visible.length === 0) {
                 return <WelcomeCard onAdd={() => focusQuickAdd()} />;
               }
-              if (!isEventTab && displayedCount === 0) {
+              if (visible.length === 0) {
                 return (
                   <div className="empty-state">
                     <div className="empty-inner">
@@ -1466,7 +1173,7 @@ export function MainPane({
               return null;
             })()}
 
-            {!isEventTab && completedTasks.length > 0 ? (
+            {completedTasks.length > 0 ? (
               <div className="section-block">
                 <SectionHeader
                   title={t("section.completed")}
@@ -1488,7 +1195,6 @@ export function MainPane({
           !isCompleted && !batchMode ? (
             <QuickAdd
             listId={targetListId}
-            kind={isEventTab ? "event" : "todo"}
             myDay={isTomorrow ? tomorrowISO() : isMyDay}
             important={view.type === "smart" && view.id === "important"}
             dueToday={view.type === "smart" && view.id === "planned"}
@@ -1619,7 +1325,6 @@ export function MainPane({
       {isCalendar ? (
         <QuickAdd
           listId={targetListId}
-          kind="todo"
           myDay={false}
           important={false}
           dueToday={false}
@@ -1683,10 +1388,6 @@ export function MainPane({
                   block.task.id,
                   resizeTaskTimeblock(block.task.timeblock, nextEndMin),
                 );
-              } else if (isEventTask(block.task)) {
-                updateTask(block.task.id, {
-                  dueTime: minutesToHHmm(Math.min(1439, nextEndMin)),
-                });
               }
             }}
             onClearTimeblock={(taskId) => setTaskTimeblock(taskId, null)}
@@ -1769,23 +1470,16 @@ export function MainPane({
         8,
         Math.min(datePickerTarget.y, window.innerHeight - 360),
       );
-      const targetIsEvent = isEventTask(target);
       return createPortal(
         <div className="date-picker-portal" style={{ left, top }}>
           <DateTimePicker
             initialDate={
-              targetIsEvent
-                ? (target.startDate ?? target.dueDate)
-                : target.dueDate
+              target.dueDate
             }
             withTime={false}
             onCancel={() => setDatePickerTarget(null)}
             onSave={(date) => {
-              if (targetIsEvent) {
-                updateTask(target.id, shiftEventStartDate(target, date));
-              } else {
-                updateTask(target.id, { dueDate: date, dueTime: undefined });
-              }
+              updateTask(target.id, { dueDate: date, dueTime: undefined });
               setDatePickerTarget(null);
             }}
           />

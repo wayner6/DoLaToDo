@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> **使用端到端加密时，所有设备要一起升级**：旧版打不开加密后的附件。
+> **所有设备要一起升级**：旧版仍会把日程当作单独的类型，也打不开加密后的附件。
 
 ### Added
 
@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **“日程”并入“待办”**：不再区分两种类型，日历里显示的就是待办，都能勾选完成、加步骤和设重复。需要起止时间时用“安排时段”。
+  - 以前的日程会自动转换：开始和结束时间变成时段；跨天的日程截止到最后一天，原来的起止时间写进备注；已经过去的标为已完成。
+  - AI 接入和 CSV 导出不再有“类型、开始日期”等字段，改用时段；旧的 CSV 文件仍能导入。
 - 电脑版的同步设置向所有人显示端到端加密开关。以前只有已经用过加密的人能看到。
 
 ### Fixed

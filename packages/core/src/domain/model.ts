@@ -1,5 +1,5 @@
 import { t, type LanguageSetting, type Locale, type MessageKey } from "../i18n";
-import { todayISO } from "./dates";
+import { convertLegacyEvent } from "./legacyEvent";
 
 export type ID = string;
 
@@ -89,8 +89,6 @@ export interface RecurrenceRule {
   basis?: RecurrenceBasis;
 }
 
-export type TaskKind = "todo" | "event";
-
 /** 待办在日历时间轴上的计划专注时段（Timeblock），与截止日期 dueDate 互相独立 */
 export interface TaskTimeblock {
   /** 计划执行日期 YYYY-MM-DD */
@@ -105,8 +103,8 @@ export interface Task {
   id: string;
   listId: string;
   title: string;
-  /** 条目类型：待办（可完成/逾期）或日程（时间驱动，不参与完成/逾期） */
-  kind?: TaskKind;
+  /** 固定为 "todo"：v0.8.1 及以前还有“日程”，留着这个字段与旧版数据一致，见 legacyEvent.ts */
+  kind?: "todo";
   notes?: string;
   completed: boolean;
   completedAt?: number;
@@ -116,17 +114,13 @@ export interface Task {
   deletedAt?: number;
   /** 从回收站彻底清除的标记（保留 deletedAt 墓碑以防多端同步复活） */
   purged?: boolean;
-  /** 开始日期 YYYY-MM-DD；为空表示日期（点状）模式，非空表示时间段（段状）模式 */
-  startDate?: string;
-  /** 开始时间 HH:mm；仅段状且非全天模式生效 */
-  startTime?: string;
-  /** 截止/结束日期 YYYY-MM-DD */
+  /** 截止日期 YYYY-MM-DD */
   dueDate?: string;
-  /** 截止/结束时间 HH:mm；仅非全天模式生效 */
+  /** 截止时间 HH:mm；仅非全天模式生效 */
   dueTime?: string;
-  /** 是否全天；缺省时按 !startTime && !dueTime 推导 */
+  /** 是否全天；缺省时按 !dueTime 推导 */
   isAllDay?: boolean;
-  /** 待办的计划执行时段（仅 kind="todo" 生效，不改变截止日期 dueDate） */
+  /** 待办的计划执行时段（不改变截止日期 dueDate） */
   timeblock?: TaskTimeblock;
   /** 多提醒规则；同步维护最早触发时间戳到 reminderAt 保证旧客户端兼容 */
   reminders?: TaskReminder[];
@@ -882,33 +876,21 @@ export function createTask(
   input: Partial<Task> & { listId: string; title: string },
 ): Task {
   const now = nowMs();
-  const kind: TaskKind =
-    input.kind === "todo"
-      ? "todo"
-      : input.kind === "event"
-        ? "event"
-        : input.startDate
-          ? "event"
-          : "todo";
-  const isEvent = kind === "event";
   return {
     id: uid("task"),
     listId: input.listId,
     title: input.title,
-    kind,
+    kind: "todo",
     notes: input.notes,
     completed: input.completed ?? false,
     completedAt: input.completedAt,
     createdAt: now,
     updatedAt: now,
     updatedBy: deviceId,
-    // 日程必须占用时间：缺失日期时按截止日期或今天兜底，保持 todo ⇔ 无 startDate 的不变量
-    startDate: isEvent ? (input.startDate ?? input.dueDate ?? todayISO()) : undefined,
-    startTime: isEvent ? input.startTime : undefined,
     dueDate: input.dueDate,
     dueTime: input.dueTime,
     isAllDay: input.isAllDay,
-    timeblock: isEvent ? undefined : input.timeblock,
+    timeblock: input.timeblock,
     reminders: input.reminders,
     reminderAt: input.reminderAt,
     importance:
@@ -923,7 +905,7 @@ export function createTask(
           : 0,
     myDay: input.myDay ?? null,
     steps: input.steps ?? [],
-    recurrence: isEvent ? undefined : input.recurrence,
+    recurrence: input.recurrence,
     tags: input.tags,
     accentColor: input.accentColor,
     attachments: input.attachments,
@@ -1010,7 +992,9 @@ export function repairOrphans(db: DB): DB {
   });
 
   let tasksChanged = false;
-  const tasks = db.tasks.map((task) => {
+  const tasks = db.tasks.map((raw) => {
+    const task = convertLegacyEvent(raw);
+    if (task !== raw) tasksChanged = true;
     if (!task.deletedAt && !activeListIds.has(task.listId)) {
       tasksChanged = true;
       return { ...task, listId: DEFAULT_LIST_ID };

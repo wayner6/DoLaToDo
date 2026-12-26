@@ -41,7 +41,6 @@ interface RepeatPickerSheetProps {
   visible: boolean;
   value?: RecurrenceRule;
   weekStartsOn?: WeekStartsOnSetting;
-  hideCompletionBasis?: boolean;
   onClose: () => void;
   onDismiss?: () => void;
   onConfirm: (rule: RecurrenceRule | undefined) => void;
@@ -92,7 +91,6 @@ export function RepeatPickerSheet({
   visible,
   value,
   weekStartsOn: weekStartsOnSetting,
-  hideCompletionBasis,
   onClose,
   onDismiss,
   onConfirm,
@@ -198,7 +196,7 @@ export function RepeatPickerSheet({
       ...preservedMeta(),
       freq,
       interval: Math.max(1, interval),
-      basis: hideCompletionBasis ? "schedule" : basis,
+      basis,
       ...(freq === "weekly" && weekdays.length > 0
         ? { byWeekday: weekdays }
         : {}),
@@ -287,7 +285,7 @@ export function RepeatPickerSheet({
                     onConfirm({
                       ...preservedMeta(),
                       ...p.rule,
-                      basis: hideCompletionBasis ? "schedule" : basis,
+                      basis,
                       ...(endDate ? { endDate } : {}),
                     });
                     onClose();
@@ -407,49 +405,47 @@ export function RepeatPickerSheet({
               })}
             </View>
           ) : null}
-          {!hideCompletionBasis ? (
-            <View style={styles.basisSection}>
-              <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
-                {t("repeat.basis")}
-              </Text>
-              <View style={[styles.basisTabs, { backgroundColor: palette.bgGrouped }]}>
-                <Pressable
-                  style={[
-                    styles.basisTab,
-                    basis === "schedule" && { backgroundColor: palette.card },
-                  ]}
-                  onPress={() => setBasis("schedule")}
+          <View style={styles.basisSection}>
+            <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
+              {t("repeat.basis")}
+            </Text>
+            <View style={[styles.basisTabs, { backgroundColor: palette.bgGrouped }]}>
+              <Pressable
+                style={[
+                  styles.basisTab,
+                  basis === "schedule" && { backgroundColor: palette.card },
+                ]}
+                onPress={() => setBasis("schedule")}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: basis === "schedule" ? "600" : "400",
+                    color: basis === "schedule" ? palette.text : palette.textSecondary,
+                  }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontWeight: basis === "schedule" ? "600" : "400",
-                      color: basis === "schedule" ? palette.text : palette.textSecondary,
-                    }}
-                  >
-                    {t("repeat.basisSchedule")}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={[
-                    styles.basisTab,
-                    basis === "completion" && { backgroundColor: palette.card },
-                  ]}
-                  onPress={() => setBasis("completion")}
+                  {t("repeat.basisSchedule")}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.basisTab,
+                  basis === "completion" && { backgroundColor: palette.card },
+                ]}
+                onPress={() => setBasis("completion")}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: basis === "completion" ? "600" : "400",
+                    color: basis === "completion" ? palette.text : palette.textSecondary,
+                  }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontWeight: basis === "completion" ? "600" : "400",
-                      color: basis === "completion" ? palette.text : palette.textSecondary,
-                    }}
-                  >
-                    {t("repeat.basisCompletion")}
-                  </Text>
-                </Pressable>
-              </View>
+                  {t("repeat.basisCompletion")}
+                </Text>
+              </Pressable>
             </View>
-          ) : null}
+          </View>
 
           {/* 可选结束日期 */}
           <Pressable

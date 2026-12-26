@@ -8,12 +8,10 @@ import {
   calendarWeekDays,
   createDB,
   createTask,
-  eventsForView,
   formatCalendarWeekRange,
   getChineseDayBadge,
   groupTasksByCalendarDate,
   headerInfo,
-  isCalendarItemEnded,
   listAccentColor,
   normalizeDb,
   partitionWeekCalendarTasks,
@@ -21,7 +19,7 @@ import {
   smartCounts,
   taskCalendarDate,
   tasksForView,
-  viewSupportsKindSwitch,
+  type Task,
 } from "../src";
 
 describe("Calendar domain helpers & view integration (#9)", () => {
@@ -158,12 +156,6 @@ describe("Calendar domain helpers & view integration (#9)", () => {
       tNormalUntimed.id,
     ]);
 
-    const eventsOnly = groupTasksByCalendarDate(db, {
-      includeCompleted: true,
-      includeTodos: false,
-    });
-    expect(eventsOnly.size).toBe(0);
-
     expect(smartCounts(db).calendar).toBe(0);
     expect(tasksForView(db, { type: "smart", id: "calendar" })).toHaveLength(5);
     expect(headerInfo(db, { type: "smart", id: "calendar" }, "zh-CN")).toEqual({
@@ -230,244 +222,58 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     ).toBe("Dec 28, 2026 – Jan 3, 2027");
   });
 
-  it("partitions multi-day timed events into week banner only without duplicating into hourly grid", () => {
-    const multiDayTimed = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Hangzhou Summit",
-      startDate: "2026-12-14",
-      startTime: "09:00",
-      dueDate: "2026-12-26",
-      dueTime: "18:00",
-      isAllDay: false,
-      order: 0,
+  it("splits a week into the all-day row and the hourly grid", () => {
+    const make = (title: string, extra: Partial<Task>) => ({
+      ...createTask("dev_1", { listId: DEFAULT_LIST_ID, title }),
+      ...extra,
     });
-    const singleDayTimed = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Architecture Sync",
-      startDate: "2026-12-14",
-      startTime: "14:00",
-      dueDate: "2026-12-14",
-      dueTime: "15:30",
-      isAllDay: false,
-      order: 1,
-    });
-    const allDayEvent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Release Day",
-      startDate: "2026-12-15",
-      dueDate: "2026-12-15",
-      isAllDay: true,
-      order: 2,
-    });
-
-    const { allDayOrMulti, singleDayTimed: timed } = partitionWeekCalendarTasks([
-      multiDayTimed,
-      singleDayTimed,
-      allDayEvent,
-    ]);
-
-    expect(allDayOrMulti.map((t) => t.id)).toEqual([
-      multiDayTimed.id,
-      allDayEvent.id,
-    ]);
-    expect(timed.map((t) => t.id)).toEqual([singleDayTimed.id]);
+    const timed = make("Sync", { dueDate: "2026-12-14", dueTime: "15:30", isAllDay: false });
+    const allDay = make("Release", { dueDate: "2026-12-15", isAllDay: true });
+    const parts = partitionWeekCalendarTasks([timed, allDay]);
+    expect(parts.allDayOrMulti.map((t) => t.id)).toEqual([allDay.id]);
+    expect(parts.singleDayTimed.map((t) => t.id)).toEqual([timed.id]);
 
     const weekDates = calendarWeekDays("2026-12-14", 1).map((c) => c.iso);
-    const lanes = buildWeekSpanLanes(allDayOrMulti, weekDates);
-    expect(lanes.some((seg) => seg.task.id === multiDayTimed.id)).toBe(true);
-
-    // Multi-day timed event must NOT flood hourly grid columns
-    expect(buildDayTimeBlocks(timed, "2026-12-15")).toEqual([]);
-    expect(buildDayTimeBlocks(timed, "2026-12-14").map((b) => b.task.id)).toEqual([
-      singleDayTimed.id,
+    expect(buildWeekSpanLanes(parts.allDayOrMulti, weekDates)).toMatchObject([
+      { startCol: 1, spanCols: 1 },
     ]);
+    expect(buildDayTimeBlocks(parts.singleDayTimed, "2026-12-14").map((b) => b.task.id)).toEqual([
+      timed.id,
+    ]);
+    expect(buildDayTimeBlocks(parts.singleDayTimed, "2026-12-15")).toEqual([]);
   });
 
-  it("groups agenda sections into chronological upcoming and collapsible past buckets without duplicating ongoing multi-day events", () => {
-    const ongoing = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Ongoing Summit",
-      startDate: "2026-12-12",
-      dueDate: "2026-12-18",
-      isAllDay: true,
-      order: 0,
-    });
-    const pastEvent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Past Review",
-      startDate: "2026-12-10",
-      dueDate: "2026-12-10",
-      isAllDay: true,
-      order: 1,
-    });
-    const earlierPast = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Earlier Kickoff",
-      startDate: "2026-12-05",
-      dueDate: "2026-12-05",
-      isAllDay: true,
-      order: 2,
-    });
-    const tomorrowEvent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Tomorrow Sync",
-      startDate: "2026-12-15",
-      startTime: "10:00",
-      dueDate: "2026-12-15",
-      dueTime: "11:00",
-      isAllDay: false,
-      order: 3,
-    });
-    const unscheduled = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "todo",
-      title: "Someday",
-      order: 4,
-    });
-
+  it("groups agenda sections into chronological upcoming and collapsible past buckets", () => {
+    const make = (title: string, dueDate?: string) =>
+      createTask("dev_1", { listId: DEFAULT_LIST_ID, title, dueDate });
+    const todayTask = make("Today", "2026-12-14");
+    const tomorrowTask = make("Tomorrow", "2026-12-15");
     const result = buildCalendarAgendaSections(
-      [ongoing, pastEvent, earlierPast, tomorrowEvent, unscheduled],
+      [make("Past", "2026-12-10"), todayTask, make("Earlier", "2026-12-05"), tomorrowTask, make("Someday")],
       "2026-12-14",
     );
-
     expect(result.upcomingCount).toBe(2);
     expect(result.pastCount).toBe(2);
-    expect(result.upcoming.map((s) => ({ date: s.date, isToday: s.isToday, isTomorrow: s.isTomorrow }))).toEqual([
-      { date: "2026-12-14", isToday: true, isTomorrow: false },
-      { date: "2026-12-15", isToday: false, isTomorrow: true },
+    expect(result.upcoming.map((s) => [s.date, s.isToday, s.isTomorrow])).toEqual([
+      ["2026-12-14", true, false],
+      ["2026-12-15", false, true],
     ]);
-    expect(result.upcoming[0].tasks.map((t) => t.id)).toEqual([ongoing.id]);
-    expect(result.upcoming[1].tasks.map((t) => t.id)).toEqual([tomorrowEvent.id]);
+    expect(result.upcoming.map((s) => s.tasks[0].id)).toEqual([todayTask.id, tomorrowTask.id]);
     // Past sorted newest first
     expect(result.past.map((s) => s.date)).toEqual(["2026-12-10", "2026-12-05"]);
-  });
-
-  it("exposes viewSupportsKindSwitch and eventsForView for list, important, planned, all, and completed views", () => {
-    expect(viewSupportsKindSwitch({ type: "list", id: DEFAULT_LIST_ID })).toBe(true);
-    expect(viewSupportsKindSwitch({ type: "list", id: "list_work" })).toBe(true);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "important" })).toBe(true);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "planned" })).toBe(true);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "all" })).toBe(true);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "completed" })).toBe(true);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "myday" })).toBe(false);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "tomorrow" })).toBe(false);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "calendar" })).toBe(false);
-
-    const db = createDB("dev_1");
-    const pastEvOld = createTask("dev_1", {
-      listId: "list_work",
-      kind: "event",
-      title: "Kickoff",
-      startDate: "2026-12-08",
-      dueDate: "2026-12-09",
-      order: 0,
-    });
-    const pastEvRecent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Retro",
-      startDate: "2026-12-14",
-      dueDate: "2026-12-14",
-      order: 1,
-    });
-    const workEv = createTask("dev_1", {
-      listId: "list_work",
-      kind: "event",
-      title: "Work Summit",
-      startDate: "2026-12-20",
-      dueDate: "2026-12-21",
-      importance: "high",
-      order: 2,
-    });
-    const defaultEv = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Dentist",
-      startDate: "2026-12-15",
-      startTime: "10:00",
-      dueDate: "2026-12-15",
-      dueTime: "11:00",
-      isAllDay: false,
-      order: 3,
-    });
-    const workTodo = createTask("dev_1", {
-      listId: "list_work",
-      kind: "todo",
-      title: "Prepare slides",
-      importance: "high",
-      order: 4,
-    });
-    db.tasks.push(pastEvOld, pastEvRecent, workEv, defaultEv, workTodo);
-
-    expect(
-      eventsForView(db, { type: "list", id: "list_work" }, "2026-12-15").map((t) => t.id),
-    ).toEqual([pastEvOld.id, workEv.id]);
-    expect(
-      eventsForView(db, { type: "smart", id: "important" }, "2026-12-15").map((t) => t.id),
-    ).toEqual([workEv.id]);
-    expect(
-      eventsForView(db, { type: "smart", id: "planned" }, "2026-12-15").map((t) => t.id),
-    ).toEqual([defaultEv.id, workEv.id]);
-    expect(
-      eventsForView(db, { type: "smart", id: "completed" }, "2026-12-15").map((t) => t.id),
-    ).toEqual([pastEvRecent.id, pastEvOld.id]);
-    expect(
-      eventsForView(db, { type: "smart", id: "all" }, "2026-12-15").map((t) => t.id),
-    ).toEqual([pastEvOld.id, pastEvRecent.id, defaultEv.id, workEv.id]);
-    expect(eventsForView(db, { type: "smart", id: "myday" }, "2026-12-15")).toEqual([]);
-  });
-
-  it("never hides calendar events when includeCompleted is false even with stale completed flag", () => {
-    const db = createDB("dev_1");
-    const staleEvent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Beijing Trip",
-      startDate: "2026-12-08",
-      dueDate: "2026-12-08",
-      isAllDay: true,
-      order: 0,
-    });
-    staleEvent.completed = true;
-    const doneTodo = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "todo",
-      title: "Done Todo",
-      dueDate: "2026-12-08",
-      order: 1,
-    });
-    doneTodo.completed = true;
-    db.tasks.push(staleEvent, doneTodo);
-
-    const grouped = groupTasksByCalendarDate(db, { includeCompleted: false });
-    expect((grouped.get("2026-12-08") ?? []).map((t) => t.id)).toEqual([
-      staleEvent.id,
-    ]);
   });
 
   it("places timeblocked todos on timeblock.date in hourly grid while preserving original dueDate and supports listIds filter", () => {
     const db = createDB("dev_1");
     const meeting = createTask("dev_1", {
       listId: DEFAULT_LIST_ID,
-      kind: "event",
       title: "Design Review",
-      startDate: "2026-12-16",
-      startTime: "14:00",
       dueDate: "2026-12-16",
-      dueTime: "15:00",
-      isAllDay: false,
       order: 0,
     });
+    meeting.timeblock = { date: "2026-12-16", startTime: "14:00", endTime: "15:00" };
     const focusTodo = createTask("dev_1", {
       listId: "list_work",
-      kind: "todo",
       title: "Write Architecture RFC",
       dueDate: "2026-12-18",
       isAllDay: true,
@@ -505,7 +311,7 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect(allDayOrMulti).toEqual([]);
     expect(singleDayTimed.map((t) => t.id)).toEqual([meeting.id, focusTodo.id]);
 
-    // Overlaps side-by-side with event in buildDayTimeBlocks
+    // Overlaps side-by-side in buildDayTimeBlocks
     const blocks = buildDayTimeBlocks(singleDayTimed, "2026-12-16");
     expect(blocks).toHaveLength(2);
     expect(blocks[0]).toMatchObject({
@@ -513,7 +319,7 @@ describe("Calendar domain helpers & view integration (#9)", () => {
       startMinutes: 14 * 60,
       endMinutes: 15 * 60,
       totalColumns: 2,
-      isTimeblock: false,
+      isTimeblock: true,
     });
     expect(blocks[1]).toMatchObject({
       task: focusTodo,
@@ -537,58 +343,4 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect(listAccentColor({ accent: "#107c10" }, true)).not.toBe("#107c10");
   });
 
-  it("identifies ended calendar items (completed todos + past events) and filters them cleanly", () => {
-    const db = createDB("dev_1");
-    const today = "2026-12-14";
-    const pastEvent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Past conference",
-      startDate: "2026-12-10",
-      dueDate: "2026-12-11",
-    });
-    const ongoingSpanEvent = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Ongoing sprint",
-      startDate: "2026-12-12",
-      dueDate: "2026-12-16",
-    });
-    const doneTodo = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      title: "Finished todo",
-      dueDate: "2026-12-14",
-      completed: true,
-      completedAt: Date.now(),
-    });
-    const openTodo = createTask("dev_1", {
-      listId: DEFAULT_LIST_ID,
-      title: "Open todo",
-      dueDate: "2026-12-14",
-    });
-    db.tasks.push(pastEvent, ongoingSpanEvent, doneTodo, openTodo);
-
-    expect(isCalendarItemEnded(pastEvent, today)).toBe(true);
-    expect(isCalendarItemEnded(ongoingSpanEvent, today)).toBe(false);
-    expect(isCalendarItemEnded(doneTodo, today)).toBe(true);
-    expect(isCalendarItemEnded(openTodo, today)).toBe(false);
-
-    // Default includes both ended and active items for review
-    const allGrouped = groupTasksByCalendarDate(db, { today });
-    expect((allGrouped.get("2026-12-10") ?? []).map((t) => t.id)).toEqual([pastEvent.id]);
-    expect((allGrouped.get("2026-12-14") ?? []).map((t) => t.id)).toContain(doneTodo.id);
-    expect((allGrouped.get("2026-12-14") ?? []).map((t) => t.id)).toContain(openTodo.id);
-
-    // Hiding ended removes completed todos and past events while preserving ongoing span events & open todos
-    const activeOnly = groupTasksByCalendarDate(db, {
-      includeCompleted: false,
-      includePastEvents: false,
-      today,
-    });
-    expect(activeOnly.get("2026-12-10")).toBeUndefined();
-    expect((activeOnly.get("2026-12-14") ?? []).map((t) => t.id)).toEqual([
-      ongoingSpanEvent.id,
-      openTodo.id,
-    ]);
-  });
 });

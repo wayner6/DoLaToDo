@@ -1,5 +1,4 @@
 import { dueDateLabel, isOverdue, todayISO } from "../domain/dates";
-import { isEventTask } from "../domain/schedule";
 import { resolveLocale, type Locale } from "../i18n";
 import { activeLists, activeTasks, displayListName, type DB } from "../domain/model";
 import { myDayTheme, themeAccent } from "../theme/themes";
@@ -53,7 +52,7 @@ export function buildMyDayWidgetSnapshot(
   const listById = new Map(activeLists(db).map((l) => [l.id, l]));
 
   const active = activeTasks(db)
-    .filter((t) => !isEventTask(t) && !t.completed)
+    .filter((t) => !t.completed)
     .sort((a, b) => a.order - b.order);
 
   const sort = db.settings.sortBy?.["smart:all"] ?? "manual";

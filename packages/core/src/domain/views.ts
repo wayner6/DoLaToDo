@@ -5,7 +5,6 @@ import {
   activeLists,
   activeTasks,
   displayListName,
-  taskById,
   taskPriority,
   trashedTasks,
   type DB,
@@ -25,7 +24,6 @@ import {
   tomorrowISO,
 } from "./dates";
 import {
-  isEventTask,
   isTaskActiveOnDate,
   isTaskAllDay,
   isTaskOverdueOnDate,
@@ -106,15 +104,15 @@ function reminderDateTime(task: Task): { date: string; time: string } | null {
   };
 }
 
-/** 统一提取用于「按时间排序」的日期与时间：截止/日程日期与提醒日期一视同仁，都设时取更早者 */
+/** 统一提取用于「按时间排序」的日期与时间：截止日期与提醒日期一视同仁，都设时取更早者 */
 function effectiveSortDateTime(task: Task): { date: string; time: string } {
-  const schedDate = task.startDate ?? task.dueDate;
+  const schedDate = task.dueDate;
   const sched = schedDate
     ? {
         date: schedDate,
         time: isTaskAllDay(task)
           ? "99:99"
-          : (task.startTime ?? task.dueTime ?? "99:99"),
+          : (task.dueTime ?? "99:99"),
       }
     : null;
   const rem = reminderDateTime(task);
@@ -186,13 +184,12 @@ export function myDayOptionsFromSettings(
   };
 }
 
-/** 判断任务是否属于「我的一天」：日程仅在当天生效时显示；待办支持手动加入、今日到期或未完成已逾期 */
+/** 判断任务是否属于「我的一天」：手动加入、今日到期或未完成已逾期 */
 export function isTaskInMyDay(
   task: Task,
   today = todayISO(),
   options: boolean | MyDayOptions = true,
 ): boolean {
-  if (isEventTask(task)) return isTaskActiveOnDate(task, today);
   const includeDueToday =
     typeof options === "boolean" ? options : (options.includeDueToday ?? true);
   const includeOverdue =
@@ -209,13 +206,12 @@ export function isTaskInMyDay(
   return false;
 }
 
-/** 判断任务是否属于「明天」规划视图：日程仅在明天生效时显示；待办支持手动加入或明天到期 */
+/** 判断任务是否属于「明天」规划视图：手动加入或明天到期 */
 export function isTaskInTomorrow(
   task: Task,
   tomorrow = tomorrowISO(),
   includeDueTomorrow = true,
 ): boolean {
-  if (isEventTask(task)) return isTaskActiveOnDate(task, tomorrow);
   return task.myDay === tomorrow || (includeDueTomorrow && isTaskActiveOnDate(task, tomorrow));
 }
 
@@ -232,7 +228,6 @@ export function eligibleMyDayRolloverTasks(
   return activeTasks(db)
     .filter(
       (t) =>
-        !isEventTask(t) &&
         !t.completed &&
         Boolean(t.myDay) &&
         t.myDay! < today &&
@@ -261,7 +256,7 @@ export function tasksForView(db: DB, view: View): Task[] {
   const all = activeTasks(db);
   if (view.type === "list") {
     return all
-      .filter((t) => !isEventTask(t) && t.listId === view.id && !t.completed)
+      .filter((t) => t.listId === view.id && !t.completed)
       .sort((a, b) => a.order - b.order);
   }
   switch (view.id) {
@@ -281,7 +276,7 @@ export function tasksForView(db: DB, view: View): Task[] {
     }
     case "important":
       return all
-        .filter((t) => !isEventTask(t) && !t.completed && taskPriority(t) > 0)
+        .filter((t) => !t.completed && taskPriority(t) > 0)
         .sort(
           (a, b) =>
             taskPriority(b) - taskPriority(a) || a.order - b.order,
@@ -290,7 +285,6 @@ export function tasksForView(db: DB, view: View): Task[] {
       return all
         .filter(
           (t) =>
-            !isEventTask(t) &&
             !t.completed &&
             (t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
         )
@@ -299,25 +293,24 @@ export function tasksForView(db: DB, view: View): Task[] {
       return all
         .filter(
           (t) =>
-            isEventTask(t) ||
             (!t.completed &&
-              (t.startDate || t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0)),
+              (t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0)),
         )
         .sort((a, b) => compareDueDate(a, b) || a.order - b.order);
     case "completed":
       return all
-        .filter((t) => !isEventTask(t) && t.completed)
+        .filter((t) => t.completed)
         .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
     case "tags":
       return all
-        .filter((t) => !isEventTask(t) && !t.completed && (t.tags?.length ?? 0) > 0)
+        .filter((t) => !t.completed && (t.tags?.length ?? 0) > 0)
         .sort((a, b) => a.order - b.order);
     case "trash":
       return trashedTasks(db);
     case "all":
     default:
       return all
-        .filter((t) => !isEventTask(t) && !t.completed)
+        .filter((t) => !t.completed)
         .sort((a, b) => a.order - b.order);
   }
 }
@@ -330,97 +323,24 @@ export function searchTasks(tasks: Task[], query: string): Task[] {
 export interface SearchGroups {
   open: Task[];
   completed: Task[];
-  events: Task[];
 }
 
-/** 跨列表搜索未删除的任务；未完成按日期（无日期在后），已完成按完成时间倒序，日程未结束的在前 */
-export function globalSearch(db: DB, query: string, today = todayISO()): SearchGroups {
-  const groups: SearchGroups = { open: [], completed: [], events: [] };
+/** 跨列表搜索未删除的任务；未完成按日期（无日期在后），已完成按完成时间倒序 */
+export function globalSearch(db: DB, query: string): SearchGroups {
+  const groups: SearchGroups = { open: [], completed: [] };
   if (!query.trim()) return groups;
   for (const task of activeTasks(db)) {
     if (!matchesQuery(task, query)) continue;
-    if (isEventTask(task)) groups.events.push(task);
-    else if (task.completed) groups.completed.push(task);
+    if (task.completed) groups.completed.push(task);
     else groups.open.push(task);
   }
-  const start = (task: Task) => task.startDate ?? task.dueDate ?? "9999";
-  const end = (task: Task) => task.dueDate ?? task.startDate ?? "9999";
+  const due = (task: Task) => task.dueDate ?? "9999";
   groups.open.sort(
     (a, b) =>
-      (end(a) < end(b) ? -1 : end(a) > end(b) ? 1 : 0) || b.updatedAt - a.updatedAt,
+      due(a).localeCompare(due(b)) || b.updatedAt - a.updatedAt,
   );
   groups.completed.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-  groups.events.sort((a, b) => {
-    const endedA = end(a) < today;
-    if (endedA !== end(b) < today) return endedA ? 1 : -1;
-    const order = start(a) < start(b) ? -1 : start(a) > start(b) ? 1 : 0;
-    return endedA ? -order : order;
-  });
   return groups;
-}
-
-/**
- * 判断视图是否支持「待办 | 日程」并排切换：
- * - 自定义清单与默认「任务」清单、`smart:important`、`smart:planned`、`smart:all`、`smart:completed` 均支持；
- * - 「我的一天 / 明天」已内置对称「今日日程 / 今日任务」分组与今天/明天切换；
- * - 「日历」本身是时间看板，底部快捷添加已提供「待办 | 日程」切换。
- */
-export function viewSupportsKindSwitch(view: View): boolean {
-  if (view.type === "list") return true;
-  return (
-    view.id === "important" ||
-    view.id === "planned" ||
-    view.id === "all" ||
-    view.id === "completed"
-  );
-}
-
-/** 返回指定视图下可见的日程（`kind === "event"`）；「计划内」返回未结束日程，「已完成」返回已过去日程（按结束日降序） */
-export function eventsForView(
-  db: DB,
-  view: View,
-  today = todayISO(),
-): Task[] {
-  if (!viewSupportsKindSwitch(view)) return [];
-  const allEvents = activeTasks(db).filter(isEventTask);
-  let filtered: Task[];
-  if (view.type === "list") {
-    filtered = allEvents.filter((t) => t.listId === view.id);
-  } else if (view.id === "important") {
-    filtered = allEvents.filter((t) => t.importance === "high");
-  } else if (view.id === "planned") {
-    filtered = allEvents.filter((t) => {
-      const endDate = t.dueDate ?? t.startDate;
-      return Boolean(endDate && endDate >= today);
-    });
-  } else if (view.id === "completed") {
-    filtered = allEvents.filter((t) => {
-      const endDate = t.dueDate ?? t.startDate;
-      return Boolean(endDate && endDate < today);
-    });
-    return filtered.sort((a, b) => {
-      const endA = a.dueDate ?? a.startDate ?? "";
-      const endB = b.dueDate ?? b.startDate ?? "";
-      if (endA !== endB) return endB.localeCompare(endA);
-      const startA = a.startDate ?? "";
-      const startB = b.startDate ?? "";
-      if (startA !== startB) return startB.localeCompare(startA);
-      const timeA = isTaskAllDay(a) ? "99:99" : (a.startTime ?? a.dueTime ?? "99:99");
-      const timeB = isTaskAllDay(b) ? "99:99" : (b.startTime ?? b.dueTime ?? "99:99");
-      if (timeA !== timeB) return timeA < timeB ? -1 : 1;
-      return a.order - b.order;
-    });
-  } else {
-    filtered = allEvents;
-  }
-  return filtered.sort((a, b) => {
-    const byDate = compareDueDate(a, b);
-    if (byDate !== 0) return byDate;
-    const timeA = isTaskAllDay(a) ? "99:99" : (a.startTime ?? a.dueTime ?? "99:99");
-    const timeB = isTaskAllDay(b) ? "99:99" : (b.startTime ?? b.dueTime ?? "99:99");
-    if (timeA !== timeB) return timeA < timeB ? -1 : 1;
-    return a.order - b.order;
-  });
 }
 
 /** 视图内的任务分组（计划内日期桶 / 全部与已完成按列表分组） */
@@ -435,29 +355,20 @@ export interface TaskSection {
 
 export type PlannedBucketKey = "overdue" | "today" | "tomorrow" | "next5" | "later";
 
-/** 计划内任务的生效日期：段状优先 startDate，点状优先 dueDate，否则取提醒时间的日期 */
+/** 计划内任务的生效日期：优先截止日期，否则取提醒时间的日期 */
 function effectiveDate(task: Task): string | undefined {
-  if (isValidISODate(task.startDate)) return task.startDate;
   if (isValidISODate(task.dueDate)) return task.dueDate;
   if (task.reminderAt != null) return dateToISO(new Date(task.reminderAt));
   return undefined;
 }
 
-/** 计划内日期桶：跨天进行中归入「今天」，已过结束日归入「逾期」 */
+/** 计划内日期桶：已过截止日期归入「逾期」 */
 export function plannedBucketKey(
   task: Task,
   today: string,
   tomorrow: string,
   next5End: string,
 ): PlannedBucketKey {
-  if (isEventTask(task)) {
-    const eventDate = effectiveDate(task);
-    if (!eventDate) return "later";
-    if (eventDate <= today) return "today";
-    if (eventDate === tomorrow) return "tomorrow";
-    if (eventDate <= next5End) return "next5";
-    return "later";
-  }
   if (isValidISODate(task.dueDate) && task.dueDate < today) return "overdue";
   if (isTaskActiveOnDate(task, today)) return "today";
   const date = effectiveDate(task);
@@ -515,8 +426,6 @@ function plannedSections(
 
   const buckets = new Map<PlannedBucketKey, Task[]>();
   for (const task of tasks) {
-    // 日程不进入计划内视图（计划内为纯待办时间轴）
-    if (isEventTask(task)) continue;
     const key = plannedBucketKey(task, today, tomorrow, next5End);
     const bucket = buckets.get(key);
     if (bucket) bucket.push(task);
@@ -622,7 +531,7 @@ export function completedTasksForView(db: DB, view: View): Task[] {
   const all = activeTasks(db);
   if (view.type === "list") {
     return all
-      .filter((t) => !isEventTask(t) && t.listId === view.id && t.completed)
+      .filter((t) => t.listId === view.id && t.completed)
       .sort(byCompletedAtDesc);
   }
   switch (view.id) {
@@ -632,7 +541,7 @@ export function completedTasksForView(db: DB, view: View): Task[] {
       return all
         .filter(
           (t) =>
-            !isEventTask(t) && t.completed && isTaskInMyDay(t, today, myDayOpts),
+            t.completed && isTaskInMyDay(t, today, myDayOpts),
         )
         .sort(byCompletedAtDesc);
     }
@@ -642,7 +551,6 @@ export function completedTasksForView(db: DB, view: View): Task[] {
       return all
         .filter(
           (t) =>
-            !isEventTask(t) &&
             t.completed &&
             isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
         )
@@ -650,7 +558,7 @@ export function completedTasksForView(db: DB, view: View): Task[] {
     }
     case "important":
       return all
-        .filter((t) => !isEventTask(t) && t.completed && taskPriority(t) > 0)
+        .filter((t) => t.completed && taskPriority(t) > 0)
         .sort(byCompletedAtDesc);
     case "planned":
     case "calendar":
@@ -692,8 +600,8 @@ export function widgetTaskSections(
   > = { overdue: [], today: [], tomorrow: [], later: [], noDate: [] };
 
   for (const task of tasks) {
-    // 跨天进行中归入今天；已过结束日的待办归入逾期（日程永不逾期）
-    if (!isEventTask(task) && isValidISODate(task.dueDate) && task.dueDate < today) {
+    // 已过截止日期的归入逾期
+    if (isValidISODate(task.dueDate) && task.dueDate < today) {
       buckets.overdue.push(task);
       continue;
     }
@@ -702,9 +610,9 @@ export function widgetTaskSections(
       continue;
     }
     // 「我的一天 / 明天」中手动加入但无截止日期的任务，应归入对应日期桶
-    const date = task.startDate ?? task.dueDate ?? fallbackDate;
+    const date = task.dueDate ?? fallbackDate;
     if (!date) buckets.noDate.push(task);
-    else if (!isEventTask(task) && date < today) buckets.overdue.push(task);
+    else if (date < today) buckets.overdue.push(task);
     else if (date === today) buckets.today.push(task);
     else if (date === tomorrow) buckets.tomorrow.push(task);
     else buckets.later.push(task);
@@ -728,34 +636,28 @@ export function widgetTaskSections(
   return sections;
 }
 
-function isUpcomingEvent(task: Task, today: string): boolean {
-  if (!isEventTask(task)) return false;
-  const endDate = task.dueDate ?? task.startDate;
-  return Boolean(endDate && endDate >= today);
-}
-
 export function smartCounts(db: DB): Record<SmartViewId, number> {
   const all = activeTasks(db);
   const today = todayISO();
   const tomorrow = tomorrowISO(today);
   const myDayOpts = myDayOptionsFromSettings(db.settings);
   const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
-  const openTodos = all.filter((t) => !isEventTask(t) && !t.completed);
+  const openTodos = all.filter((t) => !t.completed);
   return {
     myday: all.filter((t) => !t.completed && isTaskInMyDay(t, today, myDayOpts))
       .length,
     tomorrow: all.filter(
       (t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
     ).length,
-    // 这些页面只显示待办，计数也只数待办；日程只计入日历
     important: openTodos.filter((t) => taskPriority(t) > 0).length,
     planned: openTodos.filter((t) =>
       Boolean(t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
     ).length,
-    calendar: all.filter((t) => isUpcomingEvent(t, today)).length,
+    // 日历入口不显示数量
+    calendar: 0,
     tags: tagCounts(db).length,
     all: openTodos.length,
-    completed: all.filter((t) => !isEventTask(t) && t.completed).length,
+    completed: all.filter((t) => t.completed).length,
     trash: trashedTasks(db).length,
   };
 }
@@ -769,7 +671,7 @@ export interface TagCountItem {
 export function tagCounts(db: DB): TagCountItem[] {
   const counts = new Map<string, number>();
   for (const task of activeTasks(db)) {
-    if (isEventTask(task) || task.completed || !task.tags?.length) continue;
+    if (task.completed || !task.tags?.length) continue;
     const seen = new Set<string>();
     for (const raw of task.tags) {
       const tag = raw.trim();
@@ -786,7 +688,7 @@ export function tagCounts(db: DB): TagCountItem[] {
 export function listCounts(db: DB): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const t of activeTasks(db)) {
-    if (!isEventTask(t) && !t.completed) {
+    if (!t.completed) {
       counts[t.listId] = (counts[t.listId] ?? 0) + 1;
     }
   }
@@ -894,7 +796,6 @@ export function myDaySuggestions(db: DB): Task[] {
   return activeTasks(db)
     .filter(
       (t) =>
-        !isEventTask(t) &&
         !t.completed &&
         !isTaskInMyDay(t, today, myDayOpts) &&
         (isTaskActiveOnDate(t, today) || isTaskOverdueOnDate(t, today)),
@@ -953,7 +854,7 @@ export function myDaySuggestionGroups(db: DB, locale?: Locale): SuggestionGroup[
   const today = todayISO();
   const myDayOpts = myDayOptionsFromSettings(db.settings);
   const all = activeTasks(db).filter(
-    (t) => !isEventTask(t) && !t.completed && !isTaskInMyDay(t, today, myDayOpts),
+    (t) => !t.completed && !isTaskInMyDay(t, today, myDayOpts),
   );
   const used = new Set<string>();
 
@@ -990,7 +891,6 @@ export function tomorrowSuggestionGroups(db: DB, locale?: Locale): SuggestionGro
   const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
   const all = activeTasks(db).filter(
     (t) =>
-      !isEventTask(t) &&
       !t.completed &&
       !isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
   );

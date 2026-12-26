@@ -198,16 +198,13 @@ describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
     await store.getState().init();
     store.getState().addTask({
       listId: DEFAULT_LIST_ID,
-      kind: "event",
       title: "架构师峰会",
-      startDate: "2026-12-16",
       dueDate: "2026-12-19",
       isAllDay: true,
       importance: "high",
     });
     const todoId = store.getState().addTask({
       listId: DEFAULT_LIST_ID,
-      kind: "todo",
       title: "整理会议纪要",
       dueDate: "2026-12-18",
     })!;
@@ -219,28 +216,25 @@ describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
 
     await store.getState().exportCsv("out.csv");
     expect(exported).toContain("架构师峰会");
-    expect(exported).toContain("2026-12-16");
+    expect(exported).toContain("2026-12-19");
     expect(exported).toContain("2026-12-17 14:00-15:30");
 
     const store2 = createTodoStore(adapter);
     await store2.getState().init();
     await store2.getState().importCsv("out.csv");
 
-    const importedEvent = store2
+    const importedSummit = store2
       .getState()
       .db.tasks.find((item) => item.title === "架构师峰会");
     const importedTodo = store2
       .getState()
       .db.tasks.find((item) => item.title === "整理会议纪要");
 
-    expect(importedEvent?.kind).toBe("event");
-    expect(importedEvent?.startDate).toBe("2026-12-16");
-    expect(importedEvent?.dueDate).toBe("2026-12-19");
-    expect(importedEvent?.isAllDay).toBe(true);
-    expect(importedEvent?.completed).toBe(false);
-    expect(importedEvent?.importance).toBe("high");
+    expect(importedSummit?.dueDate).toBe("2026-12-19");
+    expect(importedSummit?.isAllDay).toBe(true);
+    expect(importedSummit?.completed).toBe(false);
+    expect(importedSummit?.importance).toBe("high");
 
-    expect(importedTodo?.kind).toBe("todo");
     expect(importedTodo?.dueDate).toBe("2026-12-18");
     expect(importedTodo?.timeblock).toEqual({
       date: "2026-12-17",

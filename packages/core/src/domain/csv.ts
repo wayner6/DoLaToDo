@@ -15,9 +15,9 @@ import {
   type TaskReminder,
 } from "./model";
 import { dateToISO } from "./dates";
+import { convertLegacyEvent } from "./legacyEvent";
 import { fromRRule, toRRule } from "./recurrence";
 import {
-  isEventTask,
   isValidISODate,
   normalizeTaskSchedule,
   sanitizeTaskReminders,
@@ -71,22 +71,17 @@ export function tasksToCsv(db: DB): string {
   const yes = t("common.yes");
   const rows = activeTasks(db).map((task) => {
     const list = listById.get(task.listId);
-    const isEvent = isEventTask(task);
-    const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
+    const tb = sanitizeTaskTimeblock(task.timeblock);
     return {
       [t("csv.list")]: list ? displayListName(list) : "",
-      [t("csv.kind")]: t(isEvent ? "task.kind.event" : "task.kind.todo"),
       [t("csv.title")]: task.title,
       [t("csv.notes")]: task.notes ?? "",
-      [t("csv.startDate")]: task.startDate ?? "",
-      [t("csv.startTime")]: task.startTime ?? "",
       [t("csv.dueDate")]: task.dueDate ?? "",
       [t("csv.dueTime")]: task.dueTime ?? "",
-      [t("csv.allDay")]: isEvent && task.isAllDay ? yes : "",
       [t("csv.timeblock")]: tb ? `${tb.date} ${tb.startTime}-${tb.endTime}` : "",
       [t("csv.important")]: task.importance === "high" ? yes : "",
       [t("csv.priority")]: String(taskPriority(task)),
-      [t("csv.completed")]: !isEvent && task.completed ? yes : "",
+      [t("csv.completed")]: task.completed ? yes : "",
       [t("csv.tags")]: joinCell(task.tags ?? []),
       [t("csv.recurrence")]: task.recurrence ? toRRule(task.recurrence) : "",
       [t("csv.reminders")]: joinCell(taskReminders(task).map(reminderToText)),
@@ -149,8 +144,8 @@ export function planCsvImport(
     return id;
   };
 
-  const duplicateKey = (task: Pick<Task, "listId" | "title" | "startDate" | "dueDate">) =>
-    JSON.stringify([task.listId, task.title.trim(), task.startDate ?? "", task.dueDate ?? ""]);
+  const duplicateKey = (task: Pick<Task, "listId" | "title" | "dueDate">) =>
+    JSON.stringify([task.listId, task.title.trim(), task.dueDate ?? ""]);
   // 只和导入前已有的任务比；文件内部的同名任务可能本来就是两条
   const existingKeys = new Set(activeTasks(db).map(duplicateKey));
 
@@ -173,23 +168,21 @@ export function planCsvImport(
 
     const title = cell("标题", "Title", "title");
     if (!title) continue;
-    const kindRaw = cell("类型", "Kind", "kind").toLowerCase();
-    const startDate = dateCell("开始日期", "Start Date", "startDate");
-    const startTime = timeCell("开始时间", "Start Time", "startTime");
     const dueDate = dateCell("截止日期", "Due Date", "due");
     const dueTime = timeCell("截止时间", "Due Time", "dueTime");
+    // v0.8.1 及以前导出的“日程”行
+    const kindRaw = cell("类型", "Kind", "kind").toLowerCase();
+    const startDate = dateCell("开始日期", "Start Date", "startDate");
     const isEvent =
       kindRaw === "event" || kindRaw === "日程" || (kindRaw === "" && Boolean(startDate));
     const allDayRaw = cell("全天", "All Day", "allDay");
-    const tbMatch = !isEvent
-      ? cell("专注时段", "Focus Timeblock", "timeblock").match(
-          /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})[-–](\d{2}:\d{2})$/,
-        )
-      : null;
+    const tbMatch = cell("专注时段", "Focus Timeblock", "timeblock").match(
+      /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})[-–](\d{2}:\d{2})$/,
+    );
     const importantRaw = cell("重要", "Important", "important").toLowerCase();
     const important = isYes(importantRaw) || importantRaw === "high";
     const priorityRaw = cell("优先级", "Priority", "priority");
-    const completed = !isEvent && isYes(cell("已完成", "Completed", "completed"));
+    const completed = isYes(cell("已完成", "Completed", "completed"));
     const tags = [...new Set(splitCell(cell("标签", "Tags", "tags")))];
     const reminders = sanitizeTaskReminders(
       splitCell(cell("提醒", "Reminders", "reminders"))
@@ -197,26 +190,35 @@ export function planCsvImport(
         .filter((r): r is TaskReminder => r !== null),
     );
 
-    const schedule = normalizeTaskSchedule(
-      {
-        startDate: isEvent ? (startDate ?? dueDate) : undefined,
-        startTime: isEvent ? startTime : undefined,
-        dueDate: isEvent ? (dueDate ?? startDate) : dueDate,
-        dueTime,
-        isAllDay: isEvent
-          ? allDayRaw
-            ? isYes(allDayRaw)
-            : !startTime && !dueTime
-          : undefined,
-        recurrence: fromRRule(cell("重复规则", "Recurrence", "recurrence")) ?? undefined,
-        reminders,
-      },
-      undefined,
-      { kind: isEvent ? "event" : "todo", now },
-    );
-
     const listId = findOrCreateList(cell("列表", "List", "list"));
-    if (existingKeys.has(duplicateKey({ listId, title, ...schedule }))) {
+    const base = createTask(db.deviceId, {
+      listId,
+      title,
+      notes: cell("备注", "Notes", "notes") || undefined,
+      dueDate,
+      dueTime,
+      isAllDay: isEvent && allDayRaw ? isYes(allDayRaw) : undefined,
+      timeblock: tbMatch
+        ? sanitizeTaskTimeblock({ date: tbMatch[1], startTime: tbMatch[2], endTime: tbMatch[3] })
+        : undefined,
+      reminders,
+      recurrence: fromRRule(cell("重复规则", "Recurrence", "recurrence")) ?? undefined,
+      importance: important ? "high" : "normal",
+      priority: /^[0-5]$/.test(priorityRaw) ? (Number(priorityRaw) as Task["priority"]) : undefined,
+      completed,
+      completedAt: completed ? now : undefined,
+      tags: tags.length > 0 ? tags : undefined,
+    });
+    const converted = isEvent
+      ? convertLegacyEvent({
+          ...base,
+          kind: "event",
+          startDate: startDate ?? dueDate,
+          startTime: timeCell("开始时间", "Start Time", "startTime"),
+        } as unknown as Task)
+      : base;
+    const task = { ...converted, ...normalizeTaskSchedule(converted, { now }) };
+    if (existingKeys.has(duplicateKey(task))) {
       duplicates += 1;
       if (options.skipDuplicates) continue;
     }
@@ -230,25 +232,7 @@ export function planCsvImport(
         -1,
         ...tasks.filter((task) => task.listId === listId && !task.deletedAt).map((task) => task.order),
       ) + 1;
-    tasks.push(
-      createTask(db.deviceId, {
-        listId,
-        kind: isEvent ? "event" : "todo",
-        title,
-        notes: cell("备注", "Notes", "notes") || undefined,
-        ...schedule,
-        timeblock: tbMatch
-          ? sanitizeTaskTimeblock({ date: tbMatch[1], startTime: tbMatch[2], endTime: tbMatch[3] })
-          : undefined,
-        importance: important ? "high" : "normal",
-        priority: /^[0-5]$/.test(priorityRaw) ? (Number(priorityRaw) as Task["priority"]) : undefined,
-        completed,
-        completedAt: completed ? now : undefined,
-        tags: tags.length > 0 ? tags : undefined,
-        steps,
-        order,
-      }),
-    );
+    tasks.push({ ...task, steps, order });
     added += 1;
   }
   return { db: { ...db, lists, tasks }, added, duplicates };

@@ -44,22 +44,20 @@ describe("Phase 2 recurrence", () => {
   afterEach(() => vi.useRealTimers());
 
   describe("2.1 completing in batch", () => {
-    it("spawns the next occurrence, skips events and keeps the original completedAt", async () => {
+    it("spawns the next occurrence and keeps the original completedAt", async () => {
       const store = memoryStore(
         dbWith(
           { dueDate: "2027-01-10", recurrence: daily },
           { completed: true, completedAt: 123 },
-          { kind: "event", startDate: "2027-01-10", dueDate: "2027-01-10" },
         ),
       );
       await store.getState().init();
       const before = store.getState().db.tasks.find((t) => t.id === "t1")!.updatedAt;
-      store.getState().batchComplete(["t0", "t1", "t2"], true);
+      store.getState().batchComplete(["t0", "t1"], true);
       const tasks = store.getState().db.tasks;
       const next = tasks.filter((t) => t.seriesId === "t0");
       expect(next.map((t) => [t.dueDate, t.completed])).toEqual([["2027-01-11", false]]);
       expect(tasks.find((t) => t.id === "t1")).toMatchObject({ completedAt: 123, updatedAt: before });
-      expect(tasks.find((t) => t.id === "t2")!.completed).toBe(false);
     });
 
     it("does not spawn a duplicate when the next occurrence already exists", () => {
@@ -159,15 +157,6 @@ describe("Phase 2 recurrence", () => {
       expect(
         complete({ dueDate: "2026-12-20", recurrence: { ...daily, endDate: "2027-01-09" } }).next,
       ).toBeUndefined();
-    });
-
-    it("keeps a multi-day occurrence that is still running", () => {
-      const { next } = complete({
-        startDate: "2026-12-25",
-        dueDate: "2026-12-27",
-        recurrence: { freq: "weekly", interval: 1, byWeekday: [5] },
-      });
-      expect([next!.startDate, next!.dueDate]).toEqual(["2027-01-08", "2027-01-10"]);
     });
 
     it("finds the generated occurrence again even if the setting changed in between", () => {

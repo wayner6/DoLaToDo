@@ -1760,8 +1760,7 @@ select {
   flex: 1;
   min-width: 0;
 }
-.quick-add-editing .add-task-checkbox,
-.quick-add-editing .quick-add-event-icon {
+.quick-add-editing .add-task-checkbox {
   pointer-events: none;
   flex-shrink: 0;
   margin-top: 2px;
@@ -1915,16 +1914,6 @@ select {
 }
 .task-row.dragging {
   opacity: 0.4;
-}
-
-.task-event-icon {
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--text-tertiary);
 }
 
 .drag-handle {
@@ -2428,17 +2417,6 @@ select {
 }
 .detail-checkbox:hover {
   border-color: var(--theme-accent, var(--accent));
-}
-
-.detail-event-icon {
-  width: 22px;
-  height: 22px;
-  margin-top: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-tertiary);
-  flex: 0 0 auto;
 }
 .detail-checkbox svg {
   opacity: 0;
@@ -5627,10 +5605,6 @@ button.detail-row:hover {
 
 .calendar-surface {
   --cal-event-accent: #0f6cbd;
-  --cal-event-bg: #e1effa;
-  --cal-event-bg-hover: #cfe4fa;
-  --cal-event-past-bg: #f0f6fc;
-  --cal-event-past-accent: #8abce6;
   --cal-todo-bg: #ffffff;
   --cal-todo-bg-hover: #f5f5f5;
   --cal-todo-border: #e1dfdd;
@@ -5650,10 +5624,6 @@ button.detail-row:hover {
 
 :root[data-theme="dark"] .calendar-surface {
   --cal-event-accent: #479ef5;
-  --cal-event-bg: #1c3144;
-  --cal-event-bg-hover: #243f57;
-  --cal-event-past-bg: #232c35;
-  --cal-event-past-accent: #3a6082;
   --cal-todo-bg: #2d2c2b;
   --cal-todo-bg-hover: #353433;
   --cal-todo-border: #444240;
@@ -6296,20 +6266,6 @@ button.detail-row:hover {
   border-color: var(--theme-accent, var(--accent));
 }
 
-.cal-pill-event-icon {
-  width: 13px;
-  height: 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
-}
-
-.cal-pill-event-icon.past {
-  color: var(--text-tertiary);
-}
-
 .cal-pill-body {
   flex: 1;
   min-width: 0;
@@ -6601,13 +6557,11 @@ html[data-window="widget"] #root {
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.86), 0 0 1px rgba(0, 0, 0, 0.65);
 }
-
 .widget-shell.ultra-transparent .widget-task-meta,
 .widget-shell.ultra-transparent .widget-task-due,
 .widget-shell.ultra-transparent .widget-completed-toggle,
 .widget-shell.ultra-transparent .widget-empty,
 .widget-shell.ultra-transparent .widget-cal-sub,
-.widget-shell.ultra-transparent .widget-event-icon,
 .widget-shell.ultra-transparent .widget-add-input::placeholder,
 .widget-shell.ultra-transparent .widget-timeline-time {
   color: rgba(255, 255, 255, 0.86);
@@ -6942,17 +6896,6 @@ html[data-window="widget"] #root {
 
 .widget-check-btn:hover {
   border-color: var(--accent);
-  color: var(--accent);
-}
-
-.widget-event-icon {
-  width: 17px;
-  height: 17px;
-  margin-top: 1px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   color: var(--accent);
 }
 
@@ -7692,21 +7635,6 @@ html[data-window="widget"] #root {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
-.cal-month-span-layer {
-  position: absolute;
-  top: 30px;
-  left: 0;
-  right: 0;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: 20px;
-  row-gap: 2px;
-  column-gap: 12px;
-  pointer-events: none;
-  z-index: 2;
-  padding: 0 6px;
-}
-
 .cal-span-bar {
   pointer-events: auto;
   display: flex;
@@ -7778,12 +7706,6 @@ html[data-window="widget"] #root {
 .cal-span-bar.cont-right {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
-  margin-right: 0;
-}
-
-/* 月视图跨天条与同格胶囊对齐：左右内缩由容器 padding 统一控制 */
-.cal-month-span-layer .cal-span-bar {
-  margin-left: 0;
   margin-right: 0;
 }
 
@@ -8333,61 +8255,9 @@ html[data-window="widget"] #root {
     0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* 日程：Fluent 2 柔和浅彩面（11%）+ 左侧 3px 实色竖条，透气不压抑 */
-.cal-pill.event,
-.cal-span-bar.event,
-.cal-time-block.event {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 11%, var(--task-card-bg, #ffffff));
-  border-color: transparent;
-  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
-  padding-left: 8px;
-  color: var(--text);
-}
-
-.cal-span-bar.cont-left,
-.cal-span-bar.event.cont-left {
+.cal-span-bar.cont-left {
   box-shadow: none;
   padding-left: 6px;
-}
-
-.cal-pill.event:hover,
-.cal-span-bar.event:hover,
-.cal-time-block.event:hover {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 17%, var(--task-card-bg, #ffffff));
-}
-
-.cal-pill.event .cal-pill-time,
-.cal-span-bar.event .cal-pill-time,
-.cal-time-block.event .cal-time-block-meta {
-  color: var(--text-secondary);
-}
-
-/* 已过去日程：褪至极淡 5% 水彩影 + 45% 淡色条 + 标题删除线，视觉退居二线 */
-.cal-pill.event-past,
-.cal-span-bar.event-past,
-.cal-time-block.event-past {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 5%, var(--task-card-bg, #ffffff));
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 45%, transparent);
-  color: var(--text-tertiary);
-}
-
-.cal-pill.event-past:hover,
-.cal-span-bar.event-past:hover,
-.cal-time-block.event-past:hover {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 10%, var(--task-card-bg, #ffffff));
-}
-
-.cal-pill.event-past .cal-pill-title,
-.cal-span-bar.event-past .cal-span-title,
-.cal-time-block.event-past .cal-time-block-title {
-  text-decoration: line-through;
-  color: var(--text-tertiary);
-}
-
-.cal-pill.event-past .cal-pill-time,
-.cal-span-bar.event-past .cal-pill-time,
-.cal-time-block.event-past .cal-time-block-meta {
-  color: var(--text-tertiary);
 }
 
 .cal-time-block.is-timeblock,
@@ -8483,20 +8353,12 @@ html[data-window="widget"] #root {
   opacity: 0.7;
 }
 
-.cal-span-bar.event-past.cont-left {
-  box-shadow: none;
-}
-
 :root[data-theme="dark"] .cal-pill.overdue,
 :root[data-theme="dark"] .cal-span-bar.overdue,
 :root[data-theme="dark"] .cal-time-block.overdue {
   background: var(--cal-overdue-bg, #442726);
   border-color: transparent;
   color: var(--cal-overdue-fg, #f1707b);
-}
-
-.cal-time-block.event {
-  padding-left: 9px;
 }
 
 .cal-time-block.is-timeblock {
@@ -8510,9 +8372,7 @@ html[data-window="widget"] #root {
   min-width: 0;
   flex: 1;
 }
-
-.cal-time-block-inner > .cal-pill-check,
-.cal-time-block-inner > .cal-pill-event-icon {
+.cal-time-block-inner > .cal-pill-check {
   margin-top: 1px;
 }
 
@@ -8687,26 +8547,6 @@ html[data-window="widget"] #root {
   background: var(--cal-todo-bg-hover, var(--hover));
 }
 
-.cal-agenda-row.is-event {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 11%, var(--task-card-bg, #ffffff));
-  border-color: transparent;
-  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
-}
-
-.cal-agenda-row.is-event:hover {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 17%, var(--task-card-bg, #ffffff));
-}
-
-.cal-agenda-row.event-past {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 5%, var(--task-card-bg, #ffffff));
-  border-color: transparent;
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 45%, transparent);
-}
-
-.cal-agenda-row.event-past:hover {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 10%, var(--task-card-bg, #ffffff));
-}
-
 .cal-agenda-row.done {
   background: var(--cal-todo-bg, var(--task-card-bg));
   border-color: color-mix(in srgb, var(--cal-todo-border, var(--border)) 58%, transparent);
@@ -8750,20 +8590,7 @@ html[data-window="widget"] #root {
 .cal-agenda-row.done .cal-pill-check.checked {
   opacity: 0.65;
 }
-
-.cal-agenda-event-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
-}
-
-.cal-agenda-event-icon.past {
-  color: var(--text-tertiary);
-}
-
-.cal-agenda-row.done .cal-agenda-time-col,
-.cal-agenda-row.event-past .cal-agenda-time-col {
+.cal-agenda-row.done .cal-agenda-time-col {
   color: var(--text-tertiary);
 }
 
@@ -8787,9 +8614,7 @@ html[data-window="widget"] #root {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.cal-agenda-row.done .cal-agenda-title,
-.cal-agenda-row.event-past .cal-agenda-title {
+.cal-agenda-row.done .cal-agenda-title {
   text-decoration: line-through;
   color: var(--text-tertiary);
 }
@@ -8884,11 +8709,4 @@ html[data-window="widget"] #root {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-}
-
-.kind-tab-count {
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.72;
-  font-variant-numeric: tabular-nums;
 }

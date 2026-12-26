@@ -14,10 +14,8 @@ import Animated, {
 import {
   Bell,
   Calendar,
-  CalendarCheck,
   Check,
   FileText,
-  Hourglass,
   FolderInput,
   Paperclip,
   Repeat,
@@ -29,9 +27,7 @@ import {
 import {
   dateToISO,
   dueDateLabel,
-  formatSpanProgressLabel,
   formatTaskScheduleLabel,
-  isEventTask,
   isTaskInMyDay,
   isTaskOverdueOnDate,
   primaryReminderAt,
@@ -135,22 +131,12 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     () => formatTaskScheduleLabel(task, locale, today),
     [task, locale, today],
   );
-  const spanProgress = useMemo(
-    () =>
-      isEventTask(task) || !task.completed
-        ? formatSpanProgressLabel(task, today, locale)
-        : null,
-    [task, today, locale],
-  );
   const pastDue = useMemo(
     () => isTaskOverdueOnDate(task, today),
     [task, today],
   );
   const overdue = !task.completed && pastDue;
-  const isEvent = isEventTask(task);
-  const eventEnd = task.dueDate ?? task.startDate;
-  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
-  const isDueToday = !task.completed && !isEvent && task.dueDate === today;
+  const isDueToday = !task.completed && task.dueDate === today;
   const recurringOverdue = overdue && Boolean(task.recurrence);
   const manuallyInMyDay = task.myDay === today;
   const inMyDay = isTaskInMyDay(task, today, {
@@ -203,8 +189,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     (progress: SharedValue<number>) => (
       <SwipeActionFade progress={progress}>
         <View style={styles.leftActions}>
-          {!isEvent ? (
-            <RectButton
+          <RectButton
               style={[
                 styles.actionBox,
                 { backgroundColor: palette.swipeMyDay },
@@ -219,7 +204,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
                 {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
               </Text>
             </RectButton>
-          ) : null}
           <RectButton
             style={[
               styles.actionBox,
@@ -235,7 +219,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       </SwipeActionFade>
     ),
     [
-      isEvent,
       palette.swipeMyDay,
       palette.swipeMove,
       manuallyInMyDay,
@@ -255,14 +238,14 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
             { backgroundColor: palette.swipeDelete },
           ]}
           onPress={handleSwipeDelete}
-          accessibilityLabel={t(isEvent ? "event.delete" : "task.delete")}
+          accessibilityLabel={t("task.delete")}
         >
           <Trash2 size={20} color="#ffffff" />
           <Text style={styles.actionLabel}>{t("common.delete")}</Text>
         </RectButton>
       </SwipeActionFade>
     ),
-    [isEvent, palette.swipeDelete, handleSwipeDelete, t],
+    [palette.swipeDelete, handleSwipeDelete, t],
   );
 
   const metaItems: { key: string; node: ReactNode }[] = [];
@@ -312,7 +295,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
-  if (!isEvent && activeStepsCount > 0) {
+  if (activeStepsCount > 0) {
     metaItems.push({
       key: "steps",
       node: (
@@ -340,30 +323,16 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         <View style={styles.metaChip}>
           <Calendar size={12} color={dueColor} />
           <Text style={[styles.metaText, { color: dueColor }]}>{dueText}</Text>
-          {task.recurrence && !isEvent ? (
+          {task.recurrence ? (
             <Repeat size={11.5} color={dueColor} />
           ) : null}
         </View>
       ),
     });
-  } else if (task.recurrence && !isEvent) {
+  } else if (task.recurrence) {
     metaItems.push({
       key: "repeat",
       node: <Repeat size={12} color={palette.textSecondary} />,
-    });
-  }
-
-  if (spanProgress) {
-    metaItems.push({
-      key: "spanProgress",
-      node: (
-        <View style={styles.metaChip}>
-          <Hourglass size={12} color={palette.textSecondary} />
-          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-            {spanProgress}
-          </Text>
-        </View>
-      ),
     });
   }
 
@@ -424,7 +393,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
-  const isDone = (!isEvent && task.completed) || isPastEvent;
+  const isDone = task.completed;
 
   return (
     <View
@@ -471,16 +440,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
           onLongPress={handleLongPress}
           delayLongPress={320}
         >
-          {isEvent ? (
-            <View style={styles.eventIcon}>
-              {isPastEvent ? (
-                <CalendarCheck size={20} color={palette.textMuted} />
-              ) : (
-                <Calendar size={20} color={palette.textMuted} />
-              )}
-            </View>
-          ) : (
-            <Pressable
+          <Pressable
               style={[
                 styles.checkCircle,
                 {
@@ -502,7 +462,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
                 />
               ) : null}
             </Pressable>
-          )}
 
           <View style={styles.body}>
             <Text

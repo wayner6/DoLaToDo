@@ -60,7 +60,7 @@ describe("search", () => {
 });
 
 describe("3.3 global search", () => {
-  it("covers every list, groups by kind and skips the trash", () => {
+  it("covers every list, separates completed tasks and skips the trash", () => {
     const db = createDB("dev");
     const make = (title: string, extra: Record<string, unknown> = {}) => {
       const task = {
@@ -73,18 +73,15 @@ describe("3.3 global search", () => {
     make("report no date", { listId: "other" });
     make("report sooner", { dueDate: "2026-12-25" });
     make("report done", { completed: true, completedAt: 5 });
-    make("report past meeting", { kind: "event", startDate: "2026-12-01", dueDate: "2026-12-01" });
-    make("report meeting", { kind: "event", startDate: "2026-12-26", dueDate: "2026-12-26" });
     make("report deleted", { deletedAt: 1 });
     make("milk");
-    const found = globalSearch(db, " REPORT ", "2026-12-24");
+    const found = globalSearch(db, " REPORT ");
     expect(found.open.map((t) => t.title)).toEqual([
       "report sooner",
       "report later",
       "report no date",
     ]);
     expect(found.completed.map((t) => t.title)).toEqual(["report done"]);
-    expect(found.events.map((t) => t.title)).toEqual(["report meeting", "report past meeting"]);
-    expect(globalSearch(db, "  ")).toEqual({ open: [], completed: [], events: [] });
+    expect(globalSearch(db, "  ")).toEqual({ open: [], completed: [] });
   });
 });

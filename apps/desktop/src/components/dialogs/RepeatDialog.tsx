@@ -23,13 +23,11 @@ const FREQ_OPTIONS: { value: RecurrenceRule["freq"]; labelKey: MessageKey }[] = 
 export function RepeatDialog({
   rule,
   dueDate,
-  hideCompletionBasis,
   onCancel,
   onSave,
 }: {
   rule?: RecurrenceRule;
   dueDate?: string;
-  hideCompletionBasis?: boolean;
   onCancel: () => void;
   onSave: (rule: RecurrenceRule) => void;
 }) {
@@ -115,7 +113,7 @@ export function RepeatDialog({
       endDate,
       totalOccurrences: rule?.totalOccurrences,
       occurrenceIndex: rule?.occurrenceIndex,
-      basis: hideCompletionBasis ? "schedule" : basis,
+      basis,
     });
   };
 
@@ -182,31 +180,29 @@ export function RepeatDialog({
             </div>
           ) : null}
 
-          {!hideCompletionBasis ? (
-            <div className="repeat-basis-row">
-              <span className="repeat-basis-label">{t("repeat.basis")}</span>
-              <div className="repeat-basis-seg" role="radiogroup">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={basis === "schedule"}
-                  className={`repeat-basis-btn ${basis === "schedule" ? "active" : ""}`}
-                  onClick={() => setBasis("schedule")}
-                >
-                  {t("repeat.basisSchedule")}
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={basis === "completion"}
-                  className={`repeat-basis-btn ${basis === "completion" ? "active" : ""}`}
-                  onClick={() => setBasis("completion")}
-                >
-                  {t("repeat.basisCompletion")}
-                </button>
-              </div>
+          <div className="repeat-basis-row">
+            <span className="repeat-basis-label">{t("repeat.basis")}</span>
+            <div className="repeat-basis-seg" role="radiogroup">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={basis === "schedule"}
+                className={`repeat-basis-btn ${basis === "schedule" ? "active" : ""}`}
+                onClick={() => setBasis("schedule")}
+              >
+                {t("repeat.basisSchedule")}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={basis === "completion"}
+                className={`repeat-basis-btn ${basis === "completion" ? "active" : ""}`}
+                onClick={() => setBasis("completion")}
+              >
+                {t("repeat.basisCompletion")}
+              </button>
             </div>
-          ) : null}
+          </div>
 
           <div className="detail-picker-wrap">
             <button

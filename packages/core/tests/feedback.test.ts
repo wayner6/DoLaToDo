@@ -98,28 +98,6 @@ describe("completion sound and tiered feedback adapter contract", () => {
     ]);
   });
 
-  it("ignores toggleComplete on calendar events without firing sound or feedback", async () => {
-    const db = createDB("dev_event");
-    const event = createTask(db.deviceId, {
-      listId: DEFAULT_LIST_ID,
-      title: "Team Sync",
-      order: 0,
-      kind: "event",
-      startDate: todayISO(),
-      dueDate: todayISO(),
-    });
-    db.tasks.push(event);
-
-    const { adapter, playCompletionSound, feedbackEvents } =
-      createFeedbackTestAdapter(db);
-    const store = createTodoStore(adapter);
-    await store.getState().init();
-
-    store.getState().toggleComplete(event.id);
-    expect(playCompletionSound).not.toHaveBeenCalled();
-    expect(feedbackEvents).toHaveLength(0);
-  });
-
   it("emits step, star, and My Day feedback events with sound gating", async () => {
     const db = createDB("dev_steps");
     const todo = createTask(db.deviceId, {
@@ -170,39 +148,6 @@ describe("completion sound and tiered feedback adapter contract", () => {
     ]);
   });
 
-  it("allows starring and unstarring events via toggleImportance", async () => {
-    const db = createDB("dev_ev_star");
-    const ev = createTask("dev_ev_star", {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Team Summit",
-      startDate: todayISO(),
-      dueDate: todayISO(),
-      isAllDay: true,
-      order: 0,
-    });
-    db.tasks.push(ev);
-    const { adapter, feedbackEvents } = createFeedbackTestAdapter(db);
-    const store = createTodoStore(adapter);
-    await store.getState().init();
-    expect(ev.importance).toBe("normal");
-
-    store.getState().toggleImportance(ev.id);
-    expect(
-      store.getState().db.tasks.find((t) => t.id === ev.id)?.importance,
-    ).toBe("high");
-
-    store.getState().toggleImportance(ev.id);
-    expect(
-      store.getState().db.tasks.find((t) => t.id === ev.id)?.importance,
-    ).toBe("normal");
-
-    expect(feedbackEvents.map((e) => e.event)).toEqual([
-      "task-star",
-      "task-unstar",
-    ]);
-  });
-
   it("defaults settings.hapticsEnabled to true for legacy DBs and preserves explicit false", () => {
     const legacy = {
       schemaVersion: 1 as const,
@@ -229,44 +174,7 @@ describe("completion sound and tiered feedback adapter contract", () => {
     expect(disabled.settings.hapticsEnabled).toBe(false);
   });
 
-  it("clears stale completed flags on migrated events during normalizeDb and updateTask", async () => {
-    const legacyEvent = createTask("dev_legacy", {
-      listId: DEFAULT_LIST_ID,
-      title: "Beijing Trip",
-      order: 0,
-      kind: "event",
-      startDate: "2026-12-08",
-      dueDate: "2026-12-08",
-    });
-    legacyEvent.completed = true;
-    legacyEvent.completedAt = 1700000000000;
-
-    const normalized = normalizeDb({
-      schemaVersion: 1,
-      deviceId: "dev_legacy",
-      lists: [],
-      groups: [],
-      tasks: [legacyEvent],
-      shared: {},
-    });
-    const migrated = normalized.tasks.find((t) => t.id === legacyEvent.id)!;
-    expect(migrated.kind).toBe("event");
-    expect(migrated.completed).toBe(false);
-    expect(migrated.completedAt).toBeUndefined();
-
-    const { adapter } = createFeedbackTestAdapter(normalized);
-    const store = createTodoStore(adapter);
-    await store.getState().init();
-    store.getState().updateTask(legacyEvent.id, {
-      completed: true,
-      completedAt: 1700000000000,
-    });
-    const afterUpdate = store.getState().db.tasks.find((t) => t.id === legacyEvent.id)!;
-    expect(afterUpdate.completed).toBe(false);
-    expect(afterUpdate.completedAt).toBeUndefined();
-  });
-
-  it("supports setTaskTimeblock on todos, ignores events, and clears timeblock on duplicateTask", async () => {
+  it("supports setTaskTimeblock and clears it on duplicateTask", async () => {
     const db = createDB("dev_tb");
     const todo = createTask(db.deviceId, {
       listId: DEFAULT_LIST_ID,
@@ -274,15 +182,7 @@ describe("completion sound and tiered feedback adapter contract", () => {
       dueDate: "2026-12-20",
       order: 0,
     });
-    const ev = createTask(db.deviceId, {
-      listId: DEFAULT_LIST_ID,
-      kind: "event",
-      title: "Weekly Sync",
-      startDate: "2026-12-16",
-      dueDate: "2026-12-16",
-      order: 1,
-    });
-    db.tasks.push(todo, ev);
+    db.tasks.push(todo);
 
     const { adapter } = createFeedbackTestAdapter(db);
     const store = createTodoStore(adapter);
@@ -290,13 +190,10 @@ describe("completion sound and tiered feedback adapter contract", () => {
 
     const tb = { date: "2026-12-16", startTime: "10:00", endTime: "11:00" };
     store.getState().setTaskTimeblock(todo.id, tb);
-    store.getState().setTaskTimeblock(ev.id, tb);
 
     const updatedTodo = store.getState().db.tasks.find((t) => t.id === todo.id)!;
-    const updatedEv = store.getState().db.tasks.find((t) => t.id === ev.id)!;
     expect(updatedTodo.timeblock).toEqual(tb);
     expect(updatedTodo.dueDate).toBe("2026-12-20");
-    expect(updatedEv.timeblock).toBeUndefined();
 
     // Duplicate clears timeblock so copy does not collide on timeline
     store.getState().duplicateTask(todo.id);

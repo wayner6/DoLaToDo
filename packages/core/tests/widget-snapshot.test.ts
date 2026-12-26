@@ -56,14 +56,6 @@ describe("buildMyDayWidgetSnapshot", () => {
       }),
       createTask("dev", {
         listId: DEFAULT_LIST_ID,
-        title: "Past event excluded from widget",
-        kind: "event",
-        startDate: "2026-12-01",
-        dueDate: "2026-12-01",
-        order: 2.5,
-      }),
-      createTask("dev", {
-        listId: DEFAULT_LIST_ID,
         title: "Completed today",
         myDay: today,
         dueDate: "2026-12-01",

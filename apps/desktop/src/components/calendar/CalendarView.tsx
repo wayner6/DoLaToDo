@@ -23,33 +23,23 @@ import {
   activeLists,
   activeTasks,
   addDaysISO,
-  addMinutesToDateTime,
   buildCalendarAgendaSections,
   buildTaskTimeblock,
-  buildWeekSpanLanes,
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
-  diffDateTimeMinutes,
   formatCalendarWeekRange,
   formatShortMonthDayWeekday,
-  formatSpanProgressLabel,
   formatTaskScheduleLabel,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
-  getTaskSpanDays,
   groupTasksByCalendarDate,
   hasTaskTimeblock,
-  isCalendarItemEnded,
-  isEventTask,
   isRecurringOverdueOnDate,
-  isSpanTask,
-  isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
   listAccentColor,
-  minutesToHHmm,
   normalizeTaskSchedule,
   resizeTaskTimeblock,
   resolveTaskReminderTimestamps,
@@ -70,21 +60,18 @@ import { useStore } from "../../store/useStore";
 import {
   AttachIcon,
   BellIcon,
-  CalendarCheckIcon,
   CalendarIcon,
   CheckSmallIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CompletedIcon,
-  HourglassIcon,
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
   StarOutlineIcon,
 } from "../ui/icons";
 import {
-  CalendarSpanBar,
   WeekTimelinePanel,
   resolveCalendarBarTime,
   type WeekDropPreview,
@@ -116,10 +103,6 @@ interface CalendarViewProps {
 }
 
 const MONTH_MAX_PILLS = 10;
-
-function isMultiDaySpan(task: Task): boolean {
-  return isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
-}
 
 export function CalendarView({
   selectedDate,
@@ -249,23 +232,13 @@ export function CalendarView({
 
   const visibleTasks = useMemo(() => {
     return activeTasks(db).filter(
-      (item) => showEnded || !isCalendarItemEnded(item, today),
+      (item) => showEnded || !item.completed,
     );
-  }, [db, showEnded, today]);
+  }, [db, showEnded]);
 
   const tasksByDate = useMemo(() => {
-    return groupTasksByCalendarDate(db, {
-      includeCompleted: showEnded,
-      includePastEvents: showEnded,
-      includeTodos: true,
-      today,
-    });
-  }, [db, showEnded, today]);
-
-  const multiDayTasks = useMemo(
-    () => visibleTasks.filter(isMultiDaySpan),
-    [visibleTasks],
-  );
+    return groupTasksByCalendarDate(db, { includeCompleted: showEnded });
+  }, [db, showEnded]);
 
   const agendaData = useMemo(
     () => buildCalendarAgendaSections(visibleTasks, today),
@@ -316,22 +289,8 @@ export function CalendarView({
   );
 
   const resolveDraggedDuration = (task: Task): number => {
-    if (!isEventTask(task)) {
-      const tb = sanitizeTaskTimeblock(task.timeblock);
-      return tb ? timeblockDurationMinutes(tb) : DEFAULT_TIMEBLOCK_MINUTES;
-    }
-    if (task.startDate && task.dueDate && task.startTime && task.dueTime) {
-      return Math.max(
-        30,
-        diffDateTimeMinutes(
-          task.startDate,
-          task.startTime,
-          task.dueDate,
-          task.dueTime,
-        ),
-      );
-    }
-    return DEFAULT_TIMEBLOCK_MINUTES;
+    const tb = sanitizeTaskTimeblock(task.timeblock);
+    return tb ? timeblockDurationMinutes(tb) : DEFAULT_TIMEBLOCK_MINUTES;
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -395,21 +354,11 @@ export function CalendarView({
         return;
       }
       const base = taskToScheduleFields(task);
-      if (isSpanTask(task)) {
-        const spanDays = getTaskSpanDays(task);
-        const next = normalizeTaskSchedule({
-          ...base,
-          startDate: targetISO,
-          dueDate: addDaysISO(targetISO, spanDays),
-        });
-        updateTask(task.id, next);
-      } else {
-        const next = normalizeTaskSchedule({
-          ...base,
-          dueDate: targetISO,
-        });
-        updateTask(task.id, next);
-      }
+      const next = normalizeTaskSchedule({
+        ...base,
+        dueDate: targetISO,
+      });
+      updateTask(task.id, next);
       onSelectDate(targetISO);
       return;
     }
@@ -418,31 +367,11 @@ export function CalendarView({
       const [, targetISO, minStr] = overId.split(":");
       const startMinutes = Number(minStr);
       if (!targetISO || !Number.isFinite(startMinutes)) return;
-      if (isEventTask(task)) {
-        const newStartTime = minutesToHHmm(startMinutes);
-        const base = taskToScheduleFields(task);
-        const prevDuration = resolveDraggedDuration(task);
-        const end = addMinutesToDateTime(targetISO, newStartTime, prevDuration);
-        const next = normalizeTaskSchedule(
-          {
-            ...base,
-            startDate: targetISO,
-            startTime: newStartTime,
-            dueDate: end.iso,
-            dueTime: end.time,
-            isAllDay: false,
-          },
-          base,
-          { kind: "event" },
-        );
-        updateTask(task.id, next);
-      } else {
-        const duration = resolveDraggedDuration(task);
-        setTaskTimeblock(
-          task.id,
-          buildTaskTimeblock(targetISO, startMinutes, duration),
-        );
-      }
+      const duration = resolveDraggedDuration(task);
+      setTaskTimeblock(
+        task.id,
+        buildTaskTimeblock(targetISO, startMinutes, duration),
+      );
       onSelectDate(targetISO);
     }
   };
@@ -705,21 +634,10 @@ export function CalendarView({
             >
               {monthWeekRows.map((rowCells) => {
                 const rowDates = rowCells.map((c) => c.iso);
-                const spanLanes = buildWeekSpanLanes(multiDayTasks, rowDates);
-                const maxSpanLanes = Math.min(
-                  3,
-                  spanLanes.reduce((m, s) => Math.max(m, s.lane + 1), 0),
-                );
-                const visibleSpans = spanLanes.filter((s) => s.lane < maxSpanLanes);
-                const spanTaskIds = new Set(visibleSpans.map((s) => s.task.id));
                 return (
                   <div key={rowDates[0]} className="cal-month-week-row">
                     <div className="cal-month-week-cells">
                       {rowCells.map((cell, idx) => {
-                        const allItems = tasksByDate.get(cell.iso) ?? [];
-                        const singleDayItems = allItems.filter(
-                          (item) => !spanTaskIds.has(item.id),
-                        );
                         const badge = isZh ? getChineseDayBadge(cell.iso) : null;
                         const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
                         const isWeekend = weekdayEntries[idx]?.isWeekend ?? false;
@@ -732,8 +650,7 @@ export function CalendarView({
                             isWeekend={isWeekend}
                             badge={badge}
                             subLabel={subLabel}
-                            items={singleDayItems}
-                            spanTopReserve={maxSpanLanes * 22}
+                            items={tasksByDate.get(cell.iso) ?? []}
                             rowHeight={cellRowHeight}
                             selectedTaskId={selectedTaskId}
                             onSelectDay={() => onSelectDate(cell.iso)}
@@ -750,22 +667,6 @@ export function CalendarView({
                         );
                       })}
                     </div>
-                    {visibleSpans.length > 0 ? (
-                      <div className="cal-month-span-layer">
-                        {visibleSpans.map((seg) => (
-                          <CalendarSpanBar
-                            key={`${seg.task.id}:${rowDates[0]}`}
-                            segment={seg}
-                            today={today}
-                            listAccent={listColorMap.get(seg.task.listId)}
-                            selected={selectedTaskId === seg.task.id}
-                            onSelect={() => onSelectTask(seg.task.id)}
-                            onToggleComplete={() => toggleComplete(seg.task.id)}
-                            onContextMenu={(ev) => onContextMenuTask(seg.task, ev)}
-                          />
-                        ))}
-                      </div>
-                    ) : null}
                   </div>
                 );
               })}
@@ -793,10 +694,6 @@ export function CalendarView({
                   block.task.id,
                   resizeTaskTimeblock(block.task.timeblock, nextEndMin),
                 );
-              } else if (isEventTask(block.task)) {
-                updateTask(block.task.id, {
-                  dueTime: minutesToHHmm(Math.min(1439, nextEndMin)),
-                });
               }
             }}
             onClearTimeblock={(taskId) => setTaskTimeblock(taskId, null)}
@@ -842,12 +739,9 @@ function CalendarTaskPill({
     id: task.id,
     data: { task },
   });
-  const overdue = !isEventTask(task) && !task.completed && isTaskOverdueOnDate(task, today);
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const recurringOverdue = isRecurringOverdueOnDate(task, today);
-  const isEvent = isEventTask(task);
-  const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
-  const eventEnd = task.dueDate ?? task.startDate;
-  const eventPast = isEvent && Boolean(eventEnd && eventEnd < today);
+  const tb = sanitizeTaskTimeblock(task.timeblock);
   const timeText = resolveCalendarBarTime(task, t("calendar.allDay"));
 
   return (
@@ -856,12 +750,10 @@ function CalendarTaskPill({
       {...attributes}
       {...listeners}
       className={`cal-pill ${selected ? "selected" : ""} ${
-        !isEvent && task.completed ? "done" : ""
+        task.completed ? "done" : ""
       } ${overdue && !tb ? "overdue" : ""} ${
         recurringOverdue ? "recurring-overdue" : ""
-      } ${isEvent ? "event" : ""} ${tb ? "is-timeblock" : ""} ${
-        eventPast ? "event-past" : ""
-      } ${!isEvent && task.importance === "high" ? "important" : ""} ${
+      } ${tb ? "is-timeblock" : ""} ${task.importance === "high" ? "important" : ""} ${
         isDragging ? "dragging" : ""
       }`}
       style={
@@ -879,19 +771,7 @@ function CalendarTaskPill({
         onContextMenu(e);
       }}
     >
-      {isEvent ? (
-        <span
-          className={`cal-pill-event-icon ${eventPast ? "past" : ""}`}
-          aria-hidden="true"
-        >
-          {eventPast ? (
-            <CalendarCheckIcon size={12} strokeWidth={1.8} />
-          ) : (
-            <CalendarIcon size={12} strokeWidth={1.8} />
-          )}
-        </span>
-      ) : (
-        <button
+      <button
           type="button"
           className={`cal-pill-check ${task.completed ? "checked" : ""}`}
           aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
@@ -903,7 +783,6 @@ function CalendarTaskPill({
         >
           {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
         </button>
-      )}
       <span className="cal-pill-time">{timeText}</span>
       <div className="cal-pill-body">
         <span className="cal-pill-title">{task.title}</span>
@@ -911,7 +790,7 @@ function CalendarTaskPill({
           <span className="cal-pill-sub">{listName}</span>
         ) : null}
       </div>
-      {task.recurrence && !isEvent ? (
+      {task.recurrence ? (
         <span
           className="cal-pill-repeat"
           role="img"
@@ -921,7 +800,7 @@ function CalendarTaskPill({
           <RepeatIcon size={11} strokeWidth={2.2} />
         </span>
       ) : null}
-      {!isEvent && task.importance === "high" && !task.completed ? (
+      {task.importance === "high" && !task.completed ? (
         <span className="cal-pill-star" aria-hidden>
           <StarFilledIcon size={11} />
         </span>
@@ -938,7 +817,6 @@ function CalendarDayCellBox({
   badge,
   subLabel,
   items,
-  spanTopReserve,
   rowHeight,
   selectedTaskId,
   listColorMap,
@@ -955,7 +833,6 @@ function CalendarDayCellBox({
   badge: "holiday" | "makeup" | null;
   subLabel: ChineseDaySubLabel | null;
   items: Task[];
-  spanTopReserve: number;
   rowHeight: number;
   selectedTaskId: string | null;
   listColorMap: Map<string, string>;
@@ -975,7 +852,7 @@ function CalendarDayCellBox({
     1,
     Math.min(
       MONTH_MAX_PILLS,
-      Math.floor((rowHeight - 33 - spanTopReserve) / 22),
+      Math.floor((rowHeight - 33) / 22),
     ),
   );
   const shown = items.slice(0, visibleLimit);
@@ -1009,10 +886,7 @@ function CalendarDayCellBox({
         ) : null}
       </div>
 
-      <div
-        className="cal-cell-items"
-        style={spanTopReserve > 0 ? { paddingTop: `${spanTopReserve}px` } : undefined}
-      >
+      <div className="cal-cell-items">
         {shown.map((task, idx) => {
           const isLastWithMore = overflow > 0 && idx === shown.length - 1;
           const pill = (
@@ -1137,39 +1011,19 @@ function DesktopAgendaSection({
 
       <div className="cal-agenda-rows">
         {section.tasks.map((task) => {
-          const isEvent = isEventTask(task);
-          const allDay = isTaskAllDay(task);
-          const eventPast =
-            isEvent && Boolean((task.dueDate ?? task.startDate) && (task.dueDate ?? task.startDate)! < today);
-          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
+          const tb = sanitizeTaskTimeblock(task.timeblock);
           const overdue =
-            !isEvent && !tb && !task.completed && isTaskOverdueOnDate(task, today);
-          const spanProgress =
-            isEvent || !task.completed
-              ? formatSpanProgressLabel(task, today, locale)
+            !tb && !task.completed && isTaskOverdueOnDate(task, today);
+          // 分组标题和左侧时间列已经写明日期，只有排了时段或截止日不在这一天的才另外显示截止日期
+          const scheduleLabel =
+            tb || (task.dueDate && task.dueDate !== section.date)
+              ? formatTaskScheduleLabel(task, locale)
               : null;
-          const rawScheduleLabel = formatTaskScheduleLabel(task, locale);
-          // 单日日程时间与日期已在分组标题+左侧时间列完整展示，仅跨天日程或带不同截止日的待办显示副时间标签
-          const scheduleLabel = isEvent
-            ? isMultiDaySpan(task)
-              ? rawScheduleLabel
-              : null
-            : tb
-              ? rawScheduleLabel
-              : task.dueDate && task.dueDate !== section.date
-                ? rawScheduleLabel
-                : null;
           const listName = listNames.get(task.listId);
           const listAccent = listColorMap.get(task.listId);
-          const timeSlot = isEvent
-            ? allDay
-              ? t("calendar.allDay")
-              : task.startTime && task.dueTime
-                ? `${task.startTime}–${task.dueTime}`
-                : task.startTime ?? task.dueTime ?? t("calendar.allDay")
-            : tb
-              ? `${tb.startTime}–${tb.endTime}`
-              : task.dueTime ?? t("calendar.allDay");
+          const timeSlot = tb
+            ? `${tb.startTime}–${tb.endTime}`
+            : task.dueTime ?? t("calendar.allDay");
           const reminderCount = resolveTaskReminderTimestamps(task).length;
           const attachments = (task.attachments ?? []).filter(
             (a) => !a.deletedAt,
@@ -1179,9 +1033,9 @@ function DesktopAgendaSection({
           return (
             <div
               key={task.id}
-              className={`cal-agenda-row ${isEvent ? "is-event" : "is-todo"} ${
-                !isEvent && task.completed ? "done" : ""
-              } ${eventPast ? "event-past" : ""} ${overdue ? "overdue" : ""} ${
+              className={`cal-agenda-row is-todo ${
+                task.completed ? "done" : ""
+              } ${overdue ? "overdue" : ""} ${
                 selectedTaskId === task.id ? "selected" : ""
               }`}
               style={
@@ -1196,19 +1050,7 @@ function DesktopAgendaSection({
               onContextMenu={(ev) => onContextMenuTask(task, ev)}
             >
               <div className="cal-agenda-lead">
-                {isEvent ? (
-                  <span
-                    className={`cal-agenda-event-icon ${eventPast ? "past" : ""}`}
-                    aria-hidden="true"
-                  >
-                    {eventPast ? (
-                      <CalendarCheckIcon size={15} strokeWidth={1.6} />
-                    ) : (
-                      <CalendarIcon size={15} strokeWidth={1.6} />
-                    )}
-                  </span>
-                ) : (
-                  <button
+                <button
                     type="button"
                     className={`cal-pill-check ${task.completed ? "checked" : ""}`}
                     aria-label={
@@ -1223,7 +1065,6 @@ function DesktopAgendaSection({
                       <CheckSmallIcon size={10} strokeWidth={3} />
                     ) : null}
                   </button>
-                )}
               </div>
 
               <div className="cal-agenda-time-col">{timeSlot}</div>
@@ -1239,19 +1080,13 @@ function DesktopAgendaSection({
                   {scheduleLabel ? (
                     <span className="cal-agenda-chip">
                       <span>{scheduleLabel}</span>
-                      {task.recurrence && !isEvent ? (
+                      {task.recurrence ? (
                         <RepeatIcon size={12} className="cal-agenda-meta-icon" />
                       ) : null}
                     </span>
-                  ) : task.recurrence && !isEvent ? (
+                  ) : task.recurrence ? (
                     <span className="cal-agenda-chip">
                       <RepeatIcon size={12} className="cal-agenda-meta-icon" />
-                    </span>
-                  ) : null}
-                  {spanProgress ? (
-                    <span className="cal-agenda-chip">
-                      <HourglassIcon size={12} className="cal-agenda-meta-icon" />
-                      <span>{spanProgress}</span>
                     </span>
                   ) : null}
                   {reminderCount > 0 ? (

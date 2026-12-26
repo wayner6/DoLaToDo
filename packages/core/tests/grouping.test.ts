@@ -3,7 +3,6 @@ import {
   DEFAULT_LIST_ID,
   createDB,
   createTask,
-  normalizeDb,
   setActiveLocale,
   type DB,
   type Task,
@@ -14,15 +13,10 @@ import { addDaysISO, isoToDate, todayISO } from "@dolatodo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
-  isTaskInMyDay,
-  isTaskInTomorrow,
-  listCounts,
-  myDaySuggestions,
   plannedBucketKey,
   plannedRangeTitle,
   searchTasks,
   sectionsForView,
-  smartCounts,
   tasksForView,
   type View,
 } from "@dolatodo/core";
@@ -427,116 +421,5 @@ describe("completedTasksForView", () => {
     expect(completedTasksForView(db, planned)).toEqual([]);
     expect(completedTasksForView(db, allView)).toEqual([]);
     expect(completedTasksForView(db, completedView)).toEqual([]);
-  });
-});
-
-describe("event semantics", () => {
-  it("keeps events out of todo lists, planned, overdue, completed, counts, and suggestions", () => {
-    const today = todayISO();
-    const yesterday = addDaysISO(today, -1);
-    const tomorrow = addDaysISO(today, 1);
-    const nextYear = addDaysISO(today, 365);
-
-    const pastEvent = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "昨天会议",
-      kind: "event",
-      startDate: yesterday,
-      dueDate: yesterday,
-    });
-    const todayEvent = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "今天跨天发布",
-      kind: "event",
-      startDate: yesterday,
-      dueDate: tomorrow,
-    });
-    const futureEvent = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "一年后峰会",
-      kind: "event",
-      startDate: nextYear,
-      dueDate: nextYear,
-    });
-    const db: DB = {
-      ...createDB("dev"),
-      settings: {
-        ...createDB("dev").settings,
-        showOverdueInMyDay: true,
-        showDueTodayInMyDay: true,
-      },
-      tasks: [pastEvent, todayEvent, futureEvent],
-    };
-
-    // 待办视图 tasksForView 保持仅返回待办；侧栏计数与页面一致，日程只计入日历
-    expect(tasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toEqual([]);
-    expect(tasksForView(db, { type: "smart", id: "all" })).toEqual([]);
-    expect(tasksForView(db, { type: "smart", id: "important" })).toEqual([]);
-    expect(tasksForView(db, { type: "smart", id: "planned" })).toEqual([]);
-    expect(tasksForView(db, { type: "smart", id: "completed" })).toEqual([]);
-    expect(sectionsForView(db, { type: "smart", id: "planned" }, db.tasks)).toEqual([]);
-    expect(completedTasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toEqual([]);
-    expect(listCounts(db)[DEFAULT_LIST_ID] ?? 0).toBe(0);
-    expect(smartCounts(db).all).toBe(0);
-    expect(smartCounts(db).planned).toBe(0);
-    expect(smartCounts(db).completed).toBe(0);
-    expect(smartCounts(db).calendar).toBe(2); // todayEvent + futureEvent
-
-    // 我的一天 / 明天只展示当天生效的日程，过去日程即使开启逾期包含也绝不泄漏
-    expect(isTaskInMyDay(pastEvent, today, { includeDueToday: true, includeOverdue: true })).toBe(false);
-    expect(isTaskInMyDay(todayEvent, today, { includeDueToday: false, includeOverdue: false })).toBe(true);
-    expect(isTaskInMyDay(futureEvent, today, { includeDueToday: true, includeOverdue: true })).toBe(false);
-    expect(isTaskInTomorrow(todayEvent, tomorrow, false)).toBe(true);
-    expect(isTaskInTomorrow(pastEvent, tomorrow, true)).toBe(false);
-    expect(tasksForView(db, { type: "smart", id: "myday" }).map((t) => t.id)).toEqual([todayEvent.id]);
-    expect(tasksForView(db, { type: "smart", id: "tomorrow" }).map((t) => t.id)).toEqual([todayEvent.id]);
-
-    // 建议面板排除日程
-    expect(myDaySuggestions(db)).toEqual([]);
-
-    // plannedBucketKey 仍保持过去日程不归逾期
-    expect(
-      plannedBucketKey(pastEvent, today, tomorrow, addDaysISO(today, 6)),
-    ).toBe("today");
-  });
-});
-
-describe("kind derivation on load", () => {
-  it("derives kind from startDate and ignores a stale stored kind", () => {
-    const base = {
-      listId: DEFAULT_LIST_ID,
-      title: "x",
-      completed: false,
-      createdAt: 0,
-      updatedAt: 0,
-      importance: "normal" as const,
-      steps: [],
-      order: 0,
-      attachments: [],
-    };
-    const db = normalizeDb({
-      schemaVersion: 1,
-      deviceId: "dev",
-      lists: [],
-      groups: [],
-      shared: {},
-      tasks: [
-        {
-          ...base,
-          id: "span",
-          startDate: "2026-09-06",
-          dueDate: "2026-09-08",
-          kind: "todo",
-        },
-        { ...base, id: "point", dueDate: "2026-09-08", kind: "event" },
-      ],
-    } as unknown as Parameters<typeof normalizeDb>[0]);
-
-    const span = db.tasks.find((t) => t.id === "span");
-    const point = db.tasks.find((t) => t.id === "point");
-    expect(span?.kind).toBe("event");
-    expect(span?.startDate).toBe("2026-09-06");
-    expect(point?.kind).toBe("todo");
-    expect(point?.startDate).toBeUndefined();
   });
 });

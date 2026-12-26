@@ -10,7 +10,6 @@ import {
 } from "./model";
 import {
   formatTaskScheduleLabel,
-  isEventTask,
   isTaskActiveOnDate,
   resolveTaskReminderTimestamps,
 } from "./schedule";
@@ -118,12 +117,12 @@ export function computeAppBadgeCount(
   const today = options?.today ?? todayISO();
   const incomplete = activeTasks(db).filter((task) => !task.completed);
   if (mode === "myday") {
-    return incomplete.filter((task) => !isEventTask(task)).length;
+    return incomplete.length;
   }
   return incomplete.filter(
     (task) =>
       isTaskActiveOnDate(task, today) ||
-      (!isEventTask(task) && Boolean(task.dueDate && task.dueDate < today)),
+      Boolean(task.dueDate && task.dueDate < today),
   ).length;
 }
 

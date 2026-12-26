@@ -73,13 +73,13 @@ export function buildTimelineBuckets(tasks: readonly Task[]): WidgetTimelineBuck
   const timed: Task[] = [];
   const allDay: Task[] = [];
   for (const task of tasks) {
-    const time = task.isAllDay ? undefined : (task.startTime ?? task.dueTime);
+    const time = task.isAllDay ? undefined : task.dueTime;
     if (time) timed.push(task);
     else allDay.push(task);
   }
   timed.sort(
     (a, b) =>
-      (a.startTime ?? a.dueTime ?? "").localeCompare(b.startTime ?? b.dueTime ?? "") ||
+      (a.dueTime ?? "").localeCompare(b.dueTime ?? "") ||
       a.order - b.order,
   );
   allDay.sort((a, b) => a.order - b.order);

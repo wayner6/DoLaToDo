@@ -5,13 +5,12 @@ import {
   anchorAfterDateChange,
   completeTaskInDb,
   createTask as coreCreateTask,
-  isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
   matchesQuery,
   normalizeTaskSchedule,
-  resolveTaskKind,
   sanitizeTaskReminders,
+  sanitizeTaskTimeblock,
   taskById,
   todayISO,
   uid,
@@ -19,9 +18,9 @@ import {
   type Step,
   type Task,
   type TaskGroup,
-  type TaskKind,
   type TaskList,
   type TaskReminder,
+  type TaskTimeblock,
 } from "@dolatodo/core";
 import { BridgeError } from "./errors";
 
@@ -59,13 +58,12 @@ export interface TaskFilters {
 export interface CreateTaskInput {
   listId: string;
   title: string;
-  kind?: TaskKind;
   notes?: string;
-  startDate?: string;
-  startTime?: string;
   dueDate?: string;
   dueTime?: string;
   isAllDay?: boolean;
+  /** Planned working slot; does not change the due date. */
+  timeblock?: TaskTimeblock;
   reminders?: TaskReminder[];
   /** Epoch milliseconds. Reminder scheduling itself follows the app's settings. */
   reminderAt?: number;
@@ -81,11 +79,10 @@ export interface CreateTaskInput {
 export interface TaskPatch {
   title?: string;
   notes?: string | null;
-  startDate?: string | null;
-  startTime?: string | null;
   dueDate?: string | null;
   dueTime?: string | null;
   isAllDay?: boolean | null;
+  timeblock?: TaskTimeblock | null;
   reminders?: TaskReminder[] | null;
   reminderAt?: number | null;
   importance?: "normal" | "high";
@@ -116,11 +113,10 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MUTABLE_TASK_FIELDS = [
   "title",
   "notes",
-  "startDate",
-  "startTime",
   "dueDate",
   "dueTime",
   "isAllDay",
+  "timeblock",
   "reminders",
   "reminderAt",
   "importance",
@@ -183,12 +179,14 @@ function requireImportance(value: string): "normal" | "high" {
   return value;
 }
 
-function requireKind(value: unknown): TaskKind {
-  if (value === undefined) return "todo";
-  if (value !== "todo" && value !== "event") {
-    throw invalidInput('kind must be either "todo" or "event".');
+function requireTimeblock(value: unknown): TaskTimeblock {
+  const timeblock = sanitizeTaskTimeblock(value);
+  if (!timeblock) {
+    throw invalidInput(
+      "timeblock needs date (YYYY-MM-DD), startTime and endTime (HH:mm), and must end after it starts on the same day.",
+    );
   }
-  return value;
+  return timeblock;
 }
 
 function requireTask(db: DB, id: string): Task {
@@ -308,21 +306,11 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
   if (patch.title !== undefined) next.title = requireTitle(patch.title);
   if (patch.notes !== undefined) next.notes = patch.notes === null ? undefined : patch.notes;
   const touchesSchedule =
-    patch.startDate !== undefined ||
-    patch.startTime !== undefined ||
     patch.dueDate !== undefined ||
     patch.dueTime !== undefined ||
     patch.isAllDay !== undefined ||
     patch.reminders !== undefined;
 
-  if (patch.startDate !== undefined) {
-    next.startDate =
-      patch.startDate === null ? undefined : requireDate(patch.startDate, "startDate");
-  }
-  if (patch.startTime !== undefined) {
-    next.startTime =
-      patch.startTime === null ? undefined : requireTime(patch.startTime, "startTime");
-  }
   if (patch.dueDate !== undefined) {
     next.dueDate = patch.dueDate === null ? undefined : requireDate(patch.dueDate, "dueDate");
   }
@@ -344,47 +332,16 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
       patch.reminderAt === null ? undefined : requireTimestamp(patch.reminderAt, "reminderAt");
   }
   if (touchesSchedule) {
-    // 类型创建后不可变：更新时按任务现有 kind 维护 todo ⇔ 无 startDate 的不变量
-    const kind: TaskKind = task.kind === "event" ? "event" : "todo";
-    if (
-      kind === "todo" &&
-      (typeof patch.startDate === "string" || typeof patch.startTime === "string")
-    ) {
-      throw invalidInput(
-        'Todos cannot have a start date or start time; create an event instead.',
-      );
-    }
-    if (kind === "event" && patch.startDate === null) {
-      throw invalidInput(
-        "Events require a start date; update startDate instead of clearing it.",
-      );
-    }
-    const normalized = normalizeTaskSchedule(
-      {
-        startDate: next.startDate,
-        startTime: next.startTime,
-        dueDate: next.dueDate,
-        dueTime: next.dueTime,
-        isAllDay:
-          patch.isAllDay !== undefined
-            ? next.isAllDay
-            : patch.startTime !== undefined || patch.dueTime !== undefined
-              ? !(next.startTime || next.dueTime)
-              : next.isAllDay,
-        reminders: patch.reminders === null ? [] : next.reminders,
-        reminderAt: next.reminderAt,
-      },
-      {
-        startDate: task.startDate,
-        startTime: task.startTime,
-        dueDate: task.dueDate,
-        dueTime: task.dueTime,
-        isAllDay: task.isAllDay,
-      },
-      { kind },
-    );
-    next.startDate = normalized.startDate;
-    next.startTime = normalized.startTime;
+    const normalized = normalizeTaskSchedule({
+      dueDate: next.dueDate,
+      dueTime: next.dueTime,
+      isAllDay:
+        patch.isAllDay === undefined && patch.dueTime !== undefined
+          ? !next.dueTime
+          : next.isAllDay,
+      reminders: patch.reminders === null ? [] : next.reminders,
+      reminderAt: next.reminderAt,
+    });
     next.dueDate = normalized.dueDate;
     next.dueTime = normalized.dueTime;
     next.isAllDay = normalized.isAllDay;
@@ -393,11 +350,12 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
       next.reminderAt = normalized.reminderAt;
     }
   }
+  if (patch.timeblock !== undefined) {
+    next.timeblock =
+      patch.timeblock === null ? undefined : requireTimeblock(patch.timeblock);
+  }
   if (patch.importance !== undefined) next.importance = requireImportance(patch.importance);
   if (patch.myDay !== undefined) {
-    if (patch.myDay !== null && isEventTask(next)) {
-      throw new BridgeError("INVALID_INPUT", "Events cannot be added to My Day.");
-    }
     next.myDay = patch.myDay === null ? null : requireDate(patch.myDay, "myDay");
   }
   return next;
@@ -593,10 +551,6 @@ export function createTask(
   }
   const title = requireTitle(input.title);
   const list = requireActiveList(db, input.listId);
-  const startDate =
-    input.startDate !== undefined ? requireDate(input.startDate, "startDate") : undefined;
-  const startTime =
-    input.startTime !== undefined ? requireTime(input.startTime, "startTime") : undefined;
   const dueDate =
     input.dueDate !== undefined ? requireDate(input.dueDate, "dueDate") : undefined;
   const dueTime =
@@ -611,37 +565,17 @@ export function createTask(
       ? requireTimestamp(input.reminderAt, "reminderAt")
       : undefined;
   const importance = requireImportance(input.importance ?? "normal");
-  const kind: TaskKind =
-    input.kind === undefined
-      ? resolveTaskKind({ startDate })
-      : requireKind(input.kind);
-  if (kind === "todo" && (startDate !== undefined || startTime !== undefined)) {
-    throw invalidInput(
-      'Todos cannot have a start date or start time; use kind: "event".',
-    );
-  }
-  let eventStartDate = startDate;
-  if (kind === "event" && !eventStartDate) {
-    eventStartDate = dueDate;
-    if (!eventStartDate) {
-      throw invalidInput("Events require startDate or dueDate.");
-    }
-  }
-  const myDay = kind === "event" ? null : resolveMyDay(input.myDay);
+  const timeblock =
+    input.timeblock !== undefined ? requireTimeblock(input.timeblock) : undefined;
+  const myDay = resolveMyDay(input.myDay);
 
-  const normalizedSchedule = normalizeTaskSchedule(
-    {
-      startDate: kind === "event" ? eventStartDate : undefined,
-      startTime: kind === "event" ? startTime : undefined,
-      dueDate,
-      dueTime,
-      isAllDay: input.isAllDay,
-      reminders,
-      reminderAt,
-    },
-    undefined,
-    { kind },
-  );
+  const normalizedSchedule = normalizeTaskSchedule({
+    dueDate,
+    dueTime,
+    isAllDay: input.isAllDay,
+    reminders,
+    reminderAt,
+  });
 
   const siblingOrders = activeTasks(db)
     .filter((task) => task.listId === list.id)
@@ -658,10 +592,7 @@ export function createTask(
   const base = coreCreateTask(db.deviceId, {
     listId: list.id,
     title,
-    kind,
     notes: input.notes,
-    startDate: normalizedSchedule.startDate,
-    startTime: normalizedSchedule.startTime,
     dueDate: normalizedSchedule.dueDate,
     dueTime: normalizedSchedule.dueTime,
     isAllDay: normalizedSchedule.isAllDay,
@@ -672,7 +603,7 @@ export function createTask(
     order,
     steps,
   });
-  const task: Task = { ...base, updatedBy: agentId };
+  const task: Task = { ...base, updatedBy: agentId, ...(timeblock ? { timeblock } : {}) };
   const nextDb: DB = { ...db, tasks: [...db.tasks, task] };
 
   return {
@@ -725,18 +656,6 @@ export function completeTask(
   agentId: string,
 ): MutationOutcome<Task> {
   const task = requireTask(db, id);
-  // 日程没有完成语义：忽略完成切换
-  if (isEventTask(task)) {
-    return {
-      db,
-      result: task,
-      summary: {
-        action: "task.update",
-        taskIds: [task.id],
-        details: { kind: "event" },
-      },
-    };
-  }
   // Shared with the app: completing a recurring task creates the next
   // occurrence; uncompleting removes it again if nobody has touched it.
   const outcome = completeTaskInDb(db, id, completed, agentId, Date.now());
@@ -776,9 +695,6 @@ export function setMyDay(
   agentId: string,
 ): MutationOutcome<Task> {
   const task = requireTask(db, id);
-  if (date !== null && isEventTask(task)) {
-    throw new BridgeError("INVALID_INPUT", "Events cannot be added to My Day.");
-  }
   const myDay = date === null ? null : requireDate(date, "myDay");
   const updated = touch({ ...task, myDay }, agentId);
   return {

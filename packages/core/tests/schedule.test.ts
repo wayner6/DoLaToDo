@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
-  addMinutesToDateTime,
   buildDayTimeBlocks,
   buildNextTask,
   buildTaskTimeblock,
@@ -11,13 +10,9 @@ import {
   createDB,
   createTask,
   describeTaskReminder,
-  formatScheduleDurationLabel,
-  formatSpanProgressLabel,
   formatTaskScheduleLabel,
   fromRRule,
   getReminderAnchor,
-  getSpanDayProgress,
-  getTaskScheduleMode,
   groupTasksByCalendarDate,
   hasTaskTimeblock,
   isTaskActiveOnDate,
@@ -25,7 +20,6 @@ import {
   isTaskInMyDay,
   isTaskOverdueOnDate,
   isRecurringOverdueOnDate,
-  isEventTask,
   nextOccurrenceForTask,
   normalizeDb,
   normalizeTaskSchedule,
@@ -35,8 +29,6 @@ import {
   resolveTaskReminderTimestamps,
   sanitizeTaskTimeblock,
   selectPendingReminders,
-  shiftEventStartDate,
-  switchScheduleMode,
   timeblockDurationMinutes,
   toRRule,
   toggleScheduleAllDay,
@@ -55,90 +47,16 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 }
 
 describe("schedule mode, all-day toggle & boundary auto-correction", () => {
-  it("derives point vs span mode and legacy isAllDay cleanly", () => {
-    expect(getTaskScheduleMode({ startDate: undefined })).toBe("date");
-    expect(getTaskScheduleMode({ startDate: "2026-09-06" })).toBe("span");
+  it("derives all-day from the due time", () => {
     expect(isTaskAllDay({})).toBe(true);
     expect(isTaskAllDay({ dueTime: "14:00" })).toBe(false);
-    expect(isTaskAllDay({ startTime: "09:00", isAllDay: true })).toBe(true);
-  });
-
-  it("switches Date -> Span preserving all-day or adding +1h (including midnight rollover)", () => {
-    const allDay = switchScheduleMode(
-      { dueDate: "2026-09-06", isAllDay: true },
-      "span",
-      "2026-09-01",
-    );
-    expect(allDay.startDate).toBe("2026-09-06");
-    expect(allDay.dueDate).toBe("2026-09-06");
-    expect(allDay.isAllDay).toBe(true);
-    expect(allDay.startTime).toBeUndefined();
-    expect(allDay.dueTime).toBeUndefined();
-
-    const timed = switchScheduleMode(
-      { dueDate: "2026-09-06", dueTime: "23:30", isAllDay: false },
-      "span",
-      "2026-09-01",
-    );
-    expect(timed.startDate).toBe("2026-09-06");
-    expect(timed.startTime).toBe("23:30");
-    expect(timed.dueDate).toBe("2026-09-07");
-    expect(timed.dueTime).toBe("00:30");
-    expect(timed.isAllDay).toBe(false);
-  });
-
-  it("switches Span -> Date keeping startDate as new dueDate", () => {
-    const collapsed = switchScheduleMode(
-      {
-        startDate: "2026-09-06",
-        startTime: "10:00",
-        dueDate: "2026-09-08",
-        dueTime: "18:00",
-        isAllDay: false,
-      },
-      "date",
-    );
-    expect(collapsed.startDate).toBeUndefined();
-    expect(collapsed.startTime).toBeUndefined();
-    expect(collapsed.dueDate).toBe("2026-09-06");
-    expect(collapsed.dueTime).toBe("10:00");
-  });
-
-  it("auto-shifts end forward when start moves past end preserving prior span", () => {
-    const prev = {
-      startDate: "2026-09-06",
-      dueDate: "2026-09-08",
-      isAllDay: true,
-    };
-    const shifted = normalizeTaskSchedule(
-      { ...prev, startDate: "2026-09-10" },
-      prev,
-      { edited: "start" },
-    );
-    expect(shifted.startDate).toBe("2026-09-10");
-    expect(shifted.dueDate).toBe("2026-09-12");
-
-    const timedPrev = {
-      startDate: "2026-09-06",
-      startTime: "09:00",
-      dueDate: "2026-09-06",
-      dueTime: "11:00",
-      isAllDay: false,
-    };
-    const timedShifted = normalizeTaskSchedule(
-      { ...timedPrev, startTime: "14:00" },
-      timedPrev,
-      { edited: "start" },
-    );
-    expect(timedShifted.dueDate).toBe("2026-09-06");
-    expect(timedShifted.dueTime).toBe("16:00");
+    expect(isTaskAllDay({ dueTime: "14:00", isAllDay: true })).toBe(true);
   });
 
   it("toggles all-day and converts relative reminders dynamically", () => {
     const now = new Date(2026, 8, 6, 8, 15, 0);
     const timed = toggleScheduleAllDay(
       {
-        startDate: "2026-09-06",
         dueDate: "2026-09-06",
         isAllDay: true,
         reminders: [{ kind: "dayOffset", days: 0, time: "09:00" }],
@@ -148,13 +66,11 @@ describe("schedule mode, all-day toggle & boundary auto-correction", () => {
       now,
     );
     expect(timed.isAllDay).toBe(false);
-    expect(timed.startTime).toBe("09:00");
-    expect(timed.dueTime).toBe("10:00");
+    expect(timed.dueTime).toBe("09:00");
     expect(timed.reminders).toEqual([{ kind: "offset", minutes: 0 }]);
 
     const backAllDay = toggleScheduleAllDay(timed, true, "2026-09-06", now);
     expect(backAllDay.isAllDay).toBe(true);
-    expect(backAllDay.startTime).toBeUndefined();
     expect(backAllDay.dueTime).toBeUndefined();
     expect(backAllDay.reminders).toEqual([
       { kind: "dayOffset", days: 0, time: "09:00" },
@@ -164,8 +80,6 @@ describe("schedule mode, all-day toggle & boundary auto-correction", () => {
   it("clears all schedule, reminder and recurrence fields", () => {
     const cleared = clearTaskSchedule();
     expect(cleared).toEqual({
-      startDate: undefined,
-      startTime: undefined,
       dueDate: undefined,
       dueTime: undefined,
       isAllDay: true,
@@ -174,17 +88,10 @@ describe("schedule mode, all-day toggle & boundary auto-correction", () => {
       recurrence: undefined,
     });
   });
-
-  it("handles addMinutesToDateTime across midnight", () => {
-    expect(addMinutesToDateTime("2026-09-06", "23:15", 90)).toEqual({
-      iso: "2026-09-07",
-      time: "00:45",
-    });
-  });
 });
 
 describe("reminder anchors & multi-reminder scheduling", () => {
-  it("anchors point reminders to dueDate and span reminders to startDate", () => {
+  it("anchors reminders to the due date", () => {
     const point = makeTask({
       dueDate: "2026-09-10",
       dueTime: "15:00",
@@ -198,26 +105,25 @@ describe("reminder anchors & multi-reminder scheduling", () => {
     const pointTs = resolveTaskReminderTimestamps(point);
     expect(pointTs).toEqual([new Date(2026, 8, 10, 14, 30, 0, 0).getTime()]);
 
-    const span = makeTask({
-      startDate: "2026-09-06",
-      dueDate: "2026-09-07",
+    const allDay = makeTask({
+      dueDate: "2026-09-06",
       isAllDay: true,
       reminders: [
         { kind: "dayOffset", days: -1, time: "09:00" },
         { kind: "dayOffset", days: 0, time: "09:00" },
       ],
     });
-    expect(getReminderAnchor(span)).toEqual({
+    expect(getReminderAnchor(allDay)).toEqual({
       date: "2026-09-06",
       time: undefined,
     });
-    const spanTs = resolveTaskReminderTimestamps(span);
-    expect(spanTs).toEqual([
+    const allDayTs = resolveTaskReminderTimestamps(allDay);
+    expect(allDayTs).toEqual([
       new Date(2026, 8, 5, 9, 0, 0, 0).getTime(),
       new Date(2026, 8, 6, 9, 0, 0, 0).getTime(),
     ]);
     expect(
-      primaryReminderAt(span, new Date(2026, 8, 5, 10, 0, 0).getTime()),
+      primaryReminderAt(allDay, new Date(2026, 8, 5, 10, 0, 0).getTime()),
     ).toBe(new Date(2026, 8, 6, 9, 0, 0, 0).getTime());
   });
 
@@ -227,8 +133,7 @@ describe("reminder anchors & multi-reminder scheduling", () => {
       makeTask({
         id: "task_span_rem",
         title: "Beijing trip",
-        startDate: "2026-09-06",
-        dueDate: "2026-09-07",
+        dueDate: "2026-09-06",
         isAllDay: true,
         reminders: [
           { kind: "dayOffset", days: -1, time: "09:00" },
@@ -258,7 +163,6 @@ describe("reminder anchors & multi-reminder scheduling", () => {
   it("preserves day-level relative reminders losslessly when toggling all-day on/off", () => {
     const timed = toggleScheduleAllDay(
       {
-        startDate: "2026-09-06",
         dueDate: "2026-09-06",
         isAllDay: true,
         reminders: [
@@ -288,45 +192,6 @@ describe("reminder anchors & multi-reminder scheduling", () => {
       { kind: "dayOffset", days: -1, time: "09:00" },
       { kind: "dayOffset", days: -7, time: "09:00" },
     ]);
-  });
-
-  it("formats schedule duration labels for all-day spans and timed blocks", () => {
-    expect(
-      formatScheduleDurationLabel(
-        { startDate: "2026-09-06", dueDate: "2026-09-06", isAllDay: true },
-        "zh-CN",
-      ),
-    ).toBeNull();
-    expect(
-      formatScheduleDurationLabel(
-        { startDate: "2026-09-06", dueDate: "2026-09-08", isAllDay: true },
-        "zh-CN",
-      ),
-    ).toBe("共 3 天");
-    expect(
-      formatScheduleDurationLabel(
-        {
-          startDate: "2026-09-06",
-          startTime: "14:00",
-          dueDate: "2026-09-06",
-          dueTime: "15:30",
-          isAllDay: false,
-        },
-        "zh-CN",
-      ),
-    ).toBe("1 小时 30 分钟");
-    expect(
-      formatScheduleDurationLabel(
-        {
-          startDate: "2026-09-06",
-          startTime: "14:00",
-          dueDate: "2026-09-06",
-          dueTime: "14:45",
-          isAllDay: false,
-        },
-        "en",
-      ),
-    ).toBe("45m");
   });
 
   it("drops minute-offset reminders when switching a point task to all-day while keeping dayOffset and absolute", () => {
@@ -379,29 +244,26 @@ describe("reminder anchors & multi-reminder scheduling", () => {
   });
 });
 
-describe("span-preserving recurrence & completion basis", () => {
-  it("preserves multi-day duration on monthly recurrence (Sep 6-7 -> Oct 6-7)", () => {
+describe("recurrence & completion basis", () => {
+  it("carries relative reminders to the next monthly occurrence", () => {
     const trip = makeTask({
       title: "Beijing trip",
-      startDate: "2026-09-06",
-      dueDate: "2026-09-07",
+      dueDate: "2026-09-06",
       isAllDay: true,
       reminders: [{ kind: "dayOffset", days: 0, time: "09:00" }],
       recurrence: { freq: "monthly", interval: 1, anchorDay: 6 },
     });
-    const nextISO = nextOccurrenceForTask(trip, "2026-09-07")?.date;
+    const nextISO = nextOccurrenceForTask(trip, "2026-09-06")?.date;
     expect(nextISO).toBe("2026-10-06");
     const next = buildNextTask("dev_1", trip, nextISO!);
-    expect(next.startDate).toBe("2026-10-06");
-    expect(next.dueDate).toBe("2026-10-07");
+    expect(next.dueDate).toBe("2026-10-06");
     expect(next.reminders).toEqual([{ kind: "dayOffset", days: 0, time: "09:00" }]);
     expect(next.reminderAt).toBe(new Date(2026, 9, 6, 9, 0, 0, 0).getTime());
   });
 
-  it("supports basis: completion advancing from actual completion date while keeping span", () => {
+  it("supports basis: completion advancing from actual completion date", () => {
     const chore = makeTask({
       title: "Deep clean",
-      startDate: "2026-09-01",
       dueDate: "2026-09-02",
       isAllDay: true,
       recurrence: { freq: "daily", interval: 7, basis: "completion" },
@@ -409,8 +271,7 @@ describe("span-preserving recurrence & completion basis", () => {
     const nextISO = nextOccurrenceForTask(chore, "2026-09-05")?.date;
     expect(nextISO).toBe("2026-09-12");
     const next = buildNextTask("dev_1", chore, nextISO!);
-    expect(next.startDate).toBe("2026-09-12");
-    expect(next.dueDate).toBe("2026-09-13");
+    expect(next.dueDate).toBe("2026-09-12");
   });
 
   it("serializes and parses RFC 5545 RRULE round-trips", () => {
@@ -433,181 +294,60 @@ describe("span-preserving recurrence & completion basis", () => {
 });
 
 describe("cross-day My Day inclusion, progress, Planned buckets & Calendar layout", () => {
-  it("keeps multi-day span tasks visible on every covered day with Day N/M progress and not overdue", () => {
-    const trip = makeTask({
-      startDate: "2026-09-06",
-      dueDate: "2026-09-08",
-      isAllDay: true,
-    });
-    expect(isTaskActiveOnDate(trip, "2026-09-05")).toBe(false);
-    expect(isTaskActiveOnDate(trip, "2026-09-06")).toBe(true);
-    expect(isTaskActiveOnDate(trip, "2026-09-07")).toBe(true);
-    expect(isTaskActiveOnDate(trip, "2026-09-08")).toBe(true);
-    expect(isTaskActiveOnDate(trip, "2026-09-09")).toBe(false);
-
-    expect(isTaskInMyDay(trip, "2026-09-07", { includeDueToday: true })).toBe(true);
-    expect(isTaskOverdueOnDate(trip, "2026-09-07", "23:59")).toBe(false);
-    // 跨天任务即日程：结束后也不算逾期
-    expect(isTaskOverdueOnDate(trip, "2026-09-09", "00:01")).toBe(false);
-
+  it("shows a task only on its due date and marks it overdue afterwards", () => {
     const deadline = makeTask({ dueDate: "2026-09-08" });
+    expect(isTaskActiveOnDate(deadline, "2026-09-07")).toBe(false);
+    expect(isTaskActiveOnDate(deadline, "2026-09-08")).toBe(true);
+    expect(isTaskInMyDay(deadline, "2026-09-08", { includeDueToday: true })).toBe(true);
+    expect(isTaskOverdueOnDate(deadline, "2026-09-08", "23:59")).toBe(false);
     expect(isTaskOverdueOnDate(deadline, "2026-09-09", "00:01")).toBe(true);
+    expect(plannedBucketKey(deadline, "2026-09-08", "2026-09-09", "2026-09-14")).toBe("today");
+    expect(plannedBucketKey(deadline, "2026-09-07", "2026-09-08", "2026-09-13")).toBe("tomorrow");
+    expect(plannedBucketKey(deadline, "2026-09-09", "2026-09-10", "2026-09-15")).toBe("overdue");
+  });
 
-    expect(getSpanDayProgress(trip, "2026-09-07")).toEqual({ current: 2, total: 3 });
-    expect(formatSpanProgressLabel(trip, "2026-09-07", "zh-CN")).toBe("第 2/3 天");
-    expect(formatSpanProgressLabel(trip, "2026-09-07", "en")).toBe("Day 2/3");
+  it("formats schedule labels with and without a time", () => {
+    const label = (t: Partial<Task>) => formatTaskScheduleLabel(t, "zh-CN", "2026-09-01");
+    expect(label({ dueDate: "2026-09-06", dueTime: "09:00", isAllDay: false })).toContain("09:00");
+    expect(label({ dueDate: "2026-09-06", isAllDay: true })).not.toContain(":");
+  });
 
-    expect(plannedBucketKey(trip, "2026-09-07", "2026-09-08", "2026-09-13")).toBe("today");
-    expect(plannedBucketKey(trip, "2026-09-05", "2026-09-06", "2026-09-11")).toBe("tomorrow");
-    expect(plannedBucketKey(trip, "2026-09-09", "2026-09-10", "2026-09-15")).not.toBe(
-      "overdue",
+  it("stacks all-day tasks into week lanes and overlapping time blocks into columns", () => {
+    const weekDates = ["06", "07", "08", "09", "10", "11", "12"].map((d) => `2026-09-${d}`);
+    const lanes = buildWeekSpanLanes(
+      [makeTask({ id: "s1", dueDate: "2026-09-08" }), makeTask({ id: "s2", dueDate: "2026-09-08" })],
+      weekDates,
     );
-    expect(
-      plannedBucketKey(deadline, "2026-09-09", "2026-09-10", "2026-09-15"),
-    ).toBe("overdue");
-  });
+    expect(lanes).toMatchObject([
+      { lane: 0, startCol: 2, spanCols: 1 },
+      { lane: 1, startCol: 2, spanCols: 1 },
+    ]);
 
-  it("formats schedule labels for point, same-day span, and multi-day span", () => {
-    expect(
-      formatTaskScheduleLabel(
-        { startDate: "2026-09-06", startTime: "09:00", dueDate: "2026-09-06", dueTime: "11:00", isAllDay: false },
-        "zh-CN",
-        "2026-09-06",
-      ),
-    ).toContain("09:00–11:00");
-    expect(
-      formatTaskScheduleLabel(
-        { startDate: "2026-09-06", dueDate: "2026-09-07", isAllDay: true },
-        "zh-CN",
-        "2026-09-01",
-      ),
-    ).toBe("9月6日 – 9月7日");
-  });
-
-  it("expands span tasks into every calendar date and packs non-overlapping week lanes & day time blocks", () => {
+    const date = "2026-09-07";
     const db = createDB("dev_1");
-    const tSpan1 = makeTask({
-      id: "s1",
-      title: "Trip",
-      startDate: "2026-09-06",
-      dueDate: "2026-09-09",
-      isAllDay: true,
-    });
-    const tSpan2 = makeTask({
-      id: "s2",
-      title: "Conference",
-      startDate: "2026-09-08",
-      dueDate: "2026-09-12",
-      isAllDay: true,
-    });
-    const tBlock1 = makeTask({
-      id: "b1",
-      title: "Standup",
-      startDate: "2026-09-07",
-      startTime: "09:00",
-      dueDate: "2026-09-07",
-      dueTime: "10:00",
-      isAllDay: false,
-    });
-    const tBlock2 = makeTask({
-      id: "b2",
-      title: "Review",
-      startDate: "2026-09-07",
-      startTime: "09:30",
-      dueDate: "2026-09-07",
-      dueTime: "11:00",
-      isAllDay: false,
-    });
-    db.tasks.push(tSpan1, tSpan2, tBlock1, tBlock2);
-
-    const grouped = groupTasksByCalendarDate(db);
-    expect(grouped.get("2026-09-06")?.map((t) => t.id)).toContain("s1");
-    expect(grouped.get("2026-09-08")?.map((t) => t.id)).toEqual(expect.arrayContaining(["s1", "s2"]));
-    expect(grouped.get("2026-09-09")?.map((t) => t.id)).toEqual(expect.arrayContaining(["s1", "s2"]));
-
-    const weekDates = [
-      "2026-09-06",
-      "2026-09-07",
-      "2026-09-08",
-      "2026-09-09",
-      "2026-09-10",
-      "2026-09-11",
-      "2026-09-12",
-    ];
-    const lanes = buildWeekSpanLanes([tSpan1, tSpan2], weekDates);
-    expect(lanes).toHaveLength(2);
-    expect(lanes[0]).toMatchObject({ lane: 0, startCol: 0, spanCols: 4, continuesBefore: false, continuesAfter: false });
-    expect(lanes[1]).toMatchObject({ lane: 1, startCol: 2, spanCols: 5, continuesBefore: false, continuesAfter: false });
-
-    const blocks = buildDayTimeBlocks([tBlock1, tBlock2], "2026-09-07");
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toMatchObject({ startMinutes: 540, endMinutes: 600, column: 0, totalColumns: 2 });
-    expect(blocks[1]).toMatchObject({ startMinutes: 570, endMinutes: 660, column: 1, totalColumns: 2 });
+    db.tasks.push(
+      makeTask({ id: "b1", timeblock: { date, startTime: "09:00", endTime: "10:00" } }),
+      makeTask({ id: "b2", timeblock: { date, startTime: "09:30", endTime: "11:00" } }),
+    );
+    const day = groupTasksByCalendarDate(db).get(date) ?? [];
+    expect(buildDayTimeBlocks(day, date)).toMatchObject([
+      { startMinutes: 540, endMinutes: 600, column: 0, totalColumns: 2 },
+      { startMinutes: 570, endMinutes: 660, column: 1, totalColumns: 2 },
+    ]);
   });
 
   it("sanitizes invalid schedule fields in normalizeDb without breaking legacy tasks", () => {
     const db = normalizeDb({
       tasks: [
         makeTask({
-          startDate: "bad-date",
-          startTime: "99:99",
+          ...({ startDate: "bad-date", startTime: "99:99" } as object),
           reminders: [{ kind: "offset", minutes: -15 }, { kind: "offset", minutes: -15 }],
         }),
       ],
     });
-    expect(db.tasks[0].startDate).toBeUndefined();
-    expect(db.tasks[0].startTime).toBeUndefined();
+    expect(db.tasks[0]).not.toHaveProperty("startDate");
+    expect(db.tasks[0]).not.toHaveProperty("startTime");
     expect(db.tasks[0].reminders).toEqual([{ kind: "offset", minutes: -15 }]);
-  });
-});
-
-describe("event semantics", () => {
-  it("treats events as never overdue and exposes isEventTask", () => {
-    const event = makeTask({
-      kind: "event",
-      dueDate: "2026-09-06",
-      dueTime: "09:00",
-    });
-    expect(isEventTask(event)).toBe(true);
-    expect(isEventTask(makeTask())).toBe(false);
-    expect(isTaskOverdueOnDate(event, "2026-09-07", "10:00")).toBe(false);
-    expect(
-      isRecurringOverdueOnDate(
-        { ...event, recurrence: { freq: "daily", interval: 1 } },
-        "2026-09-07",
-        "10:00",
-      ),
-    ).toBe(false);
-  });
-
-  it("normalizes schedule by kind: todos drop start fields, events derive start and drop recurrence", () => {
-    const rule = { freq: "daily" as const, interval: 1 };
-    const todo = normalizeTaskSchedule(
-      {
-        startDate: "2026-09-06",
-        startTime: "09:00",
-        dueDate: "2026-09-07",
-        dueTime: "10:00",
-        recurrence: rule,
-      },
-      undefined,
-      { kind: "todo" },
-    );
-    expect(todo.startDate).toBeUndefined();
-    expect(todo.startTime).toBeUndefined();
-    expect(todo.dueDate).toBe("2026-09-07");
-    expect(todo.dueTime).toBe("10:00");
-    expect(todo.recurrence).toEqual(rule);
-
-    const event = normalizeTaskSchedule(
-      { dueDate: "2026-09-07", dueTime: "10:00", recurrence: rule },
-      undefined,
-      { kind: "event" },
-    );
-    expect(event.startDate).toBe("2026-09-07");
-    expect(event.startTime).toBe("09:00");
-    expect(event.dueTime).toBe("10:00");
-    expect(event.recurrence).toBeUndefined();
   });
 });
 
@@ -675,39 +415,6 @@ describe("recurring overdue marker", () => {
     ).toBe(true);
   });
 
-  it("shifts event startDate while preserving multi-day span duration", () => {
-    expect(
-      shiftEventStartDate(
-        { startDate: "2026-12-11", dueDate: "2026-12-14", isAllDay: true },
-        "2026-12-15",
-      ),
-    ).toEqual({
-      startDate: "2026-12-15",
-      dueDate: "2026-12-18",
-    });
-
-    expect(
-      shiftEventStartDate(
-        {
-          startDate: "2026-12-09",
-          startTime: "19:00",
-          dueDate: "2026-12-09",
-          dueTime: "20:15",
-          isAllDay: false,
-        },
-        "2026-12-14",
-      ),
-    ).toEqual({
-      startDate: "2026-12-14",
-      dueDate: "2026-12-14",
-    });
-
-    expect(shiftEventStartDate({}, "2026-12-14")).toEqual({
-      startDate: "2026-12-14",
-      dueDate: "2026-12-14",
-    });
-  });
-
   it("sanitizes, snaps, and resizes todo timeblocks within 24h bounds", () => {
     expect(
       sanitizeTaskTimeblock({
@@ -753,11 +460,7 @@ describe("recurring overdue marker", () => {
       endTime: "14:30",
     });
 
-    expect(
-      hasTaskTimeblock({ kind: "todo", timeblock: tb }),
-    ).toBe(true);
-    expect(
-      hasTaskTimeblock({ kind: "event", timeblock: tb }),
-    ).toBe(false);
+    expect(hasTaskTimeblock({ timeblock: tb })).toBe(true);
+    expect(hasTaskTimeblock({})).toBe(false);
   });
 });

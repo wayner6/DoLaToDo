@@ -24,7 +24,7 @@ interface EmptyStateViewProps {
   kind: EmptyIllustrationKind;
   title: string;
   description?: string;
-  /** full-page 列表页（支持彩色/图片背景磨砂卡片）；inline 局部面板（如日历下方日程区） */
+  /** full-page 列表页（支持彩色/图片背景磨砂卡片）；inline 局部面板（如日历下方列表） */
   variant?: "card" | "inline";
   /** 局部面板空间有限时启用紧凑尺寸（如日历月视图下方 ~240dp 区域） */
   compact?: boolean;

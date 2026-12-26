@@ -14,7 +14,6 @@ import {
   createLogger,
   DESKTOP_WIDGET_SIZE_PRESETS,
   formatLogError,
-  isEventTask,
   isVersionSkipped,
   matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
@@ -52,7 +51,6 @@ import { UpdateDialog } from "./components/dialogs/UpdateDialog";
 import {
   CloseSmallIcon,
   DownloadIcon,
-  MenuIcon,
   WarningIcon,
 } from "./components/ui/icons";
 import { assetUrl } from "./theme/themes";
@@ -456,17 +454,9 @@ export default function App() {
         st.toggleComplete(task.id);
       } else if (e.key === "Delete") {
         e.preventDefault();
-        const taskIsEvent = isEventTask(task);
         st.confirmDelete({
-          title: coreT(
-            taskIsEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle",
-          ),
-          message: coreT(
-            taskIsEvent
-              ? "event.deleteConfirmMessage"
-              : "task.deleteConfirmMessage",
-            { title: task.title },
-          ),
+          title: coreT("task.deleteConfirmTitle"),
+          message: coreT("task.deleteConfirmMessage", { title: task.title }),
           confirmLabel: coreT("common.delete"),
           danger: true,
           onConfirm: () => st.deleteTask(task.id),

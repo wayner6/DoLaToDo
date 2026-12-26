@@ -1,5 +1,5 @@
 import type { Task } from "./model";
-import { isEventTask, resolveTaskReminderTimestamps } from "./schedule";
+import { resolveTaskReminderTimestamps } from "./schedule";
 
 /** 到点后这么久以内仍按正常提醒弹出，更早的算错过 */
 export const REMINDER_LATE_MS = 10 * 60_000;
@@ -58,7 +58,7 @@ export function checkReminders(
   const snoozed: Record<string, number> = {};
 
   for (const task of tasks) {
-    if (task.deletedAt || (!isEventTask(task) && task.completed)) continue;
+    if (task.deletedAt || task.completed) continue;
     const later = state.snoozed[task.id];
     if (later !== undefined) {
       if (later <= now) due.set(task.id, task);

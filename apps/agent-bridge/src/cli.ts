@@ -24,7 +24,7 @@ import {
   optionalTime,
   parseCliArgs,
   parseImportance,
-  parseKind,
+  parseTimeblock,
   requireArg,
   resolveDateArg,
   resolveTimeArg,
@@ -131,11 +131,12 @@ Read commands:
   todo task <id> [--json]
 
 Write commands:
-  todo add <title> [--list <id>] [--start <date>] [--start-time HH:mm] [--due today|tomorrow|YYYY-MM-DD] [--time HH:mm] [--all-day]
+  todo add <title> [--list <id>] [--due today|tomorrow|YYYY-MM-DD] [--time HH:mm] [--all-day]
+                   [--block "<date> HH:mm-HH:mm"]
                    [--remind <value>] [--remind-in <30m|2h|1d>] [--timezone <IANA>]
-                   [--kind todo|event] [--importance normal|high] [--myday] [--notes <text>] [--step <title>]...
-  todo update <id> [--title <text>] [--start <date>] [--start-time <time>] [--due <date>] [--time <time>] [--all-day]
-                   [--importance <level>] [--notes <text>] [--remind <value>] [--remind-in <duration>] [--no-remind] [--timezone <IANA>]
+                   [--importance normal|high] [--myday] [--notes <text>] [--step <title>]...
+  todo update <id> [--title <text>] [--due <date>] [--time <time>] [--all-day]
+                   [--block "<date> HH:mm-HH:mm"] [--importance <level>] [--notes <text>] [--remind <value>] [--remind-in <duration>] [--no-remind] [--timezone <IANA>]
   todo complete <id>
   todo uncomplete <id>
   todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
@@ -164,10 +165,12 @@ Examples:
   todo delete task_abc --yes
   todo list add "Work" --confirm
   todo group add "Home" --confirm
+  todo add "Team meeting" --due tomorrow --block "tomorrow 14:00-15:00"
   todo add "Preview" --dry-run
 
 Notes:
   - Dates accept today, tomorrow and YYYY-MM-DD (local time).
+  - --block sets the planned time on the calendar; --block "" clears it.
   - --remind accepts an ISO timestamp with offset, epoch milliseconds, or
     YYYY-MM-DD HH:mm (which needs --timezone or TODO_TIMEZONE).
   - --remind-in accepts 30m, 2h or 1d; --no-remind clears a reminder.
@@ -205,6 +208,10 @@ function formatGroupLine(group: TaskGroup): string {
   return `- ${group.name}  id=${group.id}`;
 }
 
+function formatTimeblock(block: NonNullable<Task["timeblock"]>): string {
+  return `${block.date} ${block.startTime}-${block.endTime}`;
+}
+
 function formatTaskLine(task: Task): string {
   const marker = task.completed ? "x" : " ";
   const parts = [
@@ -212,14 +219,10 @@ function formatTaskLine(task: Task): string {
     `id=${task.id}`,
     `list=${task.listId}`,
   ];
-  if (task.startDate) {
-    parts.push(
-      `start=${task.startDate}${task.startTime ? ` ${task.startTime}` : ""}`,
-    );
-  }
   if (task.dueDate) {
     parts.push(`due=${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
+  if (task.timeblock) parts.push(`block=${formatTimeblock(task.timeblock)}`);
   if (task.myDay) parts.push(`myday=${task.myDay}`);
   if (task.importance === "high") parts.push("importance=high");
   return parts.join("  ");
@@ -235,14 +238,10 @@ function formatTaskDetail(task: Task): string {
     `  id: ${task.id}`,
     `  list: ${task.listId}`,
   ];
-  if (task.startDate) {
-    lines.push(
-      `  start: ${task.startDate}${task.startTime ? ` ${task.startTime}` : ""}`,
-    );
-  }
   if (task.dueDate) {
     lines.push(`  due: ${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
+  if (task.timeblock) lines.push(`  time block: ${formatTimeblock(task.timeblock)}`);
   if (task.reminderAt) {
     lines.push(`  reminder: ${new Date(task.reminderAt).toISOString()}`);
   }
@@ -451,12 +450,10 @@ async function runAdd(
   const input = {
     title,
     notes: flags.notes,
-    startDate: optionalDate(flags.start),
-    startTime: optionalTime(flags.startTime),
     dueDate: optionalDate(flags.due),
     dueTime: optionalTime(flags.time),
     isAllDay: flags.allDay,
-    kind: flags.kind ? parseKind(flags.kind) : undefined,
+    timeblock: flags.block ? parseTimeblock(flags.block, resolveDateArg) : undefined,
     importance: flags.importance ? parseImportance(flags.importance) : ("normal" as const),
     myDay: flags.myday ? true : undefined,
     steps: flags.steps.length > 0 ? flags.steps : undefined,
@@ -522,18 +519,15 @@ async function runUpdate(
 
   const patch: TaskPatch = {};
   if (flags.title !== undefined) patch.title = flags.title;
-  if (flags.start !== undefined) {
-    patch.startDate = flags.start.trim() === "" ? null : resolveDateArg(flags.start);
-  }
-  if (flags.startTime !== undefined) {
-    patch.startTime =
-      flags.startTime.trim() === "" ? null : resolveTimeArg(flags.startTime);
-  }
   if (flags.due !== undefined) {
     patch.dueDate = flags.due.trim() === "" ? null : resolveDateArg(flags.due);
   }
   if (flags.time !== undefined) {
     patch.dueTime = flags.time.trim() === "" ? null : resolveTimeArg(flags.time);
+  }
+  if (flags.block !== undefined) {
+    patch.timeblock =
+      flags.block.trim() === "" ? null : parseTimeblock(flags.block, resolveDateArg);
   }
   if (flags.allDay !== undefined) {
     patch.isAllDay = flags.allDay;
@@ -544,7 +538,7 @@ async function runUpdate(
   if (Object.keys(patch).length === 0 && !reminderInput) {
     throw new BridgeError(
       "INVALID_INPUT",
-      "Nothing to update. Provide at least one of --title, --start, --start-time, --due, --time, --all-day, --importance, --notes, --remind, --remind-in or --no-remind.",
+      "Nothing to update. Provide at least one of --title, --due, --time, --all-day, --block, --importance, --notes, --remind, --remind-in or --no-remind.",
     );
   }
 

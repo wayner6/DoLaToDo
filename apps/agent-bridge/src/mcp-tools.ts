@@ -143,7 +143,13 @@ const reminderInMinutesSchema = z.number().positive();
 const timeZoneSchema = z.string().min(1);
 
 const importanceSchema = z.enum(["normal", "high"]);
-const kindSchema = z.enum(["todo", "event"]);
+const timeblockSchema = z
+  .object({
+    date: dateSchema("timeblock.date"),
+    startTime: timeSchema("timeblock.startTime"),
+    endTime: timeSchema("timeblock.endTime"),
+  })
+  .strict();
 
 const myDayDateSchema = z.union([
   dateSchema("myDay"),
@@ -482,18 +488,16 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_create_task",
-      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
+      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day. For something with a start and end time (a meeting, a work session), set timeblock; it places the task on the calendar without changing dueDate. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
       z
         .object({
           title: z.string().min(1),
           listId: z.string().min(1).optional(),
-          kind: kindSchema.optional(),
           notes: z.string().optional(),
-          startDate: dateSchema("startDate").optional(),
-          startTime: timeSchema("startTime").optional(),
           dueDate: dateSchema("dueDate").optional(),
           dueTime: timeSchema("dueTime").optional(),
           isAllDay: z.boolean().optional(),
+          timeblock: timeblockSchema.optional(),
           reminders: z.array(taskReminderSchema).optional(),
           importance: importanceSchema.optional(),
           myDay: z
@@ -548,13 +552,11 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
               {
                 listId,
                 title: args.title,
-                kind: args.kind,
                 notes: args.notes,
-                startDate: args.startDate,
-                startTime: args.startTime,
                 dueDate: args.dueDate,
                 dueTime: args.dueTime,
                 isAllDay: args.isAllDay,
+                timeblock: args.timeblock,
                 reminders: args.reminders,
                 reminderAt,
                 importance: args.importance,
@@ -571,17 +573,16 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_update_task",
-      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime or myDay. Set reminderAt/reminderInMinutes to schedule a reminder, or clearReminder: true to remove it.",
+      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime, timeblock or myDay. Set reminderAt/reminderInMinutes to schedule a reminder, or clearReminder: true to remove it.",
       z
         .object({
           id: z.string().min(1),
           title: z.string().min(1).optional(),
           notes: z.string().nullable().optional(),
-          startDate: dateSchema("startDate").nullable().optional(),
-          startTime: timeSchema("startTime").nullable().optional(),
           dueDate: dateSchema("dueDate").nullable().optional(),
           dueTime: timeSchema("dueTime").nullable().optional(),
           isAllDay: z.boolean().nullable().optional(),
+          timeblock: timeblockSchema.nullable().optional(),
           reminders: z.array(taskReminderSchema).nullable().optional(),
           importance: importanceSchema.optional(),
           myDay: myDayDateSchema.optional(),
@@ -600,11 +601,10 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             if (args.notes !== undefined) {
               patch.notes = args.notes === "" ? null : args.notes;
             }
-            if (args.startDate !== undefined) patch.startDate = args.startDate;
-            if (args.startTime !== undefined) patch.startTime = args.startTime;
             if (args.dueDate !== undefined) patch.dueDate = args.dueDate;
             if (args.dueTime !== undefined) patch.dueTime = args.dueTime;
             if (args.isAllDay !== undefined) patch.isAllDay = args.isAllDay;
+            if (args.timeblock !== undefined) patch.timeblock = args.timeblock;
             if (args.reminders !== undefined) patch.reminders = args.reminders;
             if (args.importance !== undefined) patch.importance = args.importance;
             if (args.myDay !== undefined) {
