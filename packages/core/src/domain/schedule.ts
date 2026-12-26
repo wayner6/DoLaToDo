@@ -29,11 +29,13 @@ export const ALL_DAY_REMINDER_PRESETS: readonly TaskReminder[] = [
 
 export const TIMED_REMINDER_PRESETS: readonly TaskReminder[] = [
   { kind: "offset", minutes: 0 },
-  { kind: "offset", minutes: -5 },
-  { kind: "offset", minutes: -15 },
-  { kind: "offset", minutes: -30 },
+  { kind: "offset", minutes: -10 },
   { kind: "offset", minutes: -60 },
+  { kind: "offset", minutes: -1440 },
 ];
+
+/** 选了具体时间时默认加上的提醒 */
+const ON_TIME_REMINDER: TaskReminder = { kind: "offset", minutes: 0 };
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -78,8 +80,9 @@ export function diffDateTimeMinutes(
 }
 
 export function defaultNextHourHHmm(now: Date = new Date()): string {
-  const nextHour = (now.getHours() + 1) % 24;
-  return `${String(nextHour).padStart(2, "0")}:00`;
+  const hour = now.getHours();
+  // 23 点以后没有下一个整点，取当天最后一刻
+  return hour === 23 ? "23:59" : `${String(hour + 1).padStart(2, "0")}:00`;
 }
 
 export function isTaskAllDay(
@@ -221,8 +224,7 @@ export function normalizeTaskSchedule(
   options?: { now?: number },
 ): TaskScheduleFields {
   const dueDate = isValidISODate(input.dueDate) ? input.dueDate : undefined;
-  const isAllDay =
-    typeof input.isAllDay === "boolean" ? input.isAllDay : !isValidHHmm(input.dueTime);
+  const isAllDay = input.isAllDay === true || !isValidHHmm(input.dueTime);
   const dueTime = !isAllDay && isValidHHmm(input.dueTime) ? input.dueTime : undefined;
 
   const filteredReminders = sanitizeTaskReminders(input.reminders)?.filter((r) => {
@@ -252,7 +254,23 @@ export function normalizeTaskSchedule(
   return schedule;
 }
 
-/** 切换「全天」开关并自动联动时间与提醒选项 */
+/** 新待办的日期和时间；有具体时间就默认准时提醒 */
+export function newTaskSchedule(
+  dueDate: string | undefined,
+  dueTime?: string,
+): TaskScheduleFields {
+  return normalizeTaskSchedule({
+    dueDate,
+    dueTime,
+    reminders: dueDate && isValidHHmm(dueTime) ? [ON_TIME_REMINDER] : undefined,
+  });
+}
+
+/**
+ * 设置或去掉具体时间，并联动提醒：
+ * - 加上时间时，没有提醒就默认准时提醒
+ * - 去掉时间时，准时提醒一起去掉，提前量换算成按天提醒
+ */
 export function toggleScheduleAllDay(
   cur: TaskScheduleFields,
   nextAllDay: boolean,
@@ -270,7 +288,10 @@ export function toggleScheduleAllDay(
 
   let mappedReminders: TaskReminder[] | undefined;
   if (existingReminders) {
-    const converted: TaskReminder[] = existingReminders.map((r) => {
+    const kept = nextAllDay
+      ? existingReminders.filter((r) => reminderKey(r) !== reminderKey(ON_TIME_REMINDER))
+      : existingReminders;
+    const converted: TaskReminder[] = kept.map((r) => {
       if (r.kind === "absolute") return r;
       if (nextAllDay) {
         if (r.kind === "dayOffset") return r;
@@ -286,7 +307,8 @@ export function toggleScheduleAllDay(
       if (r.days === -1) return { kind: "offset", minutes: -1440 };
       return r;
     });
-    mappedReminders = sanitizeTaskReminders(converted);
+    // 空数组才会清掉旧的 reminderAt
+    mappedReminders = sanitizeTaskReminders(converted) ?? [];
   }
 
   if (nextAllDay) {
@@ -302,14 +324,15 @@ export function toggleScheduleAllDay(
   }
 
   // 全天关闭 -> 补默认时间
-  const defaultStart = defaultNextHourHHmm(now);
+  const dueDate = isValidISODate(cur.dueDate) ? cur.dueDate : today;
   return normalizeTaskSchedule(
     {
       ...cur,
-      dueDate: isValidISODate(cur.dueDate) ? cur.dueDate : today,
-      dueTime: defaultStart,
+      dueDate,
+      dueTime: dueDate === today ? defaultNextHourHHmm(now) : "09:00",
       isAllDay: false,
-      reminders: mappedReminders,
+      reminders:
+        mappedReminders ?? (cur.reminderAt ? undefined : [ON_TIME_REMINDER]),
     },
     { now: now.getTime() },
   );
@@ -460,6 +483,30 @@ export function describeTaskReminder(
     return isZh ? `提前 ${h} 小时` : `${h}h before`;
   }
   return isZh ? `提前 ${abs} 分钟` : `${abs}m before`;
+}
+
+/** 一组提醒的简短描述；没有时显示「不提醒」 */
+export function describeTaskReminders(
+  reminders: readonly TaskReminder[] | undefined,
+  locale?: Locale,
+): string {
+  const isZh = (locale ?? getActiveLocale()) === "zh-CN";
+  if (!reminders?.length) return isZh ? "不提醒" : "No reminder";
+  if (reminders.length === 1) return describeTaskReminder(reminders[0], locale);
+  return isZh ? `${reminders.length} 个提醒` : `${reminders.length} reminders`;
+}
+
+/** 勾选或取消一条提醒。只有默认的「准时」时改选别的，是替换而不是再加一条 */
+export function toggleTaskReminder(
+  reminders: readonly TaskReminder[] | undefined,
+  target: TaskReminder,
+): TaskReminder[] {
+  const key = reminderKey(target);
+  const rest = (reminders ?? []).filter((r) => reminderKey(r) !== key);
+  if (rest.length < (reminders ?? []).length) return rest;
+  const onlyDefault =
+    rest.length === 1 && reminderKey(rest[0]) === reminderKey(ON_TIME_REMINDER);
+  return onlyDefault ? [target] : [...rest, target];
 }
 
 /** 从旧任务平滑构造编辑态日期对象（兼容仅存在 reminderAt 的旧任务） */

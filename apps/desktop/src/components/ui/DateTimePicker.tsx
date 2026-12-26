@@ -115,6 +115,71 @@ export function CalendarDropdown({
   );
 }
 
+/** 月历。选中的日期从外部改变时，跳到它所在的月份 */
+export function MonthCalendar({
+  selected,
+  onSelect,
+}: {
+  selected: Date;
+  onSelect: (date: Date) => void;
+}) {
+  const { locale } = useI18n();
+  const isZh = locale === "zh-CN";
+  const weekStartsOnPref = useStore((s) => s.db.settings.weekStartsOn);
+  const weekStartsOn = resolveWeekStartsOn(weekStartsOnPref);
+  const [month, setMonth] = useState(selected);
+  const selectedISO = dateToISO(selected);
+
+  useEffect(() => {
+    setMonth(parseISO(selectedISO) ?? new Date());
+  }, [selectedISO]);
+
+  return (
+    <DayPicker
+      mode="single"
+      selected={selected}
+      onSelect={(date) => {
+        if (date) onSelect(date);
+      }}
+      month={month}
+      onMonthChange={setMonth}
+      startMonth={new Date(1900, 0, 1)}
+      endMonth={new Date(2100, 11, 31)}
+      weekStartsOn={weekStartsOn}
+      showOutsideDays
+      fixedWeeks
+      captionLayout="dropdown"
+      locale={isZh ? zhCN : enUS}
+      formatters={
+        isZh
+          ? {
+              formatCaption: (month) =>
+                formatYearMonth(month.getFullYear(), month.getMonth(), "zh-CN"),
+              formatWeekdayName: (weekday) =>
+                "日一二三四五六"[weekday.getDay()],
+              formatMonthDropdown: (month) => `${month.getMonth() + 1}月`,
+              formatYearDropdown: (year) => `${year.getFullYear()}年`,
+            }
+          : {
+              formatCaption: (month) =>
+                formatYearMonth(month.getFullYear(), month.getMonth(), "en"),
+              formatWeekdayName: (weekday) =>
+                ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][weekday.getDay()],
+            }
+      }
+      components={{
+        Chevron: ({ orientation }) =>
+          orientation === "left" ? (
+            <ChevronUpIcon size={14} strokeWidth={1.5} />
+          ) : (
+            <ChevronDownIcon size={14} strokeWidth={1.5} />
+          ),
+        Dropdown: CalendarDropdown,
+      }}
+    />
+  );
+}
+
 /** 与 DateTimePicker 风格一致的 24 小时制 HH:mm 数字输入（避免 WebView2 原生 time 控件割裂感） */
 export function FluentTimeInput({
   value,
@@ -205,12 +270,10 @@ export function DateTimePicker({
   onCancel: () => void;
   onSave: (date: string, time: string) => void;
 }) {
-  const { locale, t } = useI18n();
-  const isZh = locale === "zh-CN";
-  const weekStartsOnPref = useStore((s) => s.db.settings.weekStartsOn);
-  const weekStartsOn = resolveWeekStartsOn(weekStartsOnPref);
-  const initial = parseISO(initialDate) ?? new Date();
-  const [selected, setSelected] = useState<Date>(initial);
+  const { t } = useI18n();
+  const [selected, setSelected] = useState<Date>(
+    () => parseISO(initialDate) ?? new Date(),
+  );
   const [hours, setHours] = useState(() => {
     const [h] = (initialTime ?? "09:00").split(":");
     return Number(h) || 0;
@@ -255,47 +318,7 @@ export function DateTimePicker({
       role="dialog"
       aria-label={withTime ? t("date.pickDateTime") : t("date.pickDate")}
     >
-      <DayPicker
-        mode="single"
-        selected={selected}
-        onSelect={(date) => {
-          if (date) setSelected(date);
-        }}
-        defaultMonth={initial}
-        startMonth={new Date(1900, 0, 1)}
-        endMonth={new Date(2100, 11, 31)}
-        weekStartsOn={weekStartsOn}
-        showOutsideDays
-        fixedWeeks
-        captionLayout="dropdown"
-        locale={isZh ? zhCN : enUS}
-        formatters={
-          isZh
-            ? {
-                formatCaption: (month) =>
-                  formatYearMonth(month.getFullYear(), month.getMonth(), "zh-CN"),
-                formatWeekdayName: (weekday) =>
-                  "日一二三四五六"[weekday.getDay()],
-                formatMonthDropdown: (month) => `${month.getMonth() + 1}月`,
-                formatYearDropdown: (year) => `${year.getFullYear()}年`,
-              }
-            : {
-                formatCaption: (month) =>
-                  formatYearMonth(month.getFullYear(), month.getMonth(), "en"),
-                formatWeekdayName: (weekday) =>
-                  ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][weekday.getDay()],
-              }
-        }
-        components={{
-          Chevron: ({ orientation }) =>
-            orientation === "left" ? (
-              <ChevronUpIcon size={14} strokeWidth={1.5} />
-            ) : (
-              <ChevronDownIcon size={14} strokeWidth={1.5} />
-            ),
-          Dropdown: CalendarDropdown,
-        }}
-      />
+      <MonthCalendar selected={selected} onSelect={setSelected} />
       {withTime ? (
         <div className="date-picker-time">
           <input
@@ -504,10 +527,9 @@ export function TimeblockPicker({
 }) {
   const { locale, t } = useI18n();
   const isZh = locale === "zh-CN";
-  const weekStartsOnPref = useStore((s) => s.db.settings.weekStartsOn);
-  const weekStartsOn = resolveWeekStartsOn(weekStartsOnPref);
-  const initial = parseISO(initialDate) ?? new Date();
-  const [selected, setSelected] = useState<Date>(initial);
+  const [selected, setSelected] = useState<Date>(
+    () => parseISO(initialDate) ?? new Date(),
+  );
   const [startTime, setStartTime] = useState(initialStartTime);
   const [durationMinutes, setDurationMinutes] = useState(() => {
     const diff = hhmmToMinutes(initialEndTime) - hhmmToMinutes(initialStartTime);
@@ -570,47 +592,7 @@ export function TimeblockPicker({
       role="dialog"
       aria-label={t("calendar.timeblockLabel")}
     >
-      <DayPicker
-        mode="single"
-        selected={selected}
-        onSelect={(date) => {
-          if (date) setSelected(date);
-        }}
-        defaultMonth={initial}
-        startMonth={new Date(1900, 0, 1)}
-        endMonth={new Date(2100, 11, 31)}
-        weekStartsOn={weekStartsOn}
-        showOutsideDays
-        fixedWeeks
-        captionLayout="dropdown"
-        locale={isZh ? zhCN : enUS}
-        formatters={
-          isZh
-            ? {
-                formatCaption: (month) =>
-                  formatYearMonth(month.getFullYear(), month.getMonth(), "zh-CN"),
-                formatWeekdayName: (weekday) =>
-                  "日一二三四五六"[weekday.getDay()],
-                formatMonthDropdown: (month) => `${month.getMonth() + 1}月`,
-                formatYearDropdown: (year) => `${year.getFullYear()}年`,
-              }
-            : {
-                formatCaption: (month) =>
-                  formatYearMonth(month.getFullYear(), month.getMonth(), "en"),
-                formatWeekdayName: (weekday) =>
-                  ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][weekday.getDay()],
-              }
-        }
-        components={{
-          Chevron: ({ orientation }) =>
-            orientation === "left" ? (
-              <ChevronUpIcon size={14} strokeWidth={1.5} />
-            ) : (
-              <ChevronDownIcon size={14} strokeWidth={1.5} />
-            ),
-          Dropdown: CalendarDropdown,
-        }}
-      />
+      <MonthCalendar selected={selected} onSelect={setSelected} />
       <div className="timeblock-picker-section">
         <div className="timeblock-picker-fields">
           <div className="timeblock-field">

@@ -1883,7 +1883,8 @@ body {
   border-radius: 8px !important;
 }
 
-.quick-add-preset-btn:hover {
+.quick-add-preset-btn:hover,
+.quick-add-preset-btn.active {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -3356,3 +3357,14 @@ body {
 
 
 
+
+/* 日期面板里的下拉菜单盖在日历上面，底色不能透明 */
+.timeblock-select-menu,
+.date-picker-dropdown-menu {
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] .timeblock-select-menu,
+:root[data-theme="dark"] .date-picker-dropdown-menu {
+  background: #1e293b;
+}

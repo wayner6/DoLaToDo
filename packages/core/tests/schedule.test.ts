@@ -31,7 +31,10 @@ import {
   selectPendingReminders,
   timeblockDurationMinutes,
   toRRule,
+  describeTaskReminders,
+  newTaskSchedule,
   toggleScheduleAllDay,
+  toggleTaskReminder,
   type Task,
 } from "../src";
 
@@ -72,9 +75,42 @@ describe("schedule mode, all-day toggle & boundary auto-correction", () => {
     const backAllDay = toggleScheduleAllDay(timed, true, "2026-09-06", now);
     expect(backAllDay.isAllDay).toBe(true);
     expect(backAllDay.dueTime).toBeUndefined();
-    expect(backAllDay.reminders).toEqual([
-      { kind: "dayOffset", days: 0, time: "09:00" },
-    ]);
+    // 准时提醒跟着具体时间走，去掉时间就不再提醒
+    expect(backAllDay.reminders).toBeUndefined();
+    expect(backAllDay.reminderAt).toBeUndefined();
+  });
+
+  it("reminds on time by default once a time is set, and keeps an explicit choice", () => {
+    const now = new Date(2026, 8, 6, 8, 15);
+    const onTime = [{ kind: "offset", minutes: 0 }];
+    const timed = toggleScheduleAllDay({ dueDate: "2026-09-08" }, false, "2026-09-06", now);
+    expect(timed.dueTime).toBe("09:00");
+    expect(timed.reminders).toEqual(onTime);
+    expect(timed.reminderAt).toBe(new Date(2026, 8, 8, 9, 0).getTime());
+
+    const absolute = [{ kind: "absolute" as const, at: new Date(2026, 8, 7, 20).getTime() }];
+    expect(
+      toggleScheduleAllDay({ dueDate: "2026-09-08", reminders: absolute }, false, "2026-09-06", now)
+        .reminders,
+    ).toEqual(absolute);
+    expect(
+      toggleScheduleAllDay({}, false, "2026-09-06", new Date(2026, 8, 6, 23, 30)).dueTime,
+    ).toBe("23:59");
+
+    expect(newTaskSchedule("2026-09-08", "10:00").reminders).toEqual(onTime);
+    expect(newTaskSchedule("2026-09-08").reminders).toBeUndefined();
+    expect(newTaskSchedule(undefined, "10:00").reminderAt).toBeUndefined();
+  });
+
+  it("summarises and toggles reminders", () => {
+    const onTime = { kind: "offset", minutes: 0 } as const;
+    const hour = { kind: "offset", minutes: -60 } as const;
+    expect(describeTaskReminders(undefined, "zh-CN")).toBe("不提醒");
+    expect(describeTaskReminders([onTime], "zh-CN")).toBe("准时");
+    expect(describeTaskReminders([onTime, hour], "zh-CN")).toBe("2 个提醒");
+    expect(toggleTaskReminder([onTime], hour)).toEqual([hour]);
+    expect(toggleTaskReminder([hour], onTime)).toEqual([hour, onTime]);
+    expect(toggleTaskReminder([onTime, hour], onTime)).toEqual([hour]);
   });
 
   it("clears all schedule, reminder and recurrence fields", () => {
@@ -188,7 +224,6 @@ describe("reminder anchors & multi-reminder scheduling", () => {
       new Date(2026, 8, 6, 8, 15, 0, 0),
     );
     expect(backAllDay.reminders).toEqual([
-      { kind: "dayOffset", days: 0, time: "09:00" },
       { kind: "dayOffset", days: -1, time: "09:00" },
       { kind: "dayOffset", days: -7, time: "09:00" },
     ]);

@@ -24,38 +24,29 @@ import {
   t as coreT,
   taskPriority,
   type Locale,
-  type MessageKey,
   type RecurrenceRule,
   type Step,
   type Task,
-  type TaskReminder,
 } from "@dolatodo/core";
-import { DateTimePicker, TimeblockPicker } from "../ui/DateTimePicker";
+import { TimeblockPicker } from "../ui/DateTimePicker";
+import { SchedulePicker } from "../ui/SchedulePicker";
 import { StarRating } from "../ui/StarRating";
 import { RepeatDialog } from "../dialogs/RepeatDialog";
 import { MarkdownNotes } from "./MarkdownNotes";
 import {
-  ALL_DAY_REMINDER_PRESETS,
-  TIMED_REMINDER_PRESETS,
   buildTaskTimeblock,
-  clearTaskDueDate,
+  clearTaskSchedule,
   dateToISO,
   dayLabel,
   daysBetweenISO,
-  describeTaskReminder,
-  isTaskAllDay,
-  isTaskInMyDay,
-  isTaskInTomorrow,
+  describeTaskReminders,
+  formatTaskScheduleLabel,
   formatFileSize,
   isTaskOverdueOnDate,
-  myDayOptionsFromSettings,
-  normalizeTaskSchedule,
   primaryReminderAt,
-  reminderKey,
   sanitizeTaskTimeblock,
   taskToScheduleFields,
   todayISO,
-  tomorrowISO,
 } from "@dolatodo/core";
 import {
   describeRecurrence,
@@ -63,8 +54,6 @@ import {
 } from "@dolatodo/core";
 import {
   AttachIcon,
-  BellIcon,
-  CalendarArrowUpIcon,
   CalendarCheckIcon,
   CalendarDaysIcon,
   CalendarIcon,
@@ -73,12 +62,10 @@ import {
   CheckSmallIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ChevronsRightIcon,
   CircleIcon,
   ClockIcon,
   CloseIcon,
   CompletedIcon,
-  ArrowRightIcon,
   GripVerticalIcon,
   MoreVerticalIcon,
   PlusIcon,
@@ -106,34 +93,6 @@ function createdAtLabel(ts: number, locale: Locale): string {
   return date.toLocaleDateString(locale);
 }
 
-/** 日期的口语标签：今天 / 明天 / 昨天 / 11月29日, 周日 */
-
-function tomorrowDate(): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d;
-}
-
-function nextMondayDate(): Date {
-  const d = new Date();
-  const delta = ((8 - d.getDay()) % 7) || 7;
-  d.setDate(d.getDate() + delta);
-  return d;
-}
-
-function weekdayLabel(d: Date, locale: Locale): string {
-  return coreT(`weekday.full.${d.getDay()}` as MessageKey, undefined, locale);
-}
-
-function timeLabel(hours: number, minutes = 0): string {
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-}
-
-function clockLabel(ts: number): string {
-  const d = new Date(ts);
-  return timeLabel(d.getHours(), d.getMinutes());
-}
-
 export function TaskDetail() {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
@@ -145,8 +104,6 @@ export function TaskDetail() {
   const confirmDelete = useStore((s) => s.confirmDelete);
   const addTask = useStore((s) => s.addTask);
   const setTaskPriority = useStore((s) => s.setTaskPriority);
-  const toggleImportance = useStore((s) => s.toggleImportance);
-  const setMyDay = useStore((s) => s.setMyDay);
   const setTaskTimeblock = useStore((s) => s.setTaskTimeblock);
   const addStep = useStore((s) => s.addStep);
   const updateStep = useStore((s) => s.updateStep);
@@ -159,10 +116,8 @@ export function TaskDetail() {
 
   const task = db.tasks.find((t) => t.id === selectedId && !t.deletedAt);
 
-  const [menu, setMenu] = useState<"due" | "reminder" | "repeat" | null>(null);
-  const [picker, setPicker] = useState<
-    "due" | "dueTime" | "reminder" | "timeblock" | null
-  >(null);
+  const [menu, setMenu] = useState<"repeat" | null>(null);
+  const [picker, setPicker] = useState<"schedule" | "timeblock" | null>(null);
   const [repeatDialogOpen, setRepeatDialogOpen] = useState(false);
   const [stepTitle, setStepTitle] = useState("");
   const [stepInputFocused, setStepInputFocused] = useState(false);
@@ -172,7 +127,6 @@ export function TaskDetail() {
     y: number;
   } | null>(null);
   const [tagInput, setTagInput] = useState("");
-  const [savedCustomReminders, setSavedCustomReminders] = useState<TaskReminder[]>([]);
   const tagInputRef = useRef<HTMLInputElement>(null);
   const tagComposingRef = useRef(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -191,7 +145,6 @@ export function TaskDetail() {
     setStepInputFocused(false);
     setStepMenu(null);
     setTagInput("");
-    setSavedCustomReminders([]);
   }, [selectedId]);
 
   useEffect(() => {
@@ -252,22 +205,6 @@ export function TaskDetail() {
   const steps = task.steps.filter((s) => !s.deletedAt).sort((a, b) => a.order - b.order);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt);
   const today = todayISO();
-  const tomorrow = tomorrowISO(today);
-  const manuallyInMyDay = task.myDay === today;
-  const inMyDay = isTaskInMyDay(
-    task,
-    today,
-    myDayOptionsFromSettings(db.settings),
-  );
-  const manuallyInTomorrow = task.myDay === tomorrow;
-  const inTomorrow = isTaskInTomorrow(
-    task,
-    tomorrow,
-    db.settings.showDueTodayInMyDay ?? true,
-  );
-  const reminderUpcoming = Boolean(
-    task.reminderAt && task.reminderAt > Date.now(),
-  );
   const stepEditing = stepInputFocused || stepTitle.length > 0;
 
   const setRecurrence = (rule: RecurrenceRule | undefined) => {
@@ -290,15 +227,6 @@ export function TaskDetail() {
       anchorDay: base.getDate(),
       anchorMonth: rule.freq === "yearly" ? base.getMonth() : undefined,
     };
-  };
-
-  const applyReminder = (d: Date) => {
-    const ts = d.getTime();
-    updateTask(task.id, {
-      reminders: [{ kind: "absolute", at: ts }],
-      reminderAt: ts,
-    });
-    setMenu(null);
   };
 
   const applyRepeat = (rule: RecurrenceRule) => {
@@ -348,82 +276,10 @@ export function TaskDetail() {
     updateTask(task.id, patch, { keepRecurrenceAnchor: true });
   };
 
-  const openPicker = (
-    which: "due" | "dueTime" | "reminder",
-  ) => {
-    setMenu(null);
-    setPicker(which);
-  };
-
-  const allDay = isTaskAllDay(task);
   const scheduleOverdue = !task.completed && isTaskOverdueOnDate(task, today);
-  const activeReminders = task.reminders ?? [];
-  const activeReminderKeys = new Set(activeReminders.map(reminderKey));
-  const presetReminders = allDay
-    ? ALL_DAY_REMINDER_PRESETS
-    : TIMED_REMINDER_PRESETS;
-  const presetReminderKeys = new Set(presetReminders.map(reminderKey));
-  const customReminders = (() => {
-    const map = new Map<string, TaskReminder>();
-    for (const r of savedCustomReminders) {
-      const k = reminderKey(r);
-      if (!presetReminderKeys.has(k)) map.set(k, r);
-    }
-    for (const r of activeReminders) {
-      const k = reminderKey(r);
-      if (!presetReminderKeys.has(k)) map.set(k, r);
-    }
-    return [...map.values()];
-  })();
-
-  const toggleCustomReminder = (rem: TaskReminder) => {
-    const key = reminderKey(rem);
-    setSavedCustomReminders((prev) =>
-      prev.some((r) => reminderKey(r) === key) ? prev : [...prev, rem],
-    );
-    togglePresetReminder(rem);
-  };
-
-  const deleteCustomReminder = (rem: TaskReminder) => {
-    const key = reminderKey(rem);
-    setSavedCustomReminders((prev) =>
-      prev.filter((r) => reminderKey(r) !== key),
-    );
-    if (activeReminderKeys.has(key)) {
-      togglePresetReminder(rem);
-    }
-  };
-
-  const applyDue = (d: Date) => {
-    const base = taskToScheduleFields(task);
-    updateTask(
-      task.id,
-      normalizeTaskSchedule({
-        ...base,
-        dueDate: dateToISO(d),
-        dueTime: undefined,
-        isAllDay: true,
-      }),
-    );
-    setMenu(null);
-  };
-
-  const togglePresetReminder = (rem: TaskReminder) => {
-    const key = reminderKey(rem);
-    const exists = activeReminders.some((r) => reminderKey(r) === key);
-    const nextList = exists
-      ? activeReminders.filter((r) => reminderKey(r) !== key)
-      : [...activeReminders, rem];
-    const base = taskToScheduleFields(task);
-    updateTask(
-      task.id,
-      normalizeTaskSchedule({
-        ...base,
-        reminders: nextList,
-      }),
-    );
-  };
-
+  const schedule = taskToScheduleFields(task);
+  const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
+  const hasReminder = Boolean(schedule.reminders?.length);
   const commitTags = (raw: string) => {
     const parts = raw
       .split(/[,，;；\s]+/)
@@ -596,176 +452,57 @@ export function TaskDetail() {
         <div className="detail-block">
           <div className="detail-row-wrap">
             <button
+              type="button"
               className="detail-row"
               onClick={() => {
-                setPicker(null);
-                setMenu(menu === "due" ? null : "due");
+                setMenu(null);
+                setPicker(picker === "schedule" ? null : "schedule");
               }}
             >
               <span
                 className={`row-icon ${
-                  task.dueDate
-                    ? scheduleOverdue
-                      ? "danger"
-                      : "accent"
-                    : ""
+                  scheduleOverdue ? "danger" : scheduleLabel || hasReminder ? "accent" : ""
                 }`}
               >
                 <CalendarIcon />
               </span>
-              <span
-                className={`row-value ${
-                  task.dueDate
-                    ? scheduleOverdue
-                      ? "danger"
-                      : "accent"
-                    : "muted"
-                }`}
-              >
-                {task.dueDate
-                  ? t("date.dueSuffix", {
-                      date: `${dayLabel(task.dueDate, locale)}${
-                        !allDay && task.dueTime ? ` ${task.dueTime}` : ""
-                      }`,
-                    })
-                  : t("date.addDueDate")}
+              <span className={`row-value ${scheduleLabel || hasReminder ? "stacked" : "muted"}`}>
+                {scheduleLabel || hasReminder ? (
+                  <>
+                    <span className={`row-main ${scheduleOverdue ? "danger" : "accent"}`}>
+                      {scheduleLabel
+                        ? t("date.dueSuffix", { date: scheduleLabel })
+                        : t("schedule.reminder")}
+                    </span>
+                    <span className="row-sub">
+                      {describeTaskReminders(schedule.reminders, locale)}
+                    </span>
+                  </>
+                ) : (
+                  t("schedule.add")
+                )}
               </span>
-              {task.dueDate ? (
+              {scheduleLabel || hasReminder ? (
                 <span
                   className="clear-btn"
                   role="button"
+                  aria-label={t("common.clear")}
                   onClick={(e) => {
                     e.stopPropagation();
-                    updateTask(
-                      task.id,
-                      clearTaskDueDate(taskToScheduleFields(task)),
-                    );
+                    updateTask(task.id, clearTaskSchedule());
+                    setPicker(null);
                   }}
                 >
                   <CloseIcon />
                 </span>
               ) : null}
             </button>
-            {menu === "due" ? (
-              <div
-                className="detail-menu"
-                ref={menuRef}
-                role="menu"
-                aria-label={t("date.dueDate")}
-              >
-                <button
-                  role="menuitem"
-                  onClick={() => applyDue(new Date())}
-                >
-                  <span className="menu-icon">
-                    <CalendarDaysIcon />
-                  </span>
-                  <span>{t("date.today")}</span>
-                  <span className="menu-value">
-                    {weekdayLabel(new Date(), locale)}
-                  </span>
-                </button>
-                <button
-                  role="menuitem"
-                  onClick={() => applyDue(tomorrowDate())}
-                >
-                  <span className="menu-icon">
-                    <CalendarArrowUpIcon />
-                  </span>
-                  <span>{t("date.tomorrow")}</span>
-                  <span className="menu-value">
-                    {weekdayLabel(tomorrowDate(), locale)}
-                  </span>
-                </button>
-                <button
-                  role="menuitem"
-                  onClick={() => applyDue(nextMondayDate())}
-                >
-                  <span className="menu-icon">
-                    <CalendarRangeIcon />
-                  </span>
-                  <span>{t("date.nextWeek")}</span>
-                  <span className="menu-value">{t("weekday.full.1")}</span>
-                </button>
-                <button role="menuitem" onClick={() => openPicker("due")}>
-                  <span className="menu-icon">
-                    <CalendarIcon />
-                  </span>
-                  <span>{t("date.pickDate")}</span>
-                </button>
-                <button
-                  role="menuitem"
-                  onClick={() => openPicker("dueTime")}
-                >
-                  <span className="menu-icon">
-                    <ClockIcon />
-                  </span>
-                  <span>{t("date.pickDateTime")}</span>
-                </button>
-                {task.dueDate && !allDay && task.dueTime ? (
-                  <>
-                    <div className="sep" />
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        const base = taskToScheduleFields(task);
-                        updateTask(
-                          task.id,
-                          normalizeTaskSchedule({
-                            ...base,
-                            dueTime: undefined,
-                            isAllDay: true,
-                          }),
-                        );
-                        setMenu(null);
-                      }}
-                    >
-                      <span className="menu-icon">
-                        <CloseIcon />
-                      </span>
-                      <span>{t("schedule.clearDueTime")}</span>
-                    </button>
-                  </>
-                ) : null}
-              </div>
-            ) : null}
-            {picker === "due" ? (
-              <DateTimePicker
-                initialDate={task.dueDate}
-                withTime={false}
+            {picker === "schedule" ? (
+              <SchedulePicker
+                value={schedule}
                 onCancel={() => setPicker(null)}
-                onSave={(date) => {
-                  const base = taskToScheduleFields(task);
-                  updateTask(
-                    task.id,
-                    normalizeTaskSchedule({
-                      ...base,
-                      dueDate: date,
-                      dueTime: undefined,
-                      isAllDay: true,
-                    }),
-                  );
-                  setPicker(null);
-                }}
-              />
-            ) : null}
-            {picker === "dueTime" ? (
-              <DateTimePicker
-                initialDate={task.dueDate}
-                initialTime={task.dueTime ?? "09:00"}
-                withTime
-                onCancel={() => setPicker(null)}
-                onSave={(date, time) => {
-                  const base = taskToScheduleFields(task);
-                  updateTask(
-                    task.id,
-                    normalizeTaskSchedule({
-                      ...base,
-                      dueDate: date,
-                      dueTime: time || "09:00",
-                      isAllDay: false,
-                    }),
-                  );
+                onSave={(next) => {
+                  updateTask(task.id, next);
                   setPicker(null);
                 }}
               />
@@ -848,268 +585,6 @@ export function TaskDetail() {
               </div>
             );
           })()}
-
-          <div className="detail-row-wrap">
-            <button
-              className="detail-row"
-              onClick={() => {
-                setPicker(null);
-                setMenu(menu === "reminder" ? null : "reminder");
-              }}
-            >
-              <span
-                className={`row-icon ${
-                  task.reminderAt || activeReminders.length > 0
-                    ? reminderUpcoming
-                      ? "accent"
-                      : "past"
-                    : ""
-                }`}
-              >
-                <BellIcon />
-              </span>
-              <span
-                className={`row-value ${
-                  task.reminderAt || activeReminders.length > 0
-                    ? "stacked"
-                    : "muted"
-                }`}
-              >
-                {activeReminders.length > 1 ? (
-                  <>
-                    <span
-                      className={`row-main ${
-                        reminderUpcoming ? "accent" : "past"
-                      }`}
-                    >
-                      {t("schedule.reminderCount", {
-                        count: activeReminders.length,
-                      })}
-                    </span>
-                    <span className="row-sub">
-                      {describeTaskReminder(activeReminders[0], locale)}
-                    </span>
-                  </>
-                ) : activeReminders.length === 1 &&
-                  activeReminders[0].kind !== "absolute" ? (
-                  <>
-                    <span
-                      className={`row-main ${
-                        reminderUpcoming ? "accent" : "past"
-                      }`}
-                    >
-                      {describeTaskReminder(activeReminders[0], locale)}
-                    </span>
-                    <span className="row-sub">
-                      {!allDay && task.dueTime
-                        ? t("schedule.reminderAnchorDue")
-                        : t("schedule.reminderAnchorDueDate")}
-                    </span>
-                  </>
-                ) : task.reminderAt ? (
-                  <>
-                    <span
-                      className={`row-main ${
-                        reminderUpcoming ? "accent" : "past"
-                      }`}
-                    >
-                      {t("date.remindAt", {
-                        time: clockLabel(task.reminderAt),
-                      })}
-                    </span>
-                    <span className="row-sub">
-                      {dayLabel(dateToISO(new Date(task.reminderAt)), locale)}
-                    </span>
-                  </>
-                ) : (
-                  t("date.remindMe")
-                )}
-              </span>
-              {task.reminderAt || activeReminders.length > 0 ? (
-                <span
-                  className="clear-btn"
-                  role="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    updateTask(task.id, {
-                      reminderAt: undefined,
-                      reminders: undefined,
-                    });
-                  }}
-                >
-                  <CloseIcon />
-                </span>
-              ) : null}
-            </button>
-            {menu === "reminder" ? (
-              <div
-                className="detail-menu"
-                ref={menuRef}
-                role="menu"
-                aria-label={t("date.reminder")}
-              >
-                {task.dueDate ? (
-                  <>
-                    {presetReminders.map((rem) => {
-                      const key = reminderKey(rem);
-                      const checked = activeReminderKeys.has(key);
-                      return (
-                        <button
-                          key={key}
-                          role="menuitemcheckbox"
-                          aria-checked={checked}
-                          className={checked ? "checked" : undefined}
-                          onClick={() => togglePresetReminder(rem)}
-                        >
-                          <span className="menu-icon">
-                            {checked ? <CheckIcon /> : <BellIcon />}
-                          </span>
-                          <span>{describeTaskReminder(rem, locale)}</span>
-                        </button>
-                      );
-                    })}
-                    {customReminders.length > 0 ? (
-                      <>
-                        <div className="sep" />
-                        {customReminders.map((rem) => {
-                          const key = reminderKey(rem);
-                          const checked = activeReminderKeys.has(key);
-                          return (
-                            <button
-                              key={key}
-                              role="menuitemcheckbox"
-                              aria-checked={checked}
-                              className={checked ? "checked" : undefined}
-                              onClick={() => toggleCustomReminder(rem)}
-                            >
-                              <span className="menu-icon">
-                                {checked ? <CheckIcon /> : <BellIcon />}
-                              </span>
-                              <span>{describeTaskReminder(rem, locale)}</span>
-                              <span
-                                className="menu-value menu-remove-icon"
-                                role="button"
-                                aria-label={t("common.delete")}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  deleteCustomReminder(rem);
-                                }}
-                              >
-                                <CloseIcon size={14} />
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </>
-                    ) : null}
-                    <div className="sep" />
-                    <button
-                      role="menuitem"
-                      onClick={() => openPicker("reminder")}
-                    >
-                      <span className="menu-icon">
-                        <CalendarIcon />
-                      </span>
-                      <span>{t("date.pickDateTime")}</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        const d = new Date();
-                        d.setHours(19, 0, 0, 0);
-                        applyReminder(d);
-                      }}
-                    >
-                      <span className="menu-icon">
-                        <ClockIcon />
-                      </span>
-                      <span>{t("date.laterToday")}</span>
-                      <span className="menu-value">{timeLabel(19)}</span>
-                    </button>
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        const d = tomorrowDate();
-                        d.setHours(9, 0, 0, 0);
-                        applyReminder(d);
-                      }}
-                    >
-                      <span className="menu-icon">
-                        <ArrowRightIcon />
-                      </span>
-                      <span>{t("date.tomorrow")}</span>
-                      <span className="menu-value">
-                        {weekdayLabel(tomorrowDate(), locale)}, {timeLabel(9)}
-                      </span>
-                    </button>
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        const d = nextMondayDate();
-                        d.setHours(9, 0, 0, 0);
-                        applyReminder(d);
-                      }}
-                    >
-                      <span className="menu-icon">
-                        <ChevronsRightIcon />
-                      </span>
-                      <span>{t("date.nextWeek")}</span>
-                      <span className="menu-value">
-                        {t("weekday.full.1")}, {timeLabel(9)}
-                      </span>
-                    </button>
-                    <button
-                      role="menuitem"
-                      onClick={() => openPicker("reminder")}
-                    >
-                      <span className="menu-icon">
-                        <CalendarIcon />
-                      </span>
-                      <span>{t("date.pickDateTime")}</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            ) : null}
-            {picker === "reminder" ? (
-              <DateTimePicker
-                initialDate={
-                  task.reminderAt
-                    ? dateToISO(new Date(task.reminderAt))
-                    : task.dueDate
-                }
-                initialTime={
-                  task.reminderAt ? clockLabel(task.reminderAt) : "09:00"
-                }
-                onCancel={() => setPicker(null)}
-                onSave={(date, time) => {
-                  const at = new Date(`${date}T${time}:00`).getTime();
-                  if (task.dueDate) {
-                    const base = taskToScheduleFields(task);
-                    updateTask(
-                      task.id,
-                      normalizeTaskSchedule({
-                        ...base,
-                        reminders: [
-                          ...activeReminders,
-                          { kind: "absolute", at },
-                        ],
-                      }),
-                    );
-                  } else {
-                    updateTask(task.id, {
-                      reminders: [{ kind: "absolute", at }],
-                      reminderAt: at,
-                    });
-                  }
-                  setPicker(null);
-                }}
-              />
-            ) : null}
-          </div>
 
           <div className="detail-row-wrap">
             <button

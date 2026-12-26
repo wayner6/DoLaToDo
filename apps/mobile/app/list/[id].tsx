@@ -71,10 +71,12 @@ import {
   type SmartViewId,
   type Task,
   type View as TodoView,
+  clearTaskSchedule,
+  taskToScheduleFields,
 } from "@dolatodo/core";
 import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { CalendarPanel } from "../../src/components/CalendarPanel";
-import { DatePickerSheet } from "../../src/components/DatePickerSheet";
+import { SchedulePickerSheet } from "../../src/components/SchedulePickerSheet";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
 import {
   EmptyStateView,
@@ -1487,21 +1489,19 @@ export default function TaskListScreen() {
         }
         onPickDueDate={(target) => setDueEditTask(target)}
         onClearDueDate={(target) =>
-          updateTask(target.id, { dueDate: undefined, dueTime: undefined })
+          updateTask(target.id, clearTaskSchedule())
         }
         onMoveToList={(target) => setMoveTarget(target)}
         onDuplicate={(target) => duplicateTask(target.id)}
         onDelete={handleDelete}
       />
-      <DatePickerSheet
+      <SchedulePickerSheet
         visible={Boolean(dueEditTask)}
-        value={dueEditTask?.dueDate}
-        timeValue={dueEditTask?.dueTime}
+        value={dueEditTask ? taskToScheduleFields(dueEditTask) : {}}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueEditTask(null)}
-        onConfirm={(dueDate, dueTime) => {
-          if (!dueEditTask) return;
-          updateTask(dueEditTask.id, { dueDate, dueTime });
+        onConfirm={(next) => {
+          if (dueEditTask) updateTask(dueEditTask.id, next);
         }}
       />
       {isMyDay || isTomorrow ? (

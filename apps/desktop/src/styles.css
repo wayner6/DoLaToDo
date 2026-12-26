@@ -8059,6 +8059,31 @@ html[data-window="widget"] #root {
   color: var(--accent);
 }
 
+.schedule-picker-time {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.schedule-picker-clear {
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 5px;
+  color: var(--text-tertiary);
+}
+
+.schedule-picker-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.schedule-reminder-menu {
+  left: auto;
+  min-width: 172px;
+  max-height: 264px;
+}
+
 .date-picker-btn.primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;

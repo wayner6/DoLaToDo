@@ -19,7 +19,6 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  Bell,
   Calendar,
   Camera,
   Check,
@@ -45,11 +44,11 @@ import {
   activeTasks,
   addDaysISO,
   buildTaskTimeblock,
-  clearTaskDueDate,
+  clearTaskSchedule,
   dateToISO,
   daysBetweenISO,
   describeRecurrence,
-  describeTaskReminder,
+  describeTaskReminders,
   displayListName,
   dueDateLabel,
   formatShortMonthDayWeekday,
@@ -64,9 +63,7 @@ import {
   listById,
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
-  normalizeTaskSchedule,
   primaryReminderAt,
-  reminderLabel,
   taskById,
   taskToScheduleFields,
   taskPriority,
@@ -89,11 +86,6 @@ import { DraggableStepList } from "../../src/components/DraggableStepList";
 import { MarkdownView } from "../../src/components/MarkdownView";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { NotesSheetModal } from "../../src/components/NotesSheetModal";
-import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
-import {
-  ensureNotificationPermissionWithAlert,
-  syncNotificationsAndBadgeNow,
-} from "../../src/notifications/scheduler";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
@@ -131,7 +123,6 @@ export default function TaskDetailScreen() {
   const [tbDate, setTbDate] = useState("");
   const [tbStartMin, setTbStartMin] = useState(9 * 60);
   const [tbDuration, setTbDuration] = useState(60);
-  const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
   const [repeatSheetOpen, setRepeatSheetOpen] = useState(false);
   const [moveSheetOpen, setMoveSheetOpen] = useState(false);
   const [notesSheetOpen, setNotesSheetOpen] = useState(false);
@@ -206,10 +197,11 @@ export default function TaskDetailScreen() {
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
   const scheduleColor = overdue
     ? palette.danger
-    : scheduleSummary
+    : scheduleSummary || task.reminderAt
       ? palette.accent
       : palette.textSecondary;
-  const activeReminders = task.reminders ?? [];
+  const schedule = taskToScheduleFields(task);
+  const hasSchedule = Boolean(scheduleSummary || schedule.reminders?.length);
   const activeSteps = task.steps
     .filter((s) => !s.deletedAt)
     .sort((a, b) => a.order - b.order);
@@ -587,7 +579,7 @@ export default function TaskDetailScreen() {
           />
         </View>
 
-        {/* 截止日期 */}
+        {/* 日期、时间和提醒 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
           onPress={() => {
@@ -604,15 +596,19 @@ export default function TaskDetailScreen() {
           >
             {scheduleSummary
               ? t("date.dueSuffix", { date: scheduleSummary })
-              : t("schedule.add")}
+              : hasSchedule
+                ? t("schedule.reminder")
+                : t("schedule.add")}
           </Text>
-          {scheduleSummary ? (
+          {hasSchedule ? (
+            <Text style={{ color: palette.textSecondary, fontSize: 13.5 }}>
+              {describeTaskReminders(schedule.reminders, locale)}
+            </Text>
+          ) : null}
+          {hasSchedule ? (
             <Pressable
               onPress={() =>
-                updateTask(
-                  task.id,
-                  clearTaskDueDate(taskToScheduleFields(task)),
-                )
+                updateTask(task.id, clearTaskSchedule())
               }
               hitSlop={10}
             >
@@ -671,41 +667,6 @@ export default function TaskDetailScreen() {
             </Pressable>
           );
         })()}
-
-        {/* 提醒：始终打开独立的提醒面板（有日期时支持预设多选 + 自定义日期时间钻取） */}
-        <Pressable
-          style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setReminderSheetOpen(true)}
-        >
-          <Bell
-            size={20}
-            color={task.reminderAt || activeReminders.length > 0 ? palette.accent : palette.textSecondary}
-          />
-          <Text
-            style={[
-              styles.attrText,
-              { color: task.reminderAt || activeReminders.length > 0 ? palette.accent : palette.textSecondary },
-            ]}
-          >
-            {activeReminders.length > 1
-              ? t("schedule.reminderCount", { count: activeReminders.length })
-              : activeReminders.length === 1 && activeReminders[0].kind !== "absolute"
-                ? describeTaskReminder(activeReminders[0], locale)
-                : task.reminderAt
-                  ? reminderLabel(task.reminderAt, locale)
-                  : t("date.remindMe")}
-          </Text>
-          {task.reminderAt || activeReminders.length > 0 ? (
-            <Pressable
-              onPress={() =>
-                updateTask(task.id, { reminderAt: undefined, reminders: undefined })
-              }
-              hitSlop={10}
-            >
-              <X size={17} color={palette.textMuted} />
-            </Pressable>
-          ) : null}
-        </Pressable>
 
         {/* 重复 */}
         <Pressable
@@ -1274,56 +1235,10 @@ export default function TaskDetailScreen() {
 
       <SchedulePickerSheet
         visible={dueSheetOpen}
-        value={taskToScheduleFields(task)}
+        value={schedule}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueSheetOpen(false)}
-        onConfirm={(next) => {
-          updateTask(task.id, next);
-          if (next.reminderAt && db.settings.reminderEnabled) {
-            void ensureNotificationPermissionWithAlert(t).then((st) => {
-              if (st === "granted") {
-                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
-              }
-            });
-          }
-        }}
-      />
-      <ReminderPickerSheet
-        visible={reminderSheetOpen}
-        value={task.reminderAt}
-        schedule={taskToScheduleFields(task)}
-        weekStartsOn={db.settings.weekStartsOn}
-        onClose={() => setReminderSheetOpen(false)}
-        onConfirmReminders={(reminders) => {
-          // 传空数组表示清空；传 undefined 会保留原来的提醒时间
-          const next = normalizeTaskSchedule({ ...taskToScheduleFields(task), reminders });
-          updateTask(task.id, {
-            reminders: next.reminders,
-            reminderAt: next.reminderAt,
-          });
-          if (next.reminderAt && db.settings.reminderEnabled) {
-            void ensureNotificationPermissionWithAlert(t).then((st) => {
-              if (st === "granted") {
-                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
-              }
-            });
-          }
-        }}
-        onConfirm={(reminderAt) => {
-          updateTask(task.id, {
-            reminderAt,
-            reminders: reminderAt
-              ? [{ kind: "absolute", at: reminderAt }]
-              : undefined,
-          });
-          if (reminderAt && db.settings.reminderEnabled) {
-            void ensureNotificationPermissionWithAlert(t).then((st) => {
-              if (st === "granted") {
-                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
-              }
-            });
-          }
-        }}
+        onConfirm={(next) => updateTask(task.id, next)}
       />
       <RepeatPickerSheet
         visible={repeatSheetOpen}

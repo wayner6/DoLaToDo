@@ -4,6 +4,7 @@ import {
   DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
+  clearTaskSchedule,
   displayListName,
   hasTaskTimeblock,
   type Task,
@@ -198,7 +199,7 @@ export function TaskContextMenu({
         onClick={() => {
           updateTask(
             task.id,
-            { dueDate: today, dueTime: undefined },
+            { dueDate: today },
             { keepRecurrenceAnchor: true },
           );
           onClose();
@@ -213,7 +214,7 @@ export function TaskContextMenu({
         onClick={() => {
           updateTask(
             task.id,
-            { dueDate: tomorrow, dueTime: undefined },
+            { dueDate: tomorrow },
             { keepRecurrenceAnchor: true },
           );
           onClose();
@@ -231,14 +232,14 @@ export function TaskContextMenu({
         }}
       >
         <CalendarDaysIcon size={18} strokeWidth={1.4} />
-        <span>{t("date.pickDate")}</span>
+        <span>{t("schedule.title")}</span>
       </button>
 
       {task.dueDate ? (
         <button
           role="menuitem"
           onClick={() => {
-            updateTask(task.id, { dueDate: undefined, dueTime: undefined });
+            updateTask(task.id, clearTaskSchedule());
             onClose();
           }}
         >

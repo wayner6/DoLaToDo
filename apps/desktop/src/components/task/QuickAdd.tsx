@@ -5,12 +5,14 @@ import { useStore } from "../../store/useStore";
 import {
   activeLists,
   displayListName,
-  dueDateLabel,
+  formatTaskScheduleLabel,
+  newTaskSchedule,
   todayISO,
   type TaskPriority,
+  type TaskScheduleFields,
 } from "@dolatodo/core";
-import { DateTimePicker } from "../ui/DateTimePicker";
 import { GlassSelect } from "../ui/GlassSelect";
+import { SchedulePicker } from "../ui/SchedulePicker";
 import { StarRating } from "../ui/StarRating";
 import {
   BellIcon,
@@ -18,8 +20,6 @@ import {
   CloseSmallIcon,
   PlusIcon,
 } from "../ui/icons";
-
-type QuickPickerKind = "due" | "reminder" | null;
 
 export function QuickAdd({
   listId,
@@ -44,14 +44,12 @@ export function QuickAdd({
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState(false);
   const [pickedListId, setPickedListId] = useState<string | undefined>(undefined);
-  const [pickedDueDate, setPickedDueDate] = useState<string>("");
-  const [pickedDueTime, setPickedDueTime] = useState<string>("");
-  const [pickedReminderDate, setPickedReminderDate] = useState<string>("");
-  const [pickedReminderTime, setPickedReminderTime] = useState<string>("09:00");
+  const initialDueDate = defaultDueDate ?? (dueToday ? todayISO() : undefined);
+  const [schedule, setSchedule] = useState<TaskScheduleFields>({});
   const [pickedPriority, setPickedPriority] = useState<TaskPriority>(
     important ? 3 : 0,
   );
-  const [openPicker, setOpenPicker] = useState<QuickPickerKind>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [popoverPos, setPopoverPos] = useState<{
     top?: number;
     bottom?: number;
@@ -61,21 +59,17 @@ export function QuickAdd({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
-  const dueBtnRef = useRef<HTMLButtonElement>(null);
-  const reminderBtnRef = useRef<HTMLButtonElement>(null);
+  const scheduleBtnRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const lists = useMemo(() => activeLists(db), [db]);
 
   useEffect(() => {
     setPickedListId(undefined);
-    setPickedDueDate(defaultDueDate ?? (dueToday ? todayISO() : ""));
-    setPickedDueTime("");
-    setPickedReminderDate("");
-    setPickedReminderTime("09:00");
+    setSchedule(newTaskSchedule(initialDueDate));
     setPickedPriority(important ? 3 : 0);
-    setOpenPicker(null);
-  }, [listId, defaultDueDate, dueToday, important]);
+    setPickerOpen(false);
+  }, [listId, initialDueDate, important]);
 
   useEffect(() => {
     if (nonce > 0) setEditing(true);
@@ -95,15 +89,14 @@ export function QuickAdd({
   }, [value, editing]);
 
   useLayoutEffect(() => {
-    if (!openPicker) {
+    if (!pickerOpen) {
       setPopoverPos(null);
       return;
     }
-    const anchor =
-      openPicker === "due" ? dueBtnRef.current : reminderBtnRef.current;
+    const anchor = scheduleBtnRef.current;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const estHeight = 400;
+    const estHeight = 490;
     const estWidth = 286;
     const spaceAbove = rect.top - 12;
     const spaceBelow = window.innerHeight - rect.bottom - 12;
@@ -118,25 +111,24 @@ export function QuickAdd({
       left,
       openUp,
     });
-  }, [openPicker]);
+  }, [pickerOpen]);
 
   useEffect(() => {
-    if (!openPicker) return;
+    if (!pickerOpen) return;
     const onPointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
         popoverRef.current?.contains(target) ||
-        dueBtnRef.current?.contains(target) ||
-        reminderBtnRef.current?.contains(target)
+        scheduleBtnRef.current?.contains(target)
       ) {
         return;
       }
-      setOpenPicker(null);
+      setPickerOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        setOpenPicker(null);
+        setPickerOpen(false);
       }
     };
     window.addEventListener("mousedown", onPointerDown, true);
@@ -145,42 +137,36 @@ export function QuickAdd({
       window.removeEventListener("mousedown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [openPicker]);
+  }, [pickerOpen]);
 
   const effectiveListId = pickedListId ?? listId;
 
   const resetDraft = () => {
     setValue("");
-    setPickedDueDate(defaultDueDate ?? (dueToday ? todayISO() : ""));
-    setPickedDueTime("");
-    setPickedReminderDate("");
-    setPickedReminderTime("09:00");
+    setSchedule(newTaskSchedule(initialDueDate));
     setPickedPriority(important ? 3 : 0);
-    setOpenPicker(null);
+    setPickerOpen(false);
   };
 
   const submit = () => {
     if (!effectiveListId || !value.trim()) return;
-    const date = pickedDueDate || undefined;
-    const time = pickedDueTime || undefined;
-    const reminderAt = pickedReminderDate
-      ? Date.parse(`${pickedReminderDate}T${pickedReminderTime || "09:00"}`) ||
-        undefined
-      : undefined;
     const id = addTask({
       listId: effectiveListId,
       title: value,
       myDay,
       importance: pickedPriority > 0 ? "high" : "normal",
       priority: pickedPriority,
-      dueDate: date,
-      dueTime: time,
-      reminderAt,
+      ...schedule,
     });
     if (id) {
       resetDraft();
       ref.current?.focus();
     }
+  };
+
+  const closePicker = () => {
+    setPickerOpen(false);
+    requestAnimationFrame(() => ref.current?.focus());
   };
 
   const cancel = () => {
@@ -193,21 +179,14 @@ export function QuickAdd({
     ? (placeholder ?? t("task.addPlaceholder"))
     : t("quickAdd.noList");
 
-  const dueDisplay = pickedDueDate
-    ? pickedDueTime
-      ? `${dueDateLabel(pickedDueDate, locale)} ${pickedDueTime}`
-      : dueDateLabel(pickedDueDate, locale)
-    : t("date.dueDate");
-  const reminderDisplay = pickedReminderDate
-    ? `${dueDateLabel(pickedReminderDate, locale)} ${pickedReminderTime}`
-    : t("date.remindMe");
+  const scheduleLabel = formatTaskScheduleLabel(schedule, locale);
 
   return (
     <div
       ref={containerRef}
       className={`quick-add ${editing ? "editing" : ""}`}
       onBlur={(e) => {
-        if (openPicker) return;
+        if (pickerOpen) return;
         const next = e.relatedTarget as Node | null;
         if (
           next &&
@@ -218,7 +197,7 @@ export function QuickAdd({
         ) {
           return;
         }
-        if (!value.trim() && !pickedDueDate && !pickedReminderDate) {
+        if (!value.trim() && !schedule.dueDate) {
           setEditing(false);
         }
       }}
@@ -264,57 +243,25 @@ export function QuickAdd({
               />
             </div>
 
-            {/* 截止日期（点击展开日历面板） */}
+            {/* 日期、时间和提醒 */}
             <button
-              ref={dueBtnRef}
+              ref={scheduleBtnRef}
               type="button"
-              className={`quick-add-chip ${pickedDueDate || openPicker === "due" ? "active" : ""}`}
-              onClick={() =>
-                setOpenPicker((prev) => (prev === "due" ? null : "due"))
-              }
+              className={`quick-add-chip ${scheduleLabel || pickerOpen ? "active" : ""}`}
+              onClick={() => setPickerOpen((open) => !open)}
             >
               <CalendarIcon size={14} strokeWidth={1.7} />
-              <span>{dueDisplay}</span>
-              {pickedDueDate ? (
+              <span>{scheduleLabel || t("schedule.time")}</span>
+              {schedule.reminderAt ? <BellIcon size={13} strokeWidth={1.7} /> : null}
+              {scheduleLabel ? (
                 <span
                   role="button"
                   tabIndex={0}
                   className="quick-add-clear"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setPickedDueDate("");
-                    setPickedDueTime("");
-                    if (openPicker === "due") setOpenPicker(null);
-                  }}
-                  aria-label={t("common.clear")}
-                >
-                  <CloseSmallIcon size={12} />
-                </span>
-              ) : null}
-            </button>
-
-            {/* 提醒时间（点击展开日期+时间面板） */}
-            <button
-              ref={reminderBtnRef}
-              type="button"
-              className={`quick-add-chip ${pickedReminderDate || openPicker === "reminder" ? "active" : ""}`}
-              onClick={() =>
-                setOpenPicker((prev) =>
-                  prev === "reminder" ? null : "reminder",
-                )
-              }
-            >
-              <BellIcon size={14} strokeWidth={1.7} />
-              <span>{reminderDisplay}</span>
-              {pickedReminderDate ? (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  className="quick-add-clear"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPickedReminderDate("");
-                    if (openPicker === "reminder") setOpenPicker(null);
+                    setSchedule({});
+                    setPickerOpen(false);
                   }}
                   aria-label={t("common.clear")}
                 >
@@ -365,7 +312,7 @@ export function QuickAdd({
         </>
       )}
 
-      {openPicker && popoverPos
+      {pickerOpen && popoverPos
         ? createPortal(
             <div
               ref={popoverRef}
@@ -376,32 +323,12 @@ export function QuickAdd({
                 left: popoverPos.left,
               }}
             >
-              <DateTimePicker
-                initialDate={
-                  openPicker === "due"
-                    ? pickedDueDate || undefined
-                    : pickedReminderDate || undefined
-                }
-                initialTime={
-                  openPicker === "due"
-                    ? pickedDueTime || "18:00"
-                    : pickedReminderTime
-                }
-                withTime
-                onCancel={() => {
-                  setOpenPicker(null);
-                  requestAnimationFrame(() => ref.current?.focus());
-                }}
-                onSave={(date, time) => {
-                  if (openPicker === "due") {
-                    setPickedDueDate(date);
-                    setPickedDueTime(time || "");
-                  } else {
-                    setPickedReminderDate(date);
-                    setPickedReminderTime(time || "09:00");
-                  }
-                  setOpenPicker(null);
-                  requestAnimationFrame(() => ref.current?.focus());
+              <SchedulePicker
+                value={schedule}
+                onCancel={closePicker}
+                onSave={(next) => {
+                  setSchedule(next);
+                  closePicker();
                 }}
               />
             </div>,

@@ -53,7 +53,6 @@ import {
   sanitizeTaskTimeblock,
   taskCalendarDate,
   taskCalendarRange,
-  taskToScheduleFields,
   timeblockDurationMinutes,
   todayISO,
   tomorrowISO,
@@ -61,6 +60,7 @@ import {
   type MessageKey,
   type Task,
   type TaskPriority,
+  taskToScheduleFields,
 } from "@dolatodo/core";
 import {
   completedTasksForView,
@@ -94,7 +94,7 @@ import { SearchResults } from "./SearchResults";
 import { SectionHeader } from "./SectionHeader";
 import { TaskRow } from "../task/TaskRow";
 import { TaskContextMenu } from "../task/TaskContextMenu";
-import { DateTimePicker } from "../ui/DateTimePicker";
+import { SchedulePicker } from "../ui/SchedulePicker";
 import { SuggestionPanel } from "./SuggestionPanel";
 import { ViewMenu } from "./ViewMenu";
 import {
@@ -1464,22 +1464,19 @@ export function MainPane({
       if (!target) return null;
       const left = Math.max(
         8,
-        Math.min(datePickerTarget.x, window.innerWidth - 300),
+        Math.min(datePickerTarget.x, window.innerWidth - 340),
       );
       const top = Math.max(
         8,
-        Math.min(datePickerTarget.y, window.innerHeight - 360),
+        Math.min(datePickerTarget.y, window.innerHeight - 530),
       );
       return createPortal(
         <div className="date-picker-portal" style={{ left, top }}>
-          <DateTimePicker
-            initialDate={
-              target.dueDate
-            }
-            withTime={false}
+          <SchedulePicker
+            value={taskToScheduleFields(target)}
             onCancel={() => setDatePickerTarget(null)}
-            onSave={(date) => {
-              updateTask(target.id, { dueDate: date, dueTime: undefined });
+            onSave={(next) => {
+              updateTask(target.id, next);
               setDatePickerTarget(null);
             }}
           />

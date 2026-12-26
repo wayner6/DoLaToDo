@@ -31,23 +31,19 @@ import {
 import {
   DEFAULT_LIST_ID,
   describeRecurrence,
-  dueDateLabel,
-  formatTimestamp,
+  formatTaskScheduleLabel,
+  newTaskSchedule,
   todayISO,
   tomorrowISO,
   type RecurrenceRule,
+  type TaskScheduleFields,
   type View as TodoView,
 } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
-import {
-  ensureNotificationPermissionWithAlert,
-  syncNotificationsAndBadgeNow,
-} from "../notifications/scheduler";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette } from "../theme/colors";
-import { DatePickerSheet } from "./DatePickerSheet";
-import { ReminderPickerSheet } from "./ReminderPickerSheet";
 import { RepeatPickerSheet } from "./RepeatPickerSheet";
+import { SchedulePickerSheet } from "./SchedulePickerSheet";
 
 export interface QuickAddBarHandle {
   close: () => void;
@@ -87,7 +83,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
     const addTask = useMobileStore((s) => s.addTask);
     const updateTask = useMobileStore((s) => s.updateTask);
     const weekStartsOn = useMobileStore((s) => s.db.settings.weekStartsOn);
-    const reminderEnabled = useMobileStore((s) => s.db.settings.reminderEnabled);
 
     const quickInputRef = useRef<ComponentRef<typeof TextInput>>(null);
     const quickOpenRef = useRef(open);
@@ -99,24 +94,13 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
     const [quickTitle, setQuickTitle] = useState("");
     const [quickMyDay, setQuickMyDay] = useState(false);
     const [quickImportant, setQuickImportant] = useState(false);
-    const [quickDueDate, setQuickDueDate] = useState<string | undefined>(
-      undefined,
-    );
-    const [quickDueTime, setQuickDueTime] = useState<string | undefined>(
-      undefined,
-    );
-    const [quickReminderAt, setQuickReminderAt] = useState<number | undefined>(
-      undefined,
-    );
+    const [quickSchedule, setQuickSchedule] = useState<TaskScheduleFields>({});
     const [quickRecurrence, setQuickRecurrence] = useState<
       RecurrenceRule | undefined
     >(undefined);
-    const [quickDuePickerOpen, setQuickDuePickerOpen] = useState(false);
-    const [quickReminderPickerOpen, setQuickReminderPickerOpen] =
-      useState(false);
+    const [schedulePickerOpen, setSchedulePickerOpen] = useState(false);
     const [quickRepeatPickerOpen, setQuickRepeatPickerOpen] = useState(false);
-    const anyPickerOpen =
-      quickDuePickerOpen || quickReminderPickerOpen || quickRepeatPickerOpen;
+    const anyPickerOpen = schedulePickerOpen || quickRepeatPickerOpen;
 
     useEffect(() => {
       quickOpenRef.current = open;
@@ -146,14 +130,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
     useEffect(() => {
       setQuickMyDay(view.type === "smart" && view.id === "myday");
       setQuickImportant(view.type === "smart" && view.id === "important");
-      setQuickDueDate(
-        defaultDueDate ??
-          (view.type === "smart" && view.id === "planned"
-            ? todayISO()
-            : undefined),
-      );
-      setQuickDueTime(defaultDueTime);
-      setQuickReminderAt(undefined);
+      setQuickSchedule(newTaskSchedule(defaultDueDate, defaultDueTime));
       setQuickRecurrence(undefined);
     }, [view, defaultDueDate, defaultDueTime]);
 
@@ -236,7 +213,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       if (!trimmed) return;
       const targetListId = view.type === "list" ? view.id : DEFAULT_LIST_ID;
       const todoDueDate =
-        quickDueDate ?? (quickRecurrence ? todayISO() : undefined);
+        quickSchedule.dueDate ?? (quickRecurrence ? todayISO() : undefined);
       const normalizedRecurrence = quickRecurrence
           ? {
               ...quickRecurrence,
@@ -268,27 +245,16 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               : tomorrowISO()
             : quickMyDay,
         importance: quickImportant ? "high" : "normal",
+        ...quickSchedule,
         dueDate: todoDueDate,
-        dueTime: quickDueTime,
-        reminderAt: quickReminderAt,
-        reminders: quickReminderAt
-          ? [{ kind: "absolute", at: quickReminderAt }]
-          : undefined,
         recurrence: normalizedRecurrence,
       });
       setQuickTitle("");
-      setQuickDueTime(undefined);
-      setQuickReminderAt(undefined);
       setQuickRecurrence(undefined);
-      if (
-        !defaultDueDate &&
-        !(view.type === "smart" && view.id === "planned")
-      ) {
-        setQuickDueDate(undefined);
-      } else if (defaultDueDate) {
-        setQuickDueDate(defaultDueDate);
-      }
+      setQuickSchedule(newTaskSchedule(defaultDueDate));
     };
+
+    const scheduleLabel = formatTaskScheduleLabel(quickSchedule, locale);
 
     if (view.type === "smart" && view.id === "completed") {
       return null;
@@ -376,65 +342,32 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               <Pressable
                 style={[
                   styles.toolBtn,
-                  Boolean(quickReminderAt) && {
+                  Boolean(scheduleLabel) && {
                     backgroundColor: palette.bgGrouped,
                     paddingHorizontal: 10,
                   },
                 ]}
                 onPress={() =>
-                  openQuickPicker(() => setQuickReminderPickerOpen(true))
+                  openQuickPicker(() => setSchedulePickerOpen(true))
                 }
-                accessibilityLabel={t("task.setReminderAria")}
-              >
-                <Bell
-                  size={22}
-                  color={quickReminderAt ? accentColor : palette.textSecondary}
-                />
-                {quickReminderAt ? (
-                  <>
-                    <Text style={[styles.toolChipText, { color: accentColor }]}>
-                      {formatTimestamp(quickReminderAt)}
-                    </Text>
-                    <Pressable
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        setQuickReminderAt(undefined);
-                      }}
-                      hitSlop={6}
-                    >
-                      <X size={13} color={palette.textMuted} />
-                    </Pressable>
-                  </>
-                ) : null}
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.toolBtn,
-                  Boolean(quickDueDate) && {
-                    backgroundColor: palette.bgGrouped,
-                    paddingHorizontal: 10,
-                  },
-                ]}
-                onPress={() =>
-                  openQuickPicker(() => setQuickDuePickerOpen(true))
-                }
-                accessibilityLabel={t("task.setDueDateAria")}
+                accessibilityLabel={t("schedule.add")}
               >
                 <Calendar
                   size={22}
-                  color={quickDueDate ? accentColor : palette.textSecondary}
+                  color={scheduleLabel ? accentColor : palette.textSecondary}
                 />
-                {quickDueDate ? (
+                {scheduleLabel ? (
                   <>
                     <Text style={[styles.toolChipText, { color: accentColor }]}>
-                      {dueDateLabel(quickDueDate, locale)}
+                      {scheduleLabel}
                     </Text>
+                    {quickSchedule.reminderAt ? (
+                      <Bell size={14} color={accentColor} />
+                    ) : null}
                     <Pressable
                       onPress={(e) => {
                         e.stopPropagation();
-                        setQuickDueDate(undefined);
-                        setQuickDueTime(undefined);
+                        setQuickSchedule({});
                       }}
                       hitSlop={6}
                     >
@@ -540,38 +473,14 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
           </View>
         )}
 
-        <DatePickerSheet
-          visible={quickDuePickerOpen}
-          value={quickDueDate}
-          timeValue={quickDueTime}
+        <SchedulePickerSheet
+          visible={schedulePickerOpen}
+          value={quickSchedule}
           weekStartsOn={weekStartsOn}
           onClose={() =>
-            closeQuickPickerAndRefocus(() => setQuickDuePickerOpen(false))
+            closeQuickPickerAndRefocus(() => setSchedulePickerOpen(false))
           }
-          onConfirm={(d, time) => {
-            setQuickDueDate(d);
-            setQuickDueTime(time);
-          }}
-        />
-        <ReminderPickerSheet
-          visible={quickReminderPickerOpen}
-          value={quickReminderAt}
-          weekStartsOn={weekStartsOn}
-          onClose={() =>
-            closeQuickPickerAndRefocus(() => setQuickReminderPickerOpen(false))
-          }
-          onConfirm={(ts) => {
-            setQuickReminderAt(ts);
-            if (ts && reminderEnabled) {
-              void ensureNotificationPermissionWithAlert(t).then((st) => {
-                if (st === "granted") {
-                  void syncNotificationsAndBadgeNow(
-                    useMobileStore.getState().db,
-                  );
-                }
-              });
-            }
-          }}
+          onConfirm={setQuickSchedule}
         />
         <RepeatPickerSheet
           visible={quickRepeatPickerOpen}

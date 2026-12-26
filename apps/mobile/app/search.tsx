@@ -21,8 +21,10 @@ import {
   todayISO,
   tomorrowISO,
   type Task,
+  clearTaskSchedule,
+  taskToScheduleFields,
 } from "@dolatodo/core";
-import { DatePickerSheet } from "../src/components/DatePickerSheet";
+import { SchedulePickerSheet } from "../src/components/SchedulePickerSheet";
 import { GlassCanvas } from "../src/components/GlassCanvas";
 import { MoveToListSheet } from "../src/components/MoveToListSheet";
 import { SwipeableTaskCard } from "../src/components/SwipeableTaskCard";
@@ -217,21 +219,19 @@ export default function SearchScreen() {
         }
         onPickDueDate={(t) => setDueEditTask(t)}
         onClearDueDate={(t) =>
-          updateTask(t.id, { dueDate: undefined, dueTime: undefined })
+          updateTask(t.id, clearTaskSchedule())
         }
         onMoveToList={(t) => setMoveTarget(t)}
         onDuplicate={(t) => duplicateTask(t.id)}
         onDelete={handleDelete}
       />
-      <DatePickerSheet
+      <SchedulePickerSheet
         visible={Boolean(dueEditTask)}
-        value={dueEditTask?.dueDate}
-        timeValue={dueEditTask?.dueTime}
+        value={dueEditTask ? taskToScheduleFields(dueEditTask) : {}}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueEditTask(null)}
-        onConfirm={(dueDate, dueTime) => {
-          if (!dueEditTask) return;
-          updateTask(dueEditTask.id, { dueDate, dueTime });
+        onConfirm={(next) => {
+          if (dueEditTask) updateTask(dueEditTask.id, next);
         }}
       />
     </GlassCanvas>

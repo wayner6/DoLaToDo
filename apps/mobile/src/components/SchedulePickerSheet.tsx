@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Platform,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  Bell,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,7 +20,9 @@ import {
 } from "lucide-react-native";
 import {
   calendarMonthGrid,
+  addDaysISO,
   clearTaskSchedule,
+  describeTaskReminders,
   formatYearMonth,
   isTaskAllDay,
   isoToDate,
@@ -32,8 +35,14 @@ import {
   type WeekStartsOnSetting,
 } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
+import {
+  ensureNotificationPermissionWithAlert,
+  syncNotificationsAndBadgeNow,
+} from "../notifications/scheduler";
+import { useMobileStore } from "../store/useMobileStore";
 import { usePalette } from "../theme/colors";
 import { getLunarDayLabel } from "../utils/lunar";
+import { ReminderPickerSheet } from "./ReminderPickerSheet";
 import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
 
 interface SchedulePickerSheetProps {
@@ -42,7 +51,6 @@ interface SchedulePickerSheetProps {
   weekStartsOn: WeekStartsOnSetting;
   onClose: () => void;
   onConfirm: (next: TaskScheduleFields) => void;
-  onOpenRepeat?: () => void;
 }
 
 function parseTime(t?: string): { hour: number; minute: number } {
@@ -63,7 +71,6 @@ export function SchedulePickerSheet({
   weekStartsOn,
   onClose,
   onConfirm,
-  onOpenRepeat,
 }: SchedulePickerSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
@@ -78,9 +85,16 @@ export function SchedulePickerSheet({
   const [cursorMonth, setCursorMonth] = useState(() => isoToDate(today).getMonth());
   const [yearMonthOpen, setYearMonthOpen] = useState(false);
   const [editingTime, setEditingTime] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const reminderEnabled = useMobileStore((s) => s.db.settings.reminderEnabled);
+  const wasVisibleRef = useRef(false);
 
+  // 只在打开时读取一次，避免编辑途中被同步刷新的数据覆盖
   useEffect(() => {
-    if (!visible) return;
+    const opening = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (!opening) return;
+    setReminderOpen(false);
     const norm = normalizeTaskSchedule(value);
     setDraft(norm);
     const anchor = norm.dueDate ?? today;
@@ -119,6 +133,19 @@ export function SchedulePickerSheet({
 
   const updateDraft = (patch: Partial<TaskScheduleFields>) => {
     setDraft((prev) => normalizeTaskSchedule({ ...prev, ...patch }));
+  };
+
+  const save = () => {
+    // 与电脑版一致：没有点选日期就是今天
+    const next = normalizeTaskSchedule({ ...draft, dueDate: draft.dueDate ?? today });
+    onConfirm(next);
+    onClose();
+    if (!next.reminderAt || !reminderEnabled) return;
+    void ensureNotificationPermissionWithAlert(t).then((status) => {
+      if (status === "granted") {
+        void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+      }
+    });
   };
 
   const handleSelectDay = (iso: string) => {
@@ -182,10 +209,7 @@ export function SchedulePickerSheet({
           </Text>
           <Pressable
             style={[styles.headerSide, styles.headerRight]}
-            onPress={() => {
-              onConfirm(normalizeTaskSchedule(draft));
-              onClose();
-            }}
+            onPress={save}
             hitSlop={10}
           >
             <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "600" }}>
@@ -203,6 +227,39 @@ export function SchedulePickerSheet({
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
         >
+        <View style={styles.presetRow}>
+          {(
+            [
+              ["date.today", today],
+              ["date.tomorrow", addDaysISO(today, 1)],
+              ["date.nextWeek", addDaysISO(today, (8 - isoToDate(today).getDay()) % 7 || 7)],
+            ] as const
+          ).map(([key, iso]) => {
+            const active = draft.dueDate === iso;
+            return (
+              <Pressable
+                key={key}
+                style={[
+                  styles.presetBtn,
+                  { backgroundColor: active ? palette.accent : palette.bgGrouped },
+                ]}
+                onPress={() => {
+                  const d = isoToDate(iso);
+                  setCursorYear(d.getFullYear());
+                  setCursorMonth(d.getMonth());
+                  setYearMonthOpen(false);
+                  handleSelectDay(iso);
+                }}
+              >
+                <Text
+                  style={[styles.presetText, { color: active ? "#ffffff" : palette.text }]}
+                >
+                  {t(key)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <View style={styles.monthHeader}>
           <Pressable
             style={styles.monthTitleBtn}
@@ -385,6 +442,33 @@ export function SchedulePickerSheet({
               </View>
             </Pressable>
           ) : null}
+
+          <Pressable
+            style={[styles.row, { borderBottomColor: palette.border }]}
+            onPress={() => {
+              setEditingTime(false);
+              if (!draft.dueDate) updateDraft({ dueDate: today });
+              setReminderOpen(true);
+            }}
+          >
+            <View style={styles.rowIconLabel}>
+              <Bell size={18} color={palette.textSecondary} />
+              <Text style={[styles.rowLabel, { color: palette.text }]}>
+                {t("schedule.reminder")}
+              </Text>
+            </View>
+            <View style={styles.rowRightGroup}>
+              <Text
+                style={[
+                  styles.rowVal,
+                  { color: draft.reminders ? palette.accent : palette.textSecondary },
+                ]}
+              >
+                {describeTaskReminders(draft.reminders, locale)}
+              </Text>
+              <ChevronRight size={18} color={palette.textMuted} />
+            </View>
+          </Pressable>
         </View>
 
         {editingTime ? (
@@ -398,7 +482,7 @@ export function SchedulePickerSheet({
           </View>
         ) : null}
 
-        {draft.dueDate ? (
+        {value.dueDate || value.reminders ? (
           <Pressable
             style={[
               styles.clearBtn,
@@ -413,11 +497,18 @@ export function SchedulePickerSheet({
             }}
           >
             <Text style={{ color: palette.danger, fontSize: 15, fontWeight: "500" }}>
-              {t("task.removeDueDate")}
+              {t("common.clear")}
             </Text>
           </Pressable>
         ) : null}
       </ScrollView>
+        <ReminderPickerSheet
+          visible={reminderOpen}
+          schedule={draft}
+          weekStartsOn={weekStartsOn}
+          onClose={() => setReminderOpen(false)}
+          onChange={(reminders) => updateDraft({ reminders })}
+        />
       </View>
     </Modal>
   );
@@ -459,6 +550,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 8,
+  },
+  presetRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  presetBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  presetText: {
+    fontSize: 14,
+    fontWeight: "500",
   },
   monthHeader: {
     flexDirection: "row",
