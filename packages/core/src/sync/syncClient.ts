@@ -101,19 +101,9 @@ export function resolveTestUrl(folderOrFile: string): string {
   return trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
 }
 
-/** 远端只保留会影响 Agent 桥接行为的开关；账号、界面偏好等只属于本机，不上传 */
-const SHARED_SETTING_KEYS = [
-  "language",
-  "reminderEnabled",
-  "addTasksOnTop",
-  "recurrenceCatchUp",
-] as const;
-
+/** 设置只属于本机，不上传 */
 function uploadPayload(db: DB): string {
-  const settings = Object.fromEntries(
-    SHARED_SETTING_KEYS.map((key) => [key, db.settings?.[key]]),
-  );
-  return JSON.stringify({ ...db, settings });
+  return JSON.stringify({ ...db, settings: {} });
 }
 
 /** 本机加密设置与远端数据对不上，需要用户处理；此时不会写远端 */
@@ -208,10 +198,6 @@ export interface EncryptionChange {
 export interface SyncOptions {
   /** 指定后，即使内容没有变化也按 cfg 重新上传 */
   changeEncryption?: EncryptionChange;
-  /** 无头客户端（如 agent-bridge）合并时保留远端 settings 与 deviceId */
-  preserveRemoteSettings?: boolean;
-  /** HTTP 412 冲突最大重试次数（默认 2） */
-  maxConflictRetries?: number;
   /** 本机内容与上次同步后一致时，据此发 If-None-Match，远端没变就不下载 */
   knownRemote?: RemoteState;
 }
@@ -273,19 +259,7 @@ export async function doSyncWith(
     remote = validateDB(await decodeRemote(download.body, cfg, transport, options?.changeEncryption));
   }
 
-  const applyMerge = (current: DB, incoming: DB): DB => {
-    const next = mergeDB(current, incoming).db;
-    if (options?.preserveRemoteSettings) {
-      return {
-        ...next,
-        deviceId: incoming.deviceId || next.deviceId,
-        settings: incoming.settings ?? next.settings,
-      };
-    }
-    return next;
-  };
-
-  let merged = remote ? applyMerge(local, remote) : local;
+  let merged = remote ? mergeDB(local, remote).db : local;
   const remoteFingerprint = remote ? fingerprint(remote) : "";
 
   const needsUpload =
@@ -307,9 +281,7 @@ export async function doSyncWith(
     ifMatch: string | null | undefined,
     ifNoneMatch = false,
   ) => {
-    const payload = options?.preserveRemoteSettings
-      ? JSON.stringify(merged)
-      : uploadPayload(merged);
+    const payload = uploadPayload(merged);
     const body = cfg.encrypt
       ? await transport.cryptoEncrypt(cfg.passphrase ?? "", payload)
       : payload;
@@ -338,14 +310,12 @@ export async function doSyncWith(
     initialIfNoneMatch = false;
     result = await upload(undefined, false);
   }
-  const maxRetries = Math.max(1, options?.maxConflictRetries ?? 1);
-  let attempt = 0;
-  while (result.precondition && attempt < maxRetries) {
-    attempt += 1;
+  // 上传期间远端又变了：合并最新内容再试一次
+  if (result.precondition) {
     const again = await transport.webdavDownload(url, cfg.user, cfg.password);
     if (again?.body) {
       const latest = validateDB(await decodeRemote(again.body, cfg, transport, options?.changeEncryption));
-      merged = applyMerge(merged, latest);
+      merged = mergeDB(merged, latest).db;
     }
     etag = again?.etag;
     result = await upload(etag, false);

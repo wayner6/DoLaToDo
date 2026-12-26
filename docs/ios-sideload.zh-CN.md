@@ -1,6 +1,6 @@
 # iOS 侧载安装指南
 
-[English](ios-sideload.md) · **简体中文** · [AI 接入入门 →](ai-setup.zh-CN.md) · [MCP 完整配置 →](mcp-setup.zh-CN.md)
+[English](ios-sideload.md) · **简体中文** · [AI 接入入门 →](ai-setup.zh-CN.md)
 
 由于 DoLaToDo 是个人独立开源项目，暂未购买苹果付费开发者账号上架 App Store，因此 iOS 正式版在 GitHub Releases 中以 **未签名 `.ipa`**（由 GitHub Actions 公开源码自动构建）的形式提供。
 

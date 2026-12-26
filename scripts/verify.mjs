@@ -35,7 +35,6 @@ runStep("TypeScript check (core isolation)", "npx", [
   "packages/core/tsconfig.json",
 ]);
 runStep("TypeScript check (desktop / root)", "npx", ["tsc", "--noEmit"]);
-runStep("TypeScript check (agent-bridge)", "npm", ["run", "agent:typecheck"]);
 
 if (!skipMobile) {
   runStep("TypeScript check (mobile)", "npm", ["run", "mobile:typecheck"]);
@@ -44,7 +43,7 @@ if (!skipMobile) {
 runStep(
   withCoverage
     ? "Vitest full suite with coverage"
-    : "Vitest full suite (core, desktop, assets, agent-bridge)",
+    : "Vitest full suite (core, desktop, mobile, assets)",
   "npm",
   ["run", withCoverage ? "test:coverage" : "test"],
 );
@@ -54,7 +53,6 @@ if (withCoverage) {
 }
 
 runStep("Frontend build", "npm", ["run", "build"]);
-runStep("Agent bridge build", "npm", ["run", "agent:build"]);
 
 if (!skipRust) {
   const hasRustfmt =

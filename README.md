@@ -3,7 +3,7 @@
   <h1>DoLaToDo</h1>
   <p>
     <strong>A local-first, cross-platform frosted-glass todo app.</strong><br />
-    macOS-style frosted glass UI · Minimalist 3-view workflow · 5-star priority · Instant WebDAV sync · Floating widget · AI Agent Bridge
+    macOS-style frosted glass UI · Minimalist 3-view workflow · 5-star priority · Instant WebDAV sync · Floating widget · AI access
   </p>
 
   <p>
@@ -48,7 +48,7 @@ Cohesive macOS-style segmented controls, frosted glass dropdown menus, and pill 
 
 ## Why DoLaToDo
 
-Built as a TypeScript monorepo with **Tauri v2 + React + Rust** (Desktop), **Expo / React Native** (Mobile), and a **Node CLI + MCP server** (AI Agents), **DoLaToDo** focuses on speed, clarity, and full ownership of your data:
+Built as a TypeScript monorepo with **Tauri v2 + React + Rust** (Desktop) and **Expo / React Native** (Mobile), **DoLaToDo** focuses on speed, clarity, and full ownership of your data:
 
 - **Local-First Forever**: All todos, attachments, and daily snapshots stay directly on your device — instant offline startup, zero account lock-in, with one-click local JSON/CSV backup & restore.
 - **Zero-Overlap Minimalist Workflow**: Stripped down to three clear core views (**Todos**, **Calendar**, **Priority**) plus **Completed** and **Trash** archives — identical across desktop and mobile.
@@ -99,7 +99,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Instant WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; automatically syncs shortly after every edit with per-entity LWW merge, tombstone deletes, `If-Match` conflict retry, optional **MHT1 end-to-end encryption** of tasks and attachments, and mobile background sync.
 - **Built-in Accelerated Auto-Updater**: In-app update checks and SHA-256 verified downloads with built-in CDN acceleration and seamless silent self-update on Windows.
 - **Microsoft To Do Migration**: Built-in Microsoft Graph device-code wizard with selective list preview and `sourceId` deduplication.
-- **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents over WebDAV via MCP or the `todo` CLI. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).
+- **AI Access (MCP)**: Send one prompt to Claude Code, Codex, Cursor or another AI assistant on your computer, and it can read, add and change your todos. No WebDAV account or password needed. See the [**guide**](docs/ai-setup.md).
 
 ---
 
@@ -169,45 +169,13 @@ DoLaToDo desktop includes a built-in **4-step Migration Wizard** (**Settings →
 
 ---
 
-## AI Agent Quickstart (MCP & CLI)
+## AI Access
 
-Connect Claude Code, Cursor, or cloud agents to your todos over WebDAV with zero local repo checkout (enable **WebDAV Multi-Device Sync** in the app first, or copy a pre-filled redacted config from **Settings → Sync & Data → AI Agent Integration**; the desktop app ships the scripts it needs):
+1. In the desktop app, open **Settings → Sync & Data → AI access** and turn on **Allow AI on this computer to read and change todos**.
+2. Click **Copy prompt** and send it to an AI assistant on your computer (Claude Code, Codex, Cursor and others). It sets itself up.
+3. Just ask: "Add a todo: hand in the report tomorrow at 3 pm."
 
-```json
-{
-  "mcpServers": {
-    "dolatodo": {
-      "command": "npx",
-      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
-      "env": {
-        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
-        "TODO_WEBDAV_USER": "you@example.com",
-        "TODO_WEBDAV_PASSWORD": "<YOUR_WEBDAV_APP_PASSWORD>",
-        "TODO_AGENT_ID": "agent:claude-code"
-      }
-    }
-  }
-}
-```
-
-<details>
-<summary>Standalone <code>todo</code> CLI quick commands</summary>
-
-```bash
-npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
-
-export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
-export TODO_WEBDAV_USER='you@example.com'
-export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
-
-todo tasks --json
-todo add "Review Q4 roadmap" --due tomorrow --importance high
-todo add "Call Mom" --remind-in 30m
-```
-
-</details>
-
-> Deleting todos or creating lists/groups requires explicit confirmation to prevent accidental agent edits. See [**AI Quickstart**](docs/ai-setup.md) or [**MCP Setup & Full Reference**](docs/mcp-setup.md).
+The running app applies every change, so it shows up at once and can be undone. With WebDAV set up it syncs as usual; without it, it stays on this computer. The MCP server is built in (`dolatodo.exe --mcp`), with no Node.js or WebDAV password needed. See the [**guide**](docs/ai-setup.md).
 
 ---
 
@@ -224,24 +192,22 @@ todo add "Call Mom" --remind-in 30m
 ### Common Commands
 
 ```bash
-# Install root workspace dependencies (core, desktop, agent-bridge)
+# Install root workspace dependencies (core, desktop)
 npm install
 
 # Run desktop app in development (Vite HMR + Tauri window)
 npm run tauri dev
 
-# Run all unit tests across core, desktop, assets, and agent-bridge (Vitest projects)
+# Run all unit tests across core, desktop, mobile, and assets (Vitest projects)
 npm test
 
-# Typecheck core isolation, desktop, agent-bridge, and mobile
+# Typecheck core isolation, desktop, and mobile
 npx tsc --noEmit -p packages/core/tsconfig.json
 npx tsc --noEmit
-npm run agent:typecheck
 npm run mobile:typecheck
 
-# Build desktop installer / agent-bridge binaries
+# Build desktop installer
 npm run tauri build
-npm run agent:build
 
 # Install & run mobile Expo dev server (standalone node_modules)
 npm --prefix apps/mobile install
@@ -259,7 +225,7 @@ npm run bump 0.6.0
 ```text
 DoLaToDo/
 ├── tsconfig.base.json           Shared strict TypeScript baseline
-├── vitest.config.ts             Vitest projects orchestrating core, desktop, assets & agent-bridge
+├── vitest.config.ts             Vitest projects orchestrating core, desktop, mobile & assets
 ├── packages/
 │   ├── core/                    @dolatodo/core — pure TS domain kernel
 │   │   ├── src/{domain,store,sync,theme,i18n}/
@@ -267,17 +233,14 @@ DoLaToDo/
 │   └── assets/                  App logo (logo.png)
 ├── apps/
 │   ├── desktop/                 @dolatodo/desktop — Tauri v2 + React 18 + Vite
-│   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
-│   │   ├── tests/               Desktop store unit tests
-│   │   └── src-tauri/           Rust backend (storage, OS keyring, WebDAV, Graph, tray, badge, auto-updater)
-│   ├── mobile/                  @dolatodo/mobile — Expo SDK 58 + React 19 (Android & iOS)
-│   │   ├── app/                 Expo Router screens
-│   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
-│   └── agent-bridge/            dolatodo-mcp — CLI (todo) & MCP server (dolatodo-mcp / todo-mcp)
-│       ├── src/                 WebDAV transport, mutations, reminders, CLI & MCP server
-│       └── tests/               Agent bridge unit tests
+│   │   ├── src/{adapter,agent,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
+│   │   ├── tests/               Desktop store & AI tool tests
+│   │   └── src-tauri/           Rust backend (storage, OS keyring, WebDAV, AI access, Graph, tray, badge, auto-updater)
+│   └── mobile/                  @dolatodo/mobile — Expo SDK 58 + React 19 (Android & iOS)
+│       ├── app/                 Expo Router screens
+│       └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
 ├── tests/                       Cross-package contract tests
-├── docs/                        User guides (ai-setup, mcp-setup, ios-sideload) & screenshots
+├── docs/                        User guides (ai-setup, ios-sideload) & screenshots
 └── scripts/                     Version bump, mobile icon generation scripts
 ```
 

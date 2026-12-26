@@ -1,129 +1,64 @@
-# AI 接入入门指南（面向普通用户）
+# 让 AI 帮你管待办
 
-[English](ai-setup.md) · **简体中文** · [MCP 完整配置与参考 →](mcp-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
+[English](ai-setup.md) · **简体中文**
 
-想让你的 AI 助手（**Claude Code**、**Cursor**、**Claude Desktop**、**Cherry Studio** 或云端 Agent）直接帮你查今天要做的事、拆分任务子步骤、设置提醒或调整日期？
+接入后，电脑上的 AI 助手（Claude Code、Codex、Cursor、Claude 桌面版等）可以直接查看、添加和修改你的待办。不需要填密码，也不需要另外安装程序。
 
-无需下载源码、也无需手写复杂配置，跟着下面 **3 步**，大约 3 分钟即可完成接入。
+## 怎么接入
 
-```mermaid
-flowchart LR
-    A["1. 在 App 中开启 WebDAV 同步<br/>（桌面端或手机端均可）"] --> B["2. 在软件内一键复制配置<br/>（设置 → AI Agent 接入）"]
-    B --> C["3. 粘贴到 AI 工具并填密码<br/>（保存即可开始对话）"]
-    C --> D["任务自动同步到<br/>电脑与手机"]
-```
+1. 在电脑上打开 DoLaToDo，进入 **设置 → 同步与数据 → AI 接入**。
+2. 打开 **“允许这台电脑上的 AI 读写待办”**。建议同时打开“开机自动启动应用”，开机后软件只在托盘里运行。
+3. 点 **“复制提示词”**，发给你的 AI 助手。它会自己完成配置，然后列出你今天的待办。
 
----
+有些 AI 工具要重开一次对话才能用上新配置，它会告诉你。
 
-## 第 1 步：在 DoLaToDo 中开启 WebDAV 同步
+## 可以怎么说
 
-DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务器，而是通过你自己的 **WebDAV 网盘**（`DoLaToDo/data.json`）与电脑、手机同步待办。
+| 你说 | AI 会做什么 |
+| --- | --- |
+| “帮我加个待办：明天下午3点交报告。” | 新建待办，设好时间，到点提醒 |
+| “我今天有哪些事？有没有过期的？” | 列出今天到期和已过期的待办 |
+| “把搬家准备拆成3步：联系物业、打包书、约搬家公司。” | 在这条待办下添加3个步骤 |
+| “明天9点到10点半安排写方案。” | 在日历上安排时段 |
+| “把过期的都改到今天。” | 逐条改日期 |
 
-1. 在你的 WebDAV 网盘中新建一个同步文件夹（例如 `Todo` 或 `MyTasks`）。
-2. 在网盘安全设置中生成一个专用的 **应用密码**（不要直接填登录主密码）：
-   - **坚果云**：登录网页版 → **账户信息 → 安全选项 → 添加应用密码**。
-   - **Nextcloud / 群晖 NAS**：在安全选项中创建应用密码或专用 WebDAV 账号。
-3. 打开 **DoLaToDo**（桌面端或移动端）→ **设置 → WebDAV 多端同步**，选择预设并填入：
-   - **服务器地址**：例如 `https://dav.jianguoyun.com/dav/Todo`
-   - **用户名**：网盘登录邮箱 / 用户名
-   - **密码**：刚才生成的**应用密码**
-4. 点击 **「测试连接」** 通过后，点击 **「保存并同步」**，让软件在网盘中自动生成 `DoLaToDo/data.json`。
+## 需要知道的
 
-> [!IMPORTANT]
-> 运行 AI 客户端的电脑需要安装 **Node.js 20 及以上版本**（MCP 服务用它运行）。可在终端输入 `node -v` 检查版本。
+- **改动立即显示**，和你自己操作一样，可以在软件里按 `Ctrl+Z` 撤销（新建的列表和分组除外）。
+- **同步按你原来的设置来**：设置了 WebDAV 就会自动同步到手机，没设置就只存在这台电脑上。开启端到端加密也能用。
+- **软件要在后台运行**。没有运行时，AI 调用会自动在后台启动它。
+- **删除待办、新建列表或分组前**，AI 会先问你。AI 不能修改软件设置，也看不到密码。
+- **只接受这台电脑上的连接**。关掉开关后，AI 立即无法访问。
+- 每台电脑分别设置。手机上不需要设置，同步后就能看到 AI 的改动。
 
----
+## 手动配置
 
-## 第 2 步：在软件内一键复制脱敏配置
-
-不需要手写 JSON —— DoLaToDo 已经内置了配置生成器，会自动把你的 WebDAV 地址和用户名填好，并把密码安全脱敏。
-
-1. 在 DoLaToDo（桌面端或移动端）打开 **设置 → 同步与数据 → AI Agent 接入**。
-2. 确认顶部状态为 **「WebDAV 已就绪」**（绿色）；若提示未配置，直接点击弹窗里的引导按钮返回第 1 步。
-3. 按你使用的工具切换上方标签页：
-   - **MCP 客户端**（推荐：适用于 Claude Code、Cursor、Claude Desktop、Cherry Studio 等）
-   - **CLI / 环境变量**（适用于终端命令行或自带 Shell 的云端 Agent）
-4. 点击 **「复制配置」**（手机端还支持点击「分享配置」直接发到电脑）。
-
-![软件内 AI Agent 接入弹窗](screenshots/desktop-agent-bridge.png)
-
-> [!TIP]
-> 出于安全考虑，复制出来的配置中密码位会保留为 `"<YOUR_WEBDAV_APP_PASSWORD>"` 占位符。粘贴到 AI 客户端后再把它替换成你的真实 **WebDAV 应用密码**，切勿将真实密码提交到 Git 仓库。
-
----
-
-## 第 3 步：粘贴到你的 AI 工具中
-
-### 方式 A：MCP 客户端（推荐 — Claude Code / Cursor / Claude Desktop）
-
-将复制好的 JSON 粘贴到客户端的 MCP 配置文件（例如 Claude Code 的 `.mcp.json` 或 Cursor 的 MCP 配置项），并将 `<YOUR_WEBDAV_APP_PASSWORD>` 替换为你的应用密码：
+如果 AI 助手不能自己修改配置，可以在它的 MCP 设置里添加（路径以“AI 接入”窗口里显示的为准）：
 
 ```json
 {
   "mcpServers": {
     "dolatodo": {
-      "command": "npx",
-      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
-      "env": {
-        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
-        "TODO_WEBDAV_USER": "you@example.com",
-        "TODO_WEBDAV_PASSWORD": "<YOUR_WEBDAV_APP_PASSWORD>",
-        "TODO_AGENT_ID": "agent:claude-code"
-      }
+      "command": "C:\\Users\\你的用户名\\AppData\\Local\\DoLaToDo\\dolatodo.exe",
+      "args": ["--mcp"]
     }
   }
 }
 ```
 
-保存并重载 AI 客户端的 MCP 服务即可。
-
-> [!NOTE]
-> 从**桌面版**复制的配置里是 `"command": "node"` 和本机的脚本路径。脚本随软件附带，不用联网下载，软件更新后会一起更新。上面的 `npx` 写法用于手机上复制的配置，或没有安装桌面版的电脑，首次启动会从 GitHub 下载。
-
-### 方式 B：命令行 / 云端 Agent
-
-如果你希望在终端或具备 Shell 能力的云端 Agent（如 OpenClaw / Hermes）中使用：
+Claude Code 也可以用一行命令：
 
 ```bash
-npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
+claude mcp add --scope user dolatodo -- "软件路径" --mcp
 ```
 
-然后粘贴从 **「CLI / 环境变量」** 标签页复制的环境变量、填入应用密码，即可运行 `todo tasks --today` 查看今天到期的待办。
+## 常见问题
 
-> 需要配置 HTTP 模式 MCP、指定时区、查看全部 14 个 MCP 工具参数或错误码排查？请查看 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。
-
----
-
-## 第 4 步：开始用自然语言让 AI 管待办
-
-接好之后，直接像平时聊天一样向 AI 提需求即可：
-
-| 你可以这样对 AI 说 | AI 会帮你做什么 |
+| 提示 | 处理方法 |
 | --- | --- |
-| “帮我看看今天到期的还有哪些没做，有没有逾期的？” | 调用查询工具读取最新任务并整理汇报 |
-| “记一个待办：明天下午 3 点交 Q4 复盘 PPT，标为重要。” | 自动创建任务并设置截止时间和星标 |
-| “把「搬家准备」拆成 3 个子步骤：联系物业、打包书籍、约搬家公司。” | 在对应任务下自动添加子步骤 |
-| “2 小时后提醒我提交报销单。” | 写入提醒时间，桌面与手机同步后触发本地通知 |
-| “把已逾期的任务全部改到今天。” | 逐条更新截止日期并回报变更摘要 |
-
-### 安全保障与同步延迟说明
-
-- **高风险操作必须经你确认**：删除任务、新建列表或新建分组前，系统内置确认拦截，防止 AI 误删或乱建清单。
-- **绝不触碰软件设置**：AI 桥接只操作清单、分组、任务、子步骤与提醒，不会改动你的软件偏好、主题或本地备份。
-- **多端同步节奏**：
-  - **桌面端**：约每 **5 分钟** 自动同步一次（也可随时点击同步按钮立即刷新）。
-  - **手机端**：切回前台（距上次超过 60 秒）自动同步；后台约每 15 分钟同步一次（iOS 由系统择机调度）。
-  - **短时提醒提示**：由于手机需先同步才能注册本机通知，让 AI 设提醒时建议至少提前 **20–30 分钟**。
-
----
-
-## 常见问题速查
-
-| 现象 | 常见原因 | 解决方法 |
-| --- | --- | --- |
-| AI 提示 `CONFIG_MISSING` | 环境变量未生效或 WebDAV 地址格式有误 | 检查是否已在 App 开启同步，并核对 3 个 `TODO_WEBDAV_*` 变量 |
-| AI 提示 `AUTH_FAILED` | 用户名/密码填错，或误填了网盘登录主密码 | 更换为网盘生成的专用 **WebDAV 应用密码** |
-| AI 提示 `REMOTE_NOT_FOUND` | App 尚未同步过，远端还没有 `data.json` | 在 DoLaToDo 内点一次 **「立即同步」** 后重试 |
-| 手机或电脑还没看到 AI 刚加的任务 | 尚未到达自动同步周期 | 在软件内手动点击同步，或稍等下一次自动同步 |
-
-更多进阶配置（HTTP 模式、完整 MCP 工具列表、CLI 参数与全部错误码）请阅读 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。
+| `AI access is turned off` | 在“AI 接入”里打开开关 |
+| `DoLaToDo is not running and could not be started` | 手动打开一次 DoLaToDo 再试 |
+| `APP_NOT_READY` | 打开 DoLaToDo，按界面提示处理数据读取问题 |
+| `CONFIRMATION_UNSUPPORTED` | 这个 AI 工具不支持弹出确认，请在软件里自己新建列表或分组 |
+| 软件更新后 AI 连不上 | 在 AI 工具里重新连接 MCP，或重开一次对话 |
+| 移动或重装软件后连不上 | 路径变了，重新复制提示词发给 AI |

@@ -3,7 +3,7 @@
     en: {
       "nav.features": "Features",
       "nav.migration": "Migration",
-      "nav.ai": "AI & MCP",
+      "nav.ai": "AI",
       "nav.download": "Download",
       "nav.github": "GitHub",
       "hero.title": "DoLaToDo",
@@ -49,13 +49,14 @@
       "migSim.doneBtn": "Done",
       "ai.blue": "Work faster with AI",
       "ai.dark": "Let Claude Code & Cursor manage your tasks",
-      "ai.kicker": "MCP & CLI",
-      "ai.title": "One command to connect, auto-synced everywhere",
+      "ai.kicker": "AI ACCESS",
+      "ai.title": "Send one prompt and AI can manage your todos",
       "ai.subtitle":
-        "Run <code>npx -y dolatodo-mcp</code> against your WebDAV folder. Ask your coding agent to add or break down tasks while desktop and phone stay in sync.",
-      "ai.point1": "Supports stdio & HTTP MCP modes plus a standalone <code>todo</code> CLI",
+        "Turn on AI access in Settings and send the prompt to an AI assistant on your computer. It sets itself up. Then just say “hand in the report tomorrow at 3 pm”.",
+      "ai.promptLabel": "Prompt for your AI",
+      "ai.point1": "The app applies every change on your computer; it shows at once and can be undone",
       "ai.point2": "Deleting tasks or creating lists/groups asks for confirmation first",
-      "ai.point3": "Copy a redacted config snippet right from app Settings",
+      "ai.point3": "No WebDAV account or password needed; with sync set up, changes reach your phone",
       "ai.docsLink": "Read AI Bridge Docs →",
       "ai.copy": "Copy",
       "ai.copied": "Copied",
@@ -88,7 +89,7 @@
       "footer.mit": "MIT License · Independent open-source project",
       "footer.releases": "Releases",
       "footer.changelog": "Changelog",
-      "footer.aiDocs": "MCP Docs",
+      "footer.aiDocs": "AI Access",
       "os.windows": "Download for Windows",
       "os.macos": "Download for macOS",
       "os.linux": "Download for Linux",
@@ -144,13 +145,14 @@
       "migSim.doneBtn": "完成",
       "ai.blue": "AI 助你事半功倍",
       "ai.dark": "让 Claude Code 和 Cursor 帮你管待办",
-      "ai.kicker": "MCP & CLI",
-      "ai.title": "一行命令接入，双端自动同步",
+      "ai.kicker": "AI 接入",
+      "ai.title": "发一段提示词，AI 就能帮你记",
       "ai.subtitle":
-        "通过 <code>npx -y dolatodo-mcp</code> 读写同一份 WebDAV 数据，写代码时顺口让 AI 记下待办、拆解子步骤，电脑和手机随即同步更新。",
-      "ai.point1": "支持 stdio 与 HTTP 两种 MCP 模式，附带独立 <code>todo</code> 命令行",
+        "在设置里打开 AI 接入，把提示词发给电脑上的 AI 助手，它会自己完成配置。之后说一句“明天下午3点交报告”，待办就加好了。",
+      "ai.promptLabel": "发给 AI 的提示词",
+      "ai.point1": "改动由软件在本机写入，立即显示，可以撤销",
       "ai.point2": "删任务、新建列表或分组都会先确认，避免 AI 误操作",
-      "ai.point3": "应用设置内直接生成脱敏配置，复制贴上就能用",
+      "ai.point3": "不需要网盘和密码；设置了同步就自动同步到手机",
       "ai.docsLink": "查看 AI 接入文档 →",
       "ai.copy": "复制",
       "ai.copied": "已复制",
@@ -183,7 +185,7 @@
       "footer.mit": "MIT 开源 · 独立开源项目",
       "footer.releases": "历史版本",
       "footer.changelog": "更新日志",
-      "footer.aiDocs": "MCP 文档",
+      "footer.aiDocs": "AI 接入",
       "os.windows": "下载 Windows 版",
       "os.macos": "下载 macOS 版",
       "os.linux": "下载 Linux 版",
@@ -192,31 +194,14 @@
     },
   };
 
-  const CODE_SNIPPETS = {
-    mcp: `{
-  "mcpServers": {
-    "dolatodo": {
-      "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
-      "env": {
-        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
-        "TODO_WEBDAV_USER": "you@example.com",
-        "TODO_WEBDAV_PASSWORD": "<YOUR_WEBDAV_APP_PASSWORD>",
-        "TODO_AGENT_ID": "agent:claude-code"
-      }
-    }
-  }
-}`,
-    cli: `# Install globally (registers \`todo\` and \`todo-mcp\`)
-npm install -g dolatodo-mcp
-
-export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
-export TODO_WEBDAV_USER='you@example.com'
-export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
-
-todo tasks --today --json
-todo add "Review Q4 roadmap" --due tomorrow --importance high
-todo add "Call Mom" --remind-in 30m`,
+  // 真实路径由软件填好，这里只是示例
+  const AI_PROMPT = {
+    zh: `请帮我接入本机的待办软件 DoLaToDo。把下面的命令添加为 MCP 服务，名称用 dolatodo，对所有项目生效：
+"C:\\…\\dolatodo.exe" --mcp
+添加后列出我今天的待办，确认接入成功。`,
+    en: `Please connect to DoLaToDo, the todo app on this computer. Add the command below as an MCP server named dolatodo, for all projects:
+"C:\\…\\dolatodo.exe" --mcp
+Then list my todos for today to confirm it works.`,
   };
 
   let currentLang = (() => {
@@ -227,7 +212,6 @@ todo add "Call Mom" --remind-in 30m`,
     return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
   })();
 
-  let currentCodeTab = "mcp";
   let liveLoadedLang = null;
 
   function detectOS() {
@@ -258,6 +242,8 @@ todo add "Call Mom" --remind-in 30m`,
 
   function applyLanguage(lang) {
     currentLang = lang;
+    const prompt = document.querySelector("#ai-code-block code");
+    if (prompt) prompt.textContent = AI_PROMPT[lang];
     try {
       localStorage.setItem("mht-site-lang", lang);
     } catch {}
@@ -339,21 +325,12 @@ todo add "Call Mom" --remind-in 30m`,
     });
   }
 
-  // Code tabs & Copy
-  const codeBlock = document.querySelector("#ai-code-block code");
-  document.querySelectorAll(".code-tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      currentCodeTab = tab.getAttribute("data-code-tab") || "mcp";
-      document.querySelectorAll(".code-tab").forEach((t) => t.classList.toggle("active", t === tab));
-      if (codeBlock) codeBlock.textContent = CODE_SNIPPETS[currentCodeTab];
-    });
-  });
-
+  // AI prompt & Copy
   const copyBtn = document.getElementById("copy-code-btn");
   if (copyBtn) {
     copyBtn.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(CODE_SNIPPETS[currentCodeTab]);
+        await navigator.clipboard.writeText(AI_PROMPT[currentLang]);
         copyBtn.textContent = I18N[currentLang]["ai.copied"];
         setTimeout(() => {
           copyBtn.textContent = I18N[currentLang]["ai.copy"];

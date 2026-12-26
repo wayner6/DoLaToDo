@@ -17,7 +17,7 @@ describe("release consistency & changelog tooling", () => {
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);
     expect(result.version).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
-    expect(Object.keys(result.versions)).toHaveLength(9);
+    expect(Object.keys(result.versions)).toHaveLength(8);
     expect(result.changelogBody).toBeTruthy();
   });
 

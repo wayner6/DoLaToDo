@@ -1,15 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../../adapter/api";
 import { Keyboard } from "lucide-react";
+import { useAgentAccess } from "../../agent/access";
+import { useAutostart } from "../../hooks/useAutostart";
 import { useI18n } from "../../hooks/useI18n";
 import { SHORTCUTS } from "../../utils/shortcuts";
 import {
   createLogger,
   formatLogError,
-  getAgentBridgeReadiness,
   getWeekStartOptions,
   normalizeDb,
   normalizeDesktopWidgetSettings,
@@ -40,7 +40,7 @@ import { assetUrl } from "../../theme/assetUrl";
 import { Modal } from "../dialogs/Modal";
 import { UpdateDialog } from "../dialogs/UpdateDialog";
 import { GlassSelect } from "../ui/GlassSelect";
-import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SettingGroup, SettingRow, SettingToggleRow } from "../ui/SettingRow";
 import {
   checkForDesktopUpdate,
   type DesktopUpdateCheckResult,
@@ -237,7 +237,8 @@ export function SettingsPage() {
   const [dataDirStatus, setDataDirStatus] = useState<DataDirStatus>({
     state: "loading",
   });
-  const [autostart, setAutostart] = useState(false);
+  const autostart = useAutostart();
+  const agentEnabled = useAgentAccess((s) => s.enabled);
   const [busy, setBusy] = useState<string | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
   const [copiedAbout, setCopiedAbout] = useState(false);
@@ -269,13 +270,7 @@ export function SettingsPage() {
       .catch(() => {
         if (alive) setDataDirStatus({ state: "unavailable" });
       });
-    isEnabled()
-      .then((enabled) => {
-        if (alive) setAutostart(enabled);
-      })
-      .catch(() => {
-        if (alive) setAutostart(false);
-      });
+    void useAutostart.getState().refresh();
     return () => {
       alive = false;
     };
@@ -351,9 +346,7 @@ export function SettingsPage() {
 
   const toggleAutostart = async (next: boolean) => {
     try {
-      if (next) await enable();
-      else await disable();
-      setAutostart(await isEnabled());
+      await autostart.setEnabled(next);
     } catch (err) {
       setMessage({
         kind: "err",
@@ -692,13 +685,6 @@ export function SettingsPage() {
     });
 
   const hasWebdav = Boolean(settings.webdavUrl && settings.webdavUser);
-  const agentReadiness = getAgentBridgeReadiness(settings);
-  const agentSummary =
-    agentReadiness.status === "ready"
-      ? t("agentGuide.statusReady")
-      : agentReadiness.status === "encrypted_unsupported"
-        ? t("agentGuide.statusEncrypted")
-        : t("agentGuide.statusNeedSync");
   const syncSummary = sync.running
     ? t("settings.syncing")
     : sync.error
@@ -1080,7 +1066,7 @@ export function SettingsPage() {
                 />
                 <SettingToggleRow
                   label={t("settings.autostartSystem")}
-                  checked={autostart}
+                  checked={autostart.enabled}
                   onChange={(checked) => void toggleAutostart(checked)}
                 />
               </SettingGroup>
@@ -1290,16 +1276,10 @@ export function SettingsPage() {
                   </span>
                   <span className="settings-row-text">
                     <span className="settings-row-title">
-                      {t("agentGuide.title")}
+                      {t("agent.title")}
                     </span>
-                    <span
-                      className={`settings-row-desc ${
-                        agentReadiness.status === "encrypted_unsupported"
-                          ? "error"
-                          : ""
-                      }`}
-                    >
-                      {agentSummary}
+                    <span className="settings-row-desc">
+                      {t(agentEnabled ? "agent.statusOn" : "agent.statusOff")}
                     </span>
                   </span>
                   <span className="settings-row-control">
@@ -1778,71 +1758,5 @@ export function SettingsPage() {
         />
       ) : null}
     </div>
-  );
-}
-
-function SettingGroup({
-  title,
-  children,
-}: {
-  title?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="settings-group">
-      {title ? <h3 className="settings-group-title">{title}</h3> : null}
-      <div className="settings-card-list">{children}</div>
-    </section>
-  );
-}
-
-function SettingRow({
-  label,
-  description,
-  icon,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  description?: string;
-  icon?: ReactNode;
-  htmlFor?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="settings-row">
-      {icon ? <span className="settings-row-icon">{icon}</span> : null}
-      <div className="settings-row-text">
-        {htmlFor ? (
-          <label className="settings-row-title" htmlFor={htmlFor}>
-            {label}
-          </label>
-        ) : (
-          <div className="settings-row-title">{label}</div>
-        )}
-        {description ? (
-          <div className="settings-row-desc">{description}</div>
-        ) : null}
-      </div>
-      {children ? <div className="settings-row-control">{children}</div> : null}
-    </div>
-  );
-}
-
-function SettingToggleRow({
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  label: string;
-  description?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <SettingRow label={label} description={description}>
-      <ToggleSwitch checked={checked} ariaLabel={label} onChange={onChange} />
-    </SettingRow>
   );
 }

@@ -6,7 +6,7 @@
 
 ## 1. Versioning Contract (SemVer 2.0.0 + Fixed Lockstep)
 
-This monorepo follows **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH[-prerelease]`) with **Fixed / Lockstep Versioning** across all packages and platforms (desktop, mobile, core, and `dolatodo-mcp`).
+This monorepo follows **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH[-prerelease]`) with **Fixed / Lockstep Versioning** across all packages and platforms (desktop, mobile, and core).
 
 ### Version Selection Rules
 
@@ -19,7 +19,7 @@ This monorepo follows **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH[-prerele
 
 ### Lockstep Files Updated per Release
 
-Always run `npm run bump <semver>` (`scripts/bump-version.mjs`) instead of hand-editing individual files. It updates these 8 manifests in lockstep:
+Always run `npm run bump <semver>` (`scripts/bump-version.mjs`) instead of hand-editing individual files. It updates these 7 manifests in lockstep:
 
 1. `package.json`
 2. `packages/core/package.json`
@@ -28,7 +28,6 @@ Always run `npm run bump <semver>` (`scripts/bump-version.mjs`) instead of hand-
 5. `apps/desktop/src-tauri/Cargo.toml`
 6. `apps/mobile/package.json`
 7. `apps/mobile/app.config.ts`
-8. `apps/agent-bridge/package.json`
 
 After running `npm run bump <semver>`, also:
 - Sync `apps/desktop/src-tauri/Cargo.lock` by running `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml`.
@@ -92,8 +91,7 @@ cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
 git add CHANGELOG.md package.json packages/core/package.json \
   apps/desktop/package.json apps/desktop/src-tauri/tauri.conf.json \
   apps/desktop/src-tauri/Cargo.toml apps/desktop/src-tauri/Cargo.lock \
-  apps/mobile/package.json apps/mobile/app.config.ts \
-  apps/agent-bridge/package.json
+  apps/mobile/package.json apps/mobile/app.config.ts
 git commit -m "chore(release): v0.2.2"
 git tag v0.2.2
 
@@ -113,22 +111,21 @@ git push origin v0.2.2:master v0.2.2
 
 ### Local Preflight
 Run before opening a PR or cutting a release tag:
-- `npm run check:release` — verifies all 8 lockstep manifests + `Cargo.lock` + `CHANGELOG.md` match.
+- `npm run check:release` — verifies all 7 lockstep manifests + `Cargo.lock` + `CHANGELOG.md` match.
 - `npm run check:release -- --tag vX.Y.Z` — verifies tag version matches manifests and `CHANGELOG.md`.
-- `npm run verify` — single-command local gate matching CI (`check:release`, `tsc` across core/desktop/agent-bridge/mobile, `npm test`, desktop + agent-bridge builds, `cargo fmt --check`, `cargo check`, `cargo test --lib`). Pass `--coverage` to enforce core coverage thresholds locally.
+- `npm run verify` — single-command local gate matching CI (`check:release`, `tsc` across core/desktop/mobile, `npm test`, desktop build, `cargo fmt --check`, `cargo check`, `cargo test --lib`). Pass `--coverage` to enforce core coverage thresholds locally.
 
 ### CI Pipeline (`.github/workflows/ci.yml`)
 Triggered on every `push` and `pull_request` to `master`:
 - **Desktop & Core**: `npm run check:release` → `tsc` (`core` isolation + root) → `vitest --coverage` (enforcing progressive thresholds on `packages/core/src/{domain,sync,logging}/**/*.ts`) → Coverage summary published to `$GITHUB_STEP_SUMMARY` (`scripts/coverage-summary.mjs`) → `npm run build`.
-- **Agent Bridge**: `agent:typecheck` → `agent:test` → `agent:build`.
 - **Mobile**: `mobile:typecheck`.
 - **Rust (Windows / macOS / Linux)**: `cargo check` → `cargo test --lib`.
 
 ### Release CD Pipeline (`.github/workflows/release.yml`)
 Triggered on `v*` tag push or `workflow_dispatch`:
-1. **`preflight` gate (blocking)**: validates `scripts/check-release.mjs --tag <TAG>`, detects `prerelease` (`-` suffix), runs full TS typechecks (core, desktop, agent-bridge, mobile) and `npm run test:coverage` before any artifact is built.
+1. **`preflight` gate (blocking)**: validates `scripts/check-release.mjs --tag <TAG>`, detects `prerelease` (`-` suffix), runs full TS typechecks (core, desktop, mobile) and `npm run test:coverage` before any artifact is built.
 2. **`create-release`**: auto-extracts the exact `CHANGELOG.md` section via `scripts/check-release.mjs --extract-notes <TAG>`, composes the Draft GitHub Release body (with accurate `docs/ios-sideload.zh-CN.md` link), and marks `prerelease=true` automatically for pre-release tags.
-3. **Parallel builds**: 4 Desktop targets (running `npm test` + `cargo test --lib` before bundling), Android APK, iOS unsigned IPA, and optional `dolatodo-mcp` npm publish (`--provenance`).
+3. **Parallel builds**: 4 Desktop targets (running `npm test` + `cargo test --lib` before bundling), Android APK, and iOS unsigned IPA.
 4. **`checksums`**: downloads all uploaded release artifacts and publishes `SHA256SUMS.txt`. Once `apps/desktop/src-tauri/update-public-key.txt` holds a minisign public key, it also signs the file and publishes `SHA256SUMS.txt.minisig`; see [docs/release-signing.zh-CN.md](../../../docs/release-signing.zh-CN.md).
 5. **`gitee`**: copies the published assets to the Gitee repo in `packages/core/src/sync/giteeRepo.json` (skipped while empty). A failure here does not affect the GitHub release; rerun with the "Publish to Gitee" workflow and the tag.
 
@@ -137,7 +134,7 @@ Triggered on `v*` tag push or `workflow_dispatch`:
 ## 5. Pre-Release Checklist
 
 - [ ] `npm run verify -- --coverage` passes locally (or CI green on the release commit)
-- [ ] `npm run check:release -- --tag vX.Y.Z` passes (all 8 manifests + `Cargo.lock` + `CHANGELOG.md` match)
+- [ ] `npm run check:release -- --tag vX.Y.Z` passes (all 7 manifests + `Cargo.lock` + `CHANGELOG.md` match)
 - [ ] `git log --oneline --decorate -n 5` confirms `vX.Y.Z` contains only intended commits
 - [ ] Fix is synced back into `master` so the next release does not regress
 

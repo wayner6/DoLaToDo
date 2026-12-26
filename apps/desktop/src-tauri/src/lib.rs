@@ -739,25 +739,35 @@ fn show_main(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let first_arg = std::env::args().nth(1);
+    match first_arg.as_deref() {
+        Some(agent::pipe::MCP_ARG) => return agent::pipe::run(&context.config().identifier),
+        Some(agent::pipe::LAUNCH_ARG) => return agent::pipe::launch(),
+        _ => {}
+    }
+    let background = first_arg.as_deref() == Some(agent::BACKGROUND_ARG);
     logging::install_panic_hook();
 
     if let Err(err) = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|arg| arg == agent::BACKGROUND_ARG) {
+                show_main(app);
+            }
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![agent::BACKGROUND_ARG]),
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
+        .manage(agent::AgentState::default())
+        .setup(move |app| {
             if let Ok(dir) = app.path().app_data_dir() {
                 logging::set_app_dir(dir);
             }
-            agent::refresh_on_startup(app.handle());
 
             let init_zh = detect_os_locale()
                 .map(|l| l.to_ascii_lowercase().starts_with("zh"))
@@ -812,6 +822,11 @@ pub fn run() {
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
                 apply_caption_theme(&window, false);
+            }
+
+            // 没有托盘时隐藏了就再也打不开，所以照常显示
+            if !background || app.tray_by_id("main-tray").is_none() {
+                show_main(app.handle());
             }
 
             Ok(())
@@ -928,7 +943,10 @@ pub fn run() {
             show_main_window,
             logging::log_write,
             logging::log_file_path,
-            agent::agent_scripts_dir,
+            agent::agent_attach,
+            agent::agent_set_enabled,
+            agent::agent_send,
+            agent::agent_status,
             storage::load_db,
             storage::save_db,
             storage::data_dir_path,
@@ -974,7 +992,7 @@ pub fn run() {
             set_close_behavior,
             hide_main_window,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
     {
         logging::error(None, "rust.runtime", &format!("Fatal runtime error: {err}"));
         panic!("error while running DoLaToDo: {err}");

@@ -22,11 +22,11 @@
 ## 改代码前要知道的约定
 
 - **合并**：任务内容按 `updatedAt` 较新者胜，顺序另用 `orderUpdatedAt` 比较。凡是改 `order` 的地方都要更新 `orderUpdatedAt`，否则设备之间会反复上传。改动合并逻辑后必须跑 `sync-fuzz.test.ts`。
-- **完成任务**：应用和 Agent 桥接都走 `completeTaskInDb`（`domain/completion.ts`），不要另写一份。撤销完成时，只收回 `updatedAt === createdAt` 的下一次。
+- **完成任务**：应用和 AI 工具都走 `completeTaskInDb`（`domain/completion.ts`），不要另写一份。撤销完成时，只收回 `updatedAt === createdAt` 的下一次。
 - **重复规则**：`totalOccurrences` 把跳过的日期也算作用掉的次数，与 RRULE 的 `COUNT` 一致。程序自动计算的日期不能改每月、每年的锚点。
 - **彻底删除**：`scrubPurgedTask` 清空内容。30 天自动净化不刷新 `updatedAt`，否则会盖掉其他设备上较晚的恢复操作。
 - **加密**：只能通过 `syncWithEncryption` 改变，不要直接改 `webdavEncrypt` 或口令。附件跟随同一设置加密，逻辑在 `packages/core/src/sync/attachmentSync.ts`：换加密方式后按 `mht-recrypt-base` 逐个重传，没传完时旧口令保留在 `sync-passphrase-previous`。
-- **上传的 `settings`**：应用只上传 `SHARED_SETTING_KEYS`（`sync/syncClient.ts`）。Agent 桥接需要新的设置项时要加到这里；桥接自己写回时原样保留远端设置。
+- **上传的 `settings`**：应用只上传 `SHARED_SETTING_KEYS`（`sync/syncClient.ts`）。其他设置只存在本机。
 - **撤销**：新的破坏性操作用 `undoable(label, run)` 包起来。
 - **提醒**：判断逻辑在 `domain/reminderQueue.ts`，进度只存本机。Windows 通知进入操作中心后收不到点击，所以应用内另有提醒卡片。
 - **已删除的旧功能**：“我的一天”“明天”“计划内”、顺延、建议、智能列表开关、单独的“日程”类型、背景图和主题色都已删除，也没有为旧数据保留转换代码。旧数据里多余的字段会原样留着，不影响使用。清单只保留标识色（`list.theme.accent`）。
@@ -34,9 +34,9 @@
 
 ## 名称（v0.8.1 起）
 
-- 应用标识 `com.dolatodo.app`、WebDAV 文件夹 `DoLaToDo`、npm 包 `dolatodo-mcp`。不兼容旧标识，代码里没有迁移逻辑。
+- 应用标识 `com.dolatodo.app`、WebDAV 文件夹 `DoLaToDo`。不兼容旧标识，代码里没有迁移逻辑。
 - `tests/legacy-name.test.ts` 检查所有受 git 管理的文件，出现旧名称就失败。只有 README 里带上游仓库链接的来源说明例外。
-- `dolatodo-mcp` 没有发布到 npm，也不需要：桌面版自带脚本（`src-tauri/src/agent.rs` 在打开“AI Agent 接入”时把它写到数据目录的 `agent/`，以后每次启动自动更新；开发模式下没有打包脚本，弹窗会显示 `npx` 写法），发版时另附 `dolatodo-mcp.tgz` 供 `npx` 直接安装。`latest/download` 链接要等 v0.8.1 之后的第一个版本发布才有效。
+- **AI 接入**：agent 启动 `dolatodo.exe --mcp`，经本机连接交给运行中的软件写入；数据文件始终只有软件一个写入者。结构和约定见 `.trellis/spec/frontend/state-management.md`。原来经过网盘的 `apps/agent-bridge` 已删除。
 - v0.8.1 不能从 v0.8.0 在软件内更新：安装器的注册表位置跟着应用标识变了，自定义过安装目录时会装到默认位置。之后的版本不受影响。
 
 ## 性能实测
@@ -65,7 +65,9 @@
 
 - 数据文件损坏、被其他程序占用时的提示、恢复和重试；占用时确认恢复会中止，原文件不变。
 - 刚添加任务就关闭或退出，任务已保存；准点提醒；冻结程序 11.5 分钟后（模拟睡眠）错过的提醒汇总显示。
-- 本地 WebDAV 服务器（WsgiDAV）上，桌面程序与手机端的同步代码互相同步，包括同时首次上传、手机开启加密后桌面输错和输对口令、重启后继续同步；Agent 桥接能读到数据。
+- 本地 WebDAV 服务器（WsgiDAV）上，桌面程序与手机端的同步代码互相同步，包括同时首次上传、手机开启加密后桌面输错和输对口令、重启后继续同步。
+
+2026-12-26 用独立测试版在 Windows 上测过 AI 接入：软件未运行时自动后台启动（约 1.6 秒）、主窗口隐藏 5 分钟后仍在 10 毫秒左右写入、`Ctrl+Z` 撤销、关掉开关立即拒绝、软件被关闭后同一对话自动恢复、AI 连着时静默更新。macOS 和 Linux 没有实测。
 
 新装第一天的每日备份是空库，当天恢复会得到空列表；损坏的原文件另有副本。
 

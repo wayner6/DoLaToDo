@@ -30,20 +30,6 @@ jobs:
         run: node scripts/coverage-summary.mjs
       - run: npm run build
 
-  agent-bridge:
-    name: Agent Bridge (typecheck, test, build)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run agent:typecheck
-      - run: npm run agent:test
-      - run: npm run agent:build
-
   mobile:
     name: Mobile (typecheck)
     runs-on: ubuntu-latest

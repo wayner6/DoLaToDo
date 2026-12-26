@@ -1,6 +1,6 @@
 # iOS Sideload Installation Guide
 
-**English** · [简体中文](ios-sideload.zh-CN.md) · [AI Quickstart →](ai-setup.md) · [MCP Setup →](mcp-setup.md)
+**English** · [简体中文](ios-sideload.zh-CN.md) · [AI Quickstart →](ai-setup.md)
 
 DoLaToDo is an independent open-source project without a paid Apple Developer Program subscription, so the iOS release is distributed as an **unsigned `.ipa`** file built transparently from public source via GitHub Actions.
 

@@ -24,7 +24,6 @@ import {
   Bell,
   BellDot,
   BellOff,
-  Bot,
   Check,
   ChevronRight,
   Clock,
@@ -46,7 +45,6 @@ import {
   createLogger,
   formatLogError,
   formatTimestamp,
-  getAgentBridgeReadiness,
   profileDisplay,
   todayISO,
   weekStartsOnLabel,
@@ -397,13 +395,6 @@ export default function SettingsScreen() {
   };
 
   const hasWebdav = Boolean(settings.webdavUrl && settings.webdavUser);
-  const agentReadiness = getAgentBridgeReadiness(settings);
-  const agentSummary =
-    agentReadiness.status === "ready"
-      ? t("agentGuide.statusReady")
-      : agentReadiness.status === "encrypted_unsupported"
-        ? t("agentGuide.statusEncrypted")
-        : t("agentGuide.statusNeedSync");
   const syncSummary = sync.running
     ? t("settings.syncing")
     : sync.error
@@ -933,32 +924,6 @@ export default function SettingsScreen() {
               </Pressable>
             ) : null}
             <ChevronRight size={18} color={palette.textMuted} />
-          </Pressable>
-
-          <Pressable
-            style={[styles.linkRow, { borderBottomColor: palette.border }]}
-            onPress={() => router.push("/settings/agent-bridge" as Href)}
-          >
-            <View style={styles.iconRowLeft}>
-              <Bot size={18} color={palette.textSecondary} />
-              <Text style={[styles.rowLabel, { color: palette.text }]}>
-                {t("agentGuide.title")}
-              </Text>
-            </View>
-            <View style={styles.rowRight}>
-              <Text
-                style={{
-                  color:
-                    agentReadiness.status === "encrypted_unsupported"
-                      ? palette.danger
-                      : palette.textSecondary,
-                  fontSize: 15,
-                }}
-              >
-                {agentSummary}
-              </Text>
-              <ChevronRight size={18} color={palette.textMuted} />
-            </View>
           </Pressable>
 
           <Pressable

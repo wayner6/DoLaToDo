@@ -51,7 +51,6 @@ jobs:
       - run: npm --prefix apps/mobile ci
       - run: npx tsc --noEmit -p packages/core/tsconfig.json
       - run: npx tsc --noEmit
-      - run: npm run agent:typecheck
       - run: npm run mobile:typecheck
       - run: npm run test:coverage
       - name: Publish coverage summary
@@ -328,75 +327,9 @@ jobs:
           zip -r "${OUT}" Payload
           gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
 
-  agent-package:
-    name: Package dolatodo-mcp
-    needs: create-release
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      # 不在 npm 上，用户用 npx 直接安装这个附件；文件名固定，latest 链接才有效
-      - name: Pack and upload dolatodo-mcp.tgz
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          npm pack --workspace dolatodo-mcp
-          mv dolatodo-mcp-*.tgz dolatodo-mcp.tgz
-          gh release upload "${{ needs.create-release.outputs.tag }}" dolatodo-mcp.tgz -R "${{ github.repository }}" --clobber
-
-  publish-npm:
-    name: Publish npm (dolatodo-mcp)
-    needs: create-release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Check NPM_TOKEN
-        id: check
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "${NPM_TOKEN}" ]; then
-            echo "NPM_TOKEN secret is not configured; skipping npm publish."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.check.outputs.enabled == 'true'
-
-      - uses: actions/setup-node@v4
-        if: steps.check.outputs.enabled == 'true'
-        with:
-          node-version: 20
-          registry-url: "https://registry.npmjs.org"
-          cache: npm
-
-      - name: Install, verify, and publish dolatodo-mcp
-        if: steps.check.outputs.enabled == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          npm ci
-          npm run agent:typecheck
-          npm run agent:test
-          npm run agent:build
-          PKG_VER=$(node -p "require('./apps/agent-bridge/package.json').version")
-          if npm view "dolatodo-mcp@${PKG_VER}" version >/dev/null 2>&1; then
-            echo "dolatodo-mcp@${PKG_VER} is already published; skipping."
-          else
-            npm --workspace dolatodo-mcp publish --provenance --access public
-          fi
-
   checksums:
     name: Generate SHA256SUMS
-    needs: [create-release, build, mobile-android, mobile-ios, agent-package]
+    needs: [create-release, build, mobile-android, mobile-ios]
     if: always() && needs.create-release.result == 'success'
     runs-on: ubuntu-latest
     steps:

@@ -23,7 +23,7 @@ function isUntouchedOccurrence(task: Task): boolean {
   return !task.deletedAt && !task.completed && task.updatedAt === task.createdAt;
 }
 
-/** 完成 / 撤销完成一个待办。应用内单个、批量操作和 agent-bridge 共用，保证行为一致。 */
+/** 完成 / 撤销完成一个待办。单个、批量操作和 AI 工具共用，保证行为一致。 */
 export function completeTaskInDb(
   db: DB,
   id: string,

@@ -2779,9 +2779,12 @@ button.detail-row:hover {
   color: var(--text-tertiary);
 }
 
-.agent-guide-status {
-  margin-top: 0;
-  margin-bottom: 14px;
+.agent-intro {
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+}
+.agent-code-card + .agent-intro {
+  margin: 12px 0 0;
 }
 
 .agent-code-card {
@@ -2810,10 +2813,11 @@ button.detail-row:hover {
 .agent-code-pre {
   margin: 0;
   padding: 12px;
-  overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--text);
   user-select: text;
 }

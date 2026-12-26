@@ -13,14 +13,12 @@ export default defineConfig({
       include: [
         "packages/core/src/**/*.ts",
         "apps/desktop/src/store/**/*.ts",
-        "apps/agent-bridge/src/**/*.ts",
+        "apps/desktop/src/agent/**/*.ts",
       ],
       exclude: [
         "**/*.d.ts",
         "**/types.ts",
         "**/index.ts",
-        "apps/agent-bridge/src/bin.ts",
-        "apps/agent-bridge/src/mcp-bin.ts",
       ],
       thresholds: {
         "packages/core/src/domain/**/*.ts": {
@@ -103,7 +101,6 @@ export default defineConfig({
           include: ["tests/**/*.test.ts"],
         },
       },
-      "apps/agent-bridge/vitest.config.ts",
     ],
   },
 });

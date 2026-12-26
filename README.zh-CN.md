@@ -3,7 +3,7 @@
   <h1>DoLaToDo</h1>
   <p>
     <strong>本地优先、全端同步的毛玻璃现代待办应用</strong><br />
-    macOS 风格通透质感 · 极简三入口工作流 · 5 星优先级 · WebDAV 改动即同步 · 悬浮小组件 · AI Agent 接入
+    macOS 风格通透质感 · 极简三入口工作流 · 5 星优先级 · WebDAV 改动即同步 · 悬浮小组件 · AI 接入
   </p>
 
   <p>
@@ -48,7 +48,7 @@
 
 ## 为什么选择 DoLaToDo
 
-**DoLaToDo** 采用 Monorepo 架构，基于 **Tauri v2 + React + Rust**（桌面端）、**Expo / React Native**（移动端）与 **Node CLI + MCP Server**（AI Agent 桥接）构建，致力于带来干净、顺手、真正属于你自己的全端待办体验：
+**DoLaToDo** 采用 Monorepo 架构，基于 **Tauri v2 + React + Rust**（桌面端）与 **Expo / React Native**（移动端）构建，致力于带来干净、顺手、真正属于你自己的全端待办体验：
 
 - **本地优先，永不丢数据**：所有待办、附件与每日快照全部保存在本地设备，断网秒开、无账号门槛，支持一键导出/导入本地备份。
 - **极简不重复的逻辑**：剔除冗余概念，只保留「待办 / 日历 / 优先级」三大核心视图与「已完成 / 回收站」归档区，桌面端与手机端体验完全统一。
@@ -99,7 +99,7 @@
 - **WebDAV 改动即同步**：原生支持坚果云、Nextcloud、群晖等任意 WebDAV 服务，修改待办后自动即时触发同步；采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试，支持可选 **MHT1 端到端加密**（任务和附件一起加密）与移动端后台定时同步。
 - **内置加速源 & 自动更新**：应用内检查更新时自动选用最快的下载源并强制校验 SHA-256 指纹；Windows 端支持后台静默更新并自动重启。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码只读授权，支持多清单预览勾选与重复导入自动去重。
-- **AI Agent 桥接（CLI / MCP）**：通过 MCP 或 `todo` CLI 经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；详细教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
+- **AI 接入（MCP）**：把一段提示词发给 Claude Code、Codex、Cursor 等电脑上的 AI 助手，就能让它查看、添加和修改待办，不需要网盘和密码，见 [**使用说明**](docs/ai-setup.zh-CN.md)。
 
 ---
 
@@ -169,45 +169,13 @@
 
 ---
 
-## AI Agent 快速接入（MCP & CLI）
+## AI 接入
 
-无需拉取源码，复制一段配置即可让 Claude Code、Cursor 或云端 Agent 经 WebDAV 协同维护你的待办（请先在应用内开启 **WebDAV 多端同步**，也可在 **设置 → 同步与数据 → AI Agent 接入** 中直接复制脱敏配置，桌面版自带所需脚本）：
+1. 打开桌面版的 **设置 → 同步与数据 → AI 接入**，打开“允许这台电脑上的 AI 读写待办”。
+2. 点“复制提示词”，发给电脑上的 AI 助手（Claude Code、Codex、Cursor 等），它会自己完成配置。
+3. 直接说：“帮我加个待办：明天下午3点交报告。”
 
-```json
-{
-  "mcpServers": {
-    "dolatodo": {
-      "command": "npx",
-      "args": ["-y", "https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz"],
-      "env": {
-        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
-        "TODO_WEBDAV_USER": "you@example.com",
-        "TODO_WEBDAV_PASSWORD": "<YOUR_WEBDAV_APP_PASSWORD>",
-        "TODO_AGENT_ID": "agent:claude-code"
-      }
-    }
-  }
-}
-```
-
-<details>
-<summary>独立 <code>todo</code> CLI 命令行快速上手</summary>
-
-```bash
-npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
-
-export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
-export TODO_WEBDAV_USER='you@example.com'
-export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
-
-todo tasks --json
-todo add "评审 Q4 路线图" --due tomorrow --importance high
-todo add "给家里打电话" --remind-in 30m
-```
-
-</details>
-
-> 删除待办、新建列表或分组均内置确认机制以防 AI 误操作。零门槛图文教程见 [**AI 接入入门指南**](docs/ai-setup.zh-CN.md)，HTTP MCP 模式、提醒调度与全部工具参考见 [**MCP 完整配置与参考**](docs/mcp-setup.zh-CN.md)。
+AI 的改动由运行中的软件写入，立即显示，可以撤销；设置了 WebDAV 会照常同步，没设置就只存在本机。软件自带 MCP 服务（`dolatodo.exe --mcp`），不需要 Node.js 和网盘密码。详见 [**使用说明**](docs/ai-setup.zh-CN.md)。
 
 ---
 
@@ -224,24 +192,22 @@ todo add "给家里打电话" --remind-in 30m
 ### 常用命令
 
 ```bash
-# 安装根工作区依赖（core / desktop / agent-bridge）
+# 安装根工作区依赖（core / desktop）
 npm install
 
 # 启动桌面端本地开发（Vite HMR + Tauri 窗口）
 npm run tauri dev
 
-# 一次性运行全仓单测（Vitest projects：core / desktop / assets / agent-bridge）
+# 一次性运行全仓单测（Vitest projects：core / desktop / mobile / assets）
 npm test
 
-# 全端类型检查（core 隔离 / 桌面端 / agent-bridge / 移动端）
+# 全端类型检查（core 隔离 / 桌面端 / 移动端）
 npx tsc --noEmit -p packages/core/tsconfig.json
 npx tsc --noEmit
-npm run agent:typecheck
 npm run mobile:typecheck
 
-# 构建桌面安装包 / AI Agent 桥接产物
+# 构建桌面安装包
 npm run tauri build
-npm run agent:build
 
 # 安装并启动移动端开发服务（独立 node_modules）
 npm --prefix apps/mobile install
@@ -259,7 +225,7 @@ npm run bump 0.6.0
 ```text
 DoLaToDo/
 ├── tsconfig.base.json           跨包共享 TypeScript 严格基线配置
-├── vitest.config.ts             Vitest projects 统一编排 core / desktop / assets / agent-bridge
+├── vitest.config.ts             Vitest projects 统一编排 core / desktop / mobile / assets
 ├── packages/
 │   ├── core/                    @dolatodo/core — 跨端纯 TS 领域内核
 │   │   ├── src/{domain,store,sync,theme,i18n}/
@@ -267,17 +233,14 @@ DoLaToDo/
 │   └── assets/                  应用主 Logo（logo.png）
 ├── apps/
 │   ├── desktop/                 @dolatodo/desktop — Tauri v2 + React 18 + Vite
-│   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
-│   │   ├── tests/               桌面端 Store 单元测试
-│   │   └── src-tauri/           Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、托盘、角标、自动更新）
-│   ├── mobile/                  @dolatodo/mobile — Expo SDK 58 + React 19（Android & iOS）
-│   │   ├── app/                 Expo Router 文件路由页面
-│   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
-│   └── agent-bridge/            dolatodo-mcp — CLI（todo）与 MCP 服务器（dolatodo-mcp / todo-mcp）
-│       ├── src/                 WebDAV 传输、待办变更、提醒调度、CLI 与 MCP 实现
-│       └── tests/               Agent Bridge 单元测试
+│   │   ├── src/{adapter,agent,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
+│   │   ├── tests/               桌面端 Store 与 AI 工具测试
+│   │   └── src-tauri/           Rust 后端（本地存储、系统钥匙串、WebDAV、AI 接入、Graph、托盘、角标、自动更新）
+│   └── mobile/                  @dolatodo/mobile — Expo SDK 58 + React 19（Android & iOS）
+│       ├── app/                 Expo Router 文件路由页面
+│       └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
 ├── tests/                       跨包约定测试
-├── docs/                        用户教程（ai-setup、mcp-setup、ios-sideload）与界面截图
+├── docs/                        用户教程（ai-setup、ios-sideload）与界面截图
 └── scripts/                     版本同步、移动图标生成脚本
 ```
 

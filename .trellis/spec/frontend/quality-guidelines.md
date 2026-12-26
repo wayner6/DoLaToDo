@@ -31,7 +31,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).
 - Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `logging::warn` / `log_startup_issue` (writes to rotating `%APPDATA%\com.dolatodo.app\logs\app.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
 - Tauri 2 multi-window creation/management commands (`WebviewWindowBuilder::new(...).build()`, `close`, option updates) MUST be declared `async fn` — running them synchronously blocks Windows WebView2's COM STA thread and leaves the newly created window permanently blank. Secondary windows (e.g. `"widget"`) MUST follow the single-writer pattern: `"main"` remains the sole writer to `todo-data.json` and broadcasts state via events (`widget:state`), while secondary windows emit intent events (`widget:action`) back to `"main"`.
-- Structured logging MUST go through `@dolatodo/core` (`createLogger`), Rust `logging::{info,warn,error}`, or `apps/agent-bridge/src/logger.ts` (`stderr`-only) — see [logging.md](./logging.md).
+- Structured logging MUST go through `@dolatodo/core` (`createLogger`) or Rust `logging::{info,warn,error}` — see [logging.md](./logging.md).
 
 ---
 
@@ -47,7 +47,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Adding explanatory/footnote hint paragraphs under settings items, toggles, or option lists (e.g. `styles.hint` captions below selection cards); keep labels and option names self-explanatory.
 - Propagating `?` errors from optional OS hooks inside Tauri `.setup()` (`apps/desktop/src-tauri/src/lib.rs`): Windows Release builds use `windows_subsystem = "windows"`, so any `.setup()` error silently flashes the main window and terminates with no UI/console error (e.g., when another app like QQ already holds `Ctrl+Alt+T`).
 - Creating or managing secondary Tauri windows inside synchronous `#[tauri::command] fn` handlers (deadlocks Windows WebView2 STA thread and causes blank windows) or calling `save_db` from secondary windows (causes multi-window write races).
-- Logging raw credentials, tokens, or unredacted URLs, using raw `console.*` in core/bridge production paths, or writing any diagnostic log to `stdout` in `apps/agent-bridge` (breaks MCP stdio framing; see [logging.md](./logging.md)).
+- Logging raw credentials, tokens, or unredacted URLs, using raw `console.*` in production paths, or writing anything but MCP messages to `stdout` in the `--mcp` pipe (breaks MCP stdio framing; see [logging.md](./logging.md)).
 - Swallowing persistence, corrupt-file recovery, or backup failures with empty `.catch(() => {})`.
 
 ---
@@ -59,10 +59,10 @@ Full executable testing standard, naming rules, and progressive coverage gate li
 1. **Static checks (continuous / every PR)**: `tsc` (including `packages/core/tsconfig.json` without DOM) and `cargo check`.
 2. **Unit tests (write during coding, run on every PR)**:
    - Pure logic in `packages/core/src/` (merge, recurrence, sync state machine, search, import, date boundaries, i18n, widget snapshot, crypto envelope) MUST have Vitest coverage under `packages/core/tests/`.
-   - Bug fixes in core/store/bridge/Rust should add a regression test reproducing the bug before or alongside the fix.
+   - Bug fixes in core/store/Rust should add a regression test reproducing the bug before or alongside the fix.
    - Use deterministic inputs (`vi.useFakeTimers()` when date/time sensitive, `beforeEach` store reset, mocks only at I/O boundaries).
 3. **Integration & cross-platform contract tests (write when wiring modules, run on every PR)**:
-   - Desktop store behavior (`apps/desktop/tests/`) and agent-bridge CLI/MCP/WebDAV flows (`apps/agent-bridge/tests/`).
+   - Desktop store behavior (`apps/desktop/tests/`) and the AI tools (`apps/desktop/tests/agent/`).
    - Rust pure/filesystem/crypto logic (`apps/desktop/src-tauri/src/{crypto,storage}.rs`) MUST stay covered by `#[cfg(test)]` and pass `cargo test --lib`.
    - Any change to MHT1 encryption (`cryptoSpec.ts`, `crypto.rs`, `mobileCrypto.ts`) MUST keep the shared golden vector in `tests/fixtures/mht1-golden-vector.json` passing on both Rust and TypeScript (`tests/crypto-golden.test.ts`).
    - Data-model changes require updating `normalizeDb`, testing backward compatibility with legacy `todo-data.json` shapes, and preserving `mergeDB` LWW invariants.
@@ -76,7 +76,7 @@ Full executable testing standard, naming rules, and progressive coverage gate li
 
 - [ ] `npm run verify` (or `tsc`, `vitest --coverage`, `check:release`, and `cargo check` / `cargo test --lib`) passes
 - [ ] New pure logic / bug fixes include corresponding unit or integration tests in the same change
-- [ ] Logging follows [logging.md](./logging.md) (no raw secrets/credentials, no `stdout` logs in `agent-bridge`, no silent persistence `.catch(() => {})`)
+- [ ] Logging follows [logging.md](./logging.md) (no raw secrets/credentials, nothing but MCP messages on `stdout` in `--mcp` mode, no silent persistence `.catch(() => {})`)
 - [ ] New persisted fields handled by `normalizeDb` and `mergeDB`
 - [ ] Any MHT1 crypto change passes `tests/crypto-golden.test.ts` and Rust `crypto::tests`
 - [ ] No secrets in the document; no Microsoft assets

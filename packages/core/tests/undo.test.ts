@@ -125,6 +125,22 @@ describe("3.1 undo", () => {
     expect(task(id).deletedAt).toBeDefined();
   });
 
+  it("undoes changes written by an AI agent", () => {
+    const kept = add("kept");
+    const before = content(s().db);
+    const db = s().db;
+    const added = { ...task(kept), id: "task_ai", title: "from AI" };
+    s().applyAgentChange({
+      ...db,
+      tasks: [...db.tasks.map((t) => (t.id === kept ? { ...t, title: "changed" } : t)), added],
+    });
+    expect(s().db.tasks.map((t) => t.title)).toEqual(["changed", "from AI"]);
+    expect(s().undoNotice).toMatchObject({ label: "undo.agent", undone: false });
+    vi.advanceTimersByTime(1000);
+    s().undoLast();
+    expect(content(s().db)).toEqual(before);
+  });
+
   it("stays silent for edits that are not undoable", () => {
     const id = add("x", { dueDate: todayISO() });
     s().updateTask(id, { title: "y" });

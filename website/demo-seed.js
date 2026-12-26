@@ -141,7 +141,7 @@
           },
           {
             id: "s3",
-            title: isZh ? "打开左上角头像 → 设置，体验暗色模式与 AI 引导" : "Open Settings to try Dark Mode & AI MCP guide",
+            title: isZh ? "打开左上角头像 → 设置，体验暗色模式与 AI 接入" : "Open Settings to try Dark Mode & AI access",
             completed: false,
             order: 2,
             updatedAt: yesterdayTs,
@@ -218,10 +218,10 @@
       {
         id: "task_mcp",
         listId: "list_product",
-        title: isZh ? "配置 Claude Code MCP 连接我的待办" : "Connect Claude Code via MCP Bridge",
+        title: isZh ? "让 Claude Code 帮我管待办" : "Let Claude Code manage my todos",
         notes: isZh
-          ? "运行 `npx -y dolatodo-mcp` 即可通过 WebDAV 协同维护任务。"
-          : "Run `npx -y dolatodo-mcp` to manage tasks over WebDAV.",
+          ? "在设置里打开 AI 接入，把提示词发给它。"
+          : "Turn on AI access in Settings and send it the prompt.",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 1800_000,

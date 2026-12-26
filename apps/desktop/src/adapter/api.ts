@@ -238,6 +238,6 @@ export const api = {
   setCloseBehavior: (quitOnClose: boolean) =>
     invoke<void>("set_close_behavior", { quitOnClose }),
   hideMainWindow: () => invoke<void>("hide_main_window"),
-  /** 随软件附带的 mcp.mjs、cli.mjs 所在目录；开发模式下为 null */
-  agentScriptsDir: () => invoke<string | null>("agent_scripts_dir"),
+  agentStatus: () => invoke<{ enabled: boolean; program: string }>("agent_status"),
+  setAgentEnabled: (enabled: boolean) => invoke<void>("agent_set_enabled", { enabled }),
 };

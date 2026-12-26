@@ -1122,7 +1122,7 @@ section[id] {
 /* Real screenshot stage: big PC shot with the phone overlapping bottom-right */
 
 /* =========================================
-   CODE CARD (MCP / CLI)
+   CODE CARD (AI PROMPT)
    ========================================= */
 .code-card {
   width: 100%;
@@ -1145,27 +1145,9 @@ section[id] {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.code-tabs {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-}
-
-.code-tab {
-  border: none;
-  background: transparent;
-  color: #93a2bd;
-  font-family: var(--mono);
-  font-size: 12px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.code-tab.active {
-  background: rgba(255, 255, 255, 0.11);
-  color: #ffffff;
+.code-title {
+  color: #94a3b8;
+  font-size: 13px;
 }
 
 .copy-btn {

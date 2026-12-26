@@ -1,6 +1,6 @@
 # Directory Structure
 
-> How code is organized across the DoLaToDo monorepo (shared core + Tauri desktop + Expo mobile + AI agent bridge).
+> How code is organized across the DoLaToDo monorepo (shared core + Tauri desktop + Expo mobile).
 
 ---
 
@@ -10,7 +10,7 @@
 DoLaToDo/
 ├── tsconfig.base.json                      Shared strict TS compiler defaults
 ├── tsconfig.json                           Root aggregate typecheck (core + desktop + root tests)
-├── vitest.config.ts                        Vitest projects orchestrating core, desktop, assets & agent-bridge
+├── vitest.config.ts                        Vitest projects orchestrating core, desktop, mobile & assets
 ├── packages/
 │   ├── core/                               @dolatodo/core — 100% pure TypeScript shared domain kernel
 │   │   ├── src/
@@ -65,15 +65,10 @@ DoLaToDo/
 │   │       ├── sync/                       backgroundSync.ts
 │   │       ├── theme/                      logo.ts, colors.ts
 │   │       └── utils/                      lunar.ts
-│   └── agent-bridge/                       dolatodo-mcp — CLI (todo) & MCP server (dolatodo-mcp / todo-mcp)
-│       ├── scripts/build.mjs               esbuild bundle to dist/{cli,mcp}.js
-│       ├── src/                            agent, cli, mcp, transport, remote, mutations, reminder, config, errors, logger
-│       ├── tests/                          Agent bridge tests (Vitest project: agent-bridge)
-│       └── vitest.config.ts
 ├── tests/                                  Cross-package contract tests (`crypto-golden.test.ts`, `release-check.test.ts`, `fixtures/`; Vitest project: assets)
 ├── scripts/                                bump-version.mjs, check-release.mjs, verify.mjs, coverage-summary.mjs, gen-mobile-icons.mjs
 ├── website/                                Bilingual landing page & browser interactive demo (GitHub Pages)
-├── docs/                                   User-facing bilingual guides (ai-setup, mcp-setup, ios-sideload) & screenshots
+├── docs/                                   User-facing bilingual guides (ai-setup, ios-sideload) & screenshots
 └── .trellis/                               Trellis workflow, spec, tasks
 ```
 
@@ -81,7 +76,7 @@ DoLaToDo/
 
 ## Module Organization & Dependency Isolation
 
-- **Workspace boundary (CRITICAL)**: Root `package.json` workspaces explicitly lists `["packages/core", "apps/desktop", "apps/agent-bridge"]` (React 18.3.1 for desktop; `packages/assets` is intentionally excluded because it is not an npm package). `apps/mobile` manages its own `node_modules` and `package-lock.json` (Expo SDK 58 + React 19.3.0) and links `@dolatodo/core` via `"file:../../packages/core"`. Never hoist `apps/mobile` into root workspaces — it would cause React 18/19 and Metro/expo-router hoisting conflicts and bloat desktop CI.
+- **Workspace boundary (CRITICAL)**: Root `package.json` workspaces explicitly lists `["packages/core", "apps/desktop"]` (React 18.3.1 for desktop; `packages/assets` is intentionally excluded because it is not an npm package). `apps/mobile` manages its own `node_modules` and `package-lock.json` (Expo SDK 58 + React 19.3.0) and links `@dolatodo/core` via `"file:../../packages/core"`. Never hoist `apps/mobile` into root workspaces — it would cause React 18/19 and Metro/expo-router hoisting conflicts and bloat desktop CI.
 - **Metro isolation**: `apps/mobile/metro.config.js` watches `packages/core` and `packages/assets` and uses `resolver.blockList` to exclude repo-root `node_modules` (do not use `disableHierarchicalLookup = true`, which breaks nested `@expo/metro-runtime` lookup inside `expo-router`).
 - **Expo SDK 58 conventions**: Do not add a redundant `babel.config.js` referencing `babel-preset-expo` (Expo 58 bundles it inside `expo/node_modules` and auto-loads it). Use `expo-file-system/legacy` for `documentDirectory` / `readAsStringAsync` APIs.
 - **Domain types & pure logic**: Live only in `packages/core/src/{domain,store,sync,theme,i18n}/`. No React, no Tauri `invoke`, no `window`/`localStorage` access (verified in CI by `npx tsc --noEmit -p packages/core/tsconfig.json`). All consumers import strictly from `@dolatodo/core` (`src/index.ts`), never deep subpaths.
@@ -96,6 +91,6 @@ DoLaToDo/
 - Components: `PascalCase.tsx`, named export (`export function TaskRow`); only `App` and Expo Router route screens use default exports.
 - Core & app helper modules: `camelCase.ts`, named exports.
 - Stores: `useStore` (desktop), `useMobileStore` (mobile), both created by `createTodoStore(adapter)`.
-- Test directories: plural `tests/` inside each owning package (`packages/core/tests/`, `apps/desktop/tests/`, `apps/agent-bridge/tests/`) plus root `tests/` for cross-package asset checks.
+- Test directories: plural `tests/` inside each owning package (`packages/core/tests/`, `apps/desktop/tests/`) plus root `tests/` for cross-package asset checks.
 - Desktop CSS: kebab-case classes in `apps/desktop/src/styles.css`.
 - Data IDs: `uid("task"|"list"|"step"|"dev")` from `@dolatodo/core`.

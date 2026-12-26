@@ -45,7 +45,8 @@ import { UndoToast } from "./components/ui/UndoToast";
 import { ReminderToast } from "./components/ui/ReminderToast";
 import { focusTaskRow } from "./utils/rowFocus";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
-import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
+import { useAgentAccess } from "./agent/access";
+import { AgentDialog } from "./components/dialogs/AgentDialog";
 import { MigrationWizard } from "./components/dialogs/MigrationWizard";
 import { UpdateDialog } from "./components/dialogs/UpdateDialog";
 import {
@@ -169,6 +170,12 @@ export default function App() {
         /* 浏览器预览模式 */
       }
       await useStore.getState().init();
+      await useAgentAccess
+        .getState()
+        .start()
+        .catch((err) => {
+          runtimeLog.warn("start agent access failed", { error: formatLogError(err) });
+        });
     })();
   }, []);
 
@@ -1088,7 +1095,7 @@ export default function App() {
       ) : null}
 
       {dialog === "sync" ? <SyncDialog /> : null}
-      {dialog === "agent" ? <AgentBridgeDialog /> : null}
+      {dialog === "agent" ? <AgentDialog /> : null}
       {dialog === "migration" ? <MigrationWizard /> : null}
       {updateDialogOpen && availableUpdate ? (
         <UpdateDialog

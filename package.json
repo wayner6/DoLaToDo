@@ -6,8 +6,7 @@
   "license": "MIT",
   "workspaces": [
     "packages/core",
-    "apps/desktop",
-    "apps/agent-bridge"
+    "apps/desktop"
   ],
   "scripts": {
     "dev": "npm --workspace @dolatodo/desktop run dev",
@@ -24,10 +23,7 @@
     "mobile:dev": "npm --prefix apps/mobile run start -- --dev-client --tunnel",
     "mobile:android": "npm --prefix apps/mobile run android",
     "mobile:ios": "npm --prefix apps/mobile run ios",
-    "mobile:typecheck": "npm --prefix apps/mobile run typecheck",
-    "agent:build": "npm --workspace dolatodo-mcp run build",
-    "agent:test": "npm --workspace dolatodo-mcp test",
-    "agent:typecheck": "npm --workspace dolatodo-mcp run typecheck"
+    "mobile:typecheck": "npm --prefix apps/mobile run typecheck"
   },
   "devDependencies": {
     "@noble/ciphers": "^2.5.0",

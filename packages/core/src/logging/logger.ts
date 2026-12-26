@@ -2,9 +2,8 @@
  * Shared structured logger with automatic credential/token redaction.
  *
  * Platform-neutral (zero Node/DOM/RN dependencies) so `packages/core`,
- * `apps/desktop`, `apps/mobile`, and `apps/agent-bridge` share one logging
- * contract while attaching platform-specific sinks (console, Tauri file log,
- * MCP stderr, etc.).
+ * `apps/desktop` and `apps/mobile` share one logging contract while attaching
+ * platform-specific sinks (console, Tauri file log, etc.).
  */
 
 export type LogLevel = "debug" | "info" | "warn" | "error" | "silent";

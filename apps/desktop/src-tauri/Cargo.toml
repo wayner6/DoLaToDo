@@ -32,5 +32,6 @@ base64 = "0.22"
 rand = "0.8"
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"
+dirs = "7"
 minisign-verify = "0.3.2"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

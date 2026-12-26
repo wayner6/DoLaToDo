@@ -117,7 +117,8 @@ export type UndoLabel =
   | "undo.starred"
   | "undo.rescheduled"
   | "undo.listDeleted"
-  | "undo.groupDeleted";
+  | "undo.groupDeleted"
+  | "undo.agent";
 
 /** 操作后短暂显示的提示；undone 表示这次显示的是撤销结果 */
 export interface UndoNotice {
@@ -259,6 +260,8 @@ export interface StoreState {
   deleteRemoteAttachments: (relPaths: string[]) => Promise<number>;
   replaceDb: (db: DB) => void;
   flushSave: () => Promise<void>;
+  /** 写入 AI 工具算好的结果；next 必须由当前 db 同步得出，可以撤销 */
+  applyAgentChange: (next: DB) => void;
 }
 
 export function normalizeDb(raw: Partial<DB>): DB {
@@ -2038,6 +2041,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
         set({ db });
         schedule(db, true);
       },
+
+      applyAgentChange: (next) => undoable("undo.agent", () => commit(() => next, true)),
 
       flushSave: async () => {
         if (saveTimer) {

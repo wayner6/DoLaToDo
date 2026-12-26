@@ -6,7 +6,7 @@
 
 ## 1. Scope / Trigger
 
-Apply this spec on every feature, refactor, dependency update, or bug fix across `packages/core`, `apps/desktop`, `apps/mobile`, `apps/agent-bridge`, `apps/desktop/src-tauri`, and `scripts/`.
+Apply this spec on every feature, refactor, dependency update, or bug fix across `packages/core`, `apps/desktop`, `apps/mobile`, `apps/desktop/src-tauri`, and `scripts/`.
 
 **Core Rule**: Write tests in the **same commit/PR** as the implementation or bug fix — never defer tests until release.
 
@@ -16,11 +16,11 @@ Apply this spec on every feature, refactor, dependency update, or bug fix across
 
 | Layer | Vitest / Cargo Project | Directory | Environment | When Run |
 | --- | --- | --- | --- | --- |
-| **L1 Static** | TypeScript (`core`, `desktop`, `agent-bridge`, `mobile`) + `cargo check` + `check:release` | All packages | Node / Rust | Every PR, push, pre-release |
+| **L1 Static** | TypeScript (`core`, `desktop`, `mobile`) + `cargo check` + `check:release` | All packages | Node / Rust | Every PR, push, pre-release |
 | **L2 Unit (Core)** | `core` | `packages/core/tests/*.test.ts` | `node` (zero DOM) | Every PR, push, pre-release |
 | **L2 Unit (Rust)** | `cargo test --lib` | `apps/desktop/src-tauri/src/*.rs` (`#[cfg(test)]`) | Native OS (Win/Mac/Linux) | Every PR, push, pre-release |
 | **L3 Integration (Desktop Store)** | `desktop` | `apps/desktop/tests/*.test.ts` | `node` | Every PR, push, pre-release |
-| **L3 Integration (Agent Bridge)** | `agent-bridge` | `apps/agent-bridge/tests/*.test.ts` | `node` | Every PR, push, pre-release |
+| **L3 Integration (AI tools)** | `desktop` | `apps/desktop/tests/agent/*.test.ts` | `node` | Every PR, push, pre-release |
 | **L3 Cross-Package Contracts** | `assets` | `tests/*.test.ts` + `tests/fixtures/` | `node` | Every PR, push, pre-release |
 | **L4 Pre-Release E2E / Smoke** | Manual / CDP / `adb` | Temporary artifacts in gitignored `.test-artifacts/` | Real Desktop / Android / iOS | Before tagging a release |
 
@@ -56,7 +56,7 @@ Configured in [vitest.config.ts](../../../vitest.config.ts) with `@vitest/covera
 - **No live network calls**: Mock only at I/O boundaries (`SyncTransport`, `PlatformAdapter`, HTTP server on `127.0.0.1:0`).
 
 ### Bug Fix Regression Mandate
-Every bug fix in `packages/core`, `apps/desktop/src/store`, `apps/agent-bridge`, or Rust `src-tauri/src` MUST include a regression test that:
+Every bug fix in `packages/core`, `apps/desktop/src/{store,agent}`, or Rust `src-tauri/src` MUST include a regression test that:
 1. Fails against the buggy behavior (verify mentally or by reverting the fix — never write tautological tests).
 2. Passes with the fix in place.
 

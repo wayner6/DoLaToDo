@@ -57,7 +57,7 @@ const commit = (fn: (db: DB) => DB, immediate = false) => {
 - `reorderGroups(orderedIds)` is the single entry point for group reordering: it assigns sequential `order` values with `touch` in one commit, ignores unknown ids, and leaves unlisted groups untouched. Desktop dnd-kit and mobile long-press drag both call it.
 - Repeated tasks: on completion, `buildNextTask` creates the next instance; duplicates are deduped by `occurrenceKey` in `merge.ts`. `recurrence.basis` is `"schedule" | "completion"`.
 - One task type: every item is a todo. There is no `kind`, `startDate` or `myDay`, and no conversion code for documents written before these were removed.
-- Scheduling (`packages/core/src/domain/schedule.ts`): a todo has a due date (`dueDate`, optional `dueTime`) and, separately, an optional single-day `timeblock` for its planned hours. All-day dates are pure `YYYY-MM-DD` strings to avoid timezone drift. Reminders live in `reminders[]`; `reminderAt` is the next trigger time computed from them, and Microsoft import and the agent bridge may set only `reminderAt`.
+- Scheduling (`packages/core/src/domain/schedule.ts`): a todo has a due date (`dueDate`, optional `dueTime`) and, separately, an optional single-day `timeblock` for its planned hours. All-day dates are pure `YYYY-MM-DD` strings to avoid timezone drift. Reminders live in `reminders[]`; `reminderAt` is the next trigger time computed from them, and Microsoft import and the AI tools may set only `reminderAt`.
 - `replaceDb` is reserved for sync/import/restore; it persists immediately.
 
 ---
@@ -86,84 +86,43 @@ Components call these inside `useMemo` keyed by `db` and the relevant view.
 
 ---
 
-## Scenario: External AI agent as a third sync client
+## Scenario: AI agent on the same computer
 
 ### 1. Scope / Trigger
 
-External agents (Hermes/OpenClaw on a cloud server, Claude Code on a PC) maintain todos through `apps/agent-bridge`, exposed as the `todo` CLI and a `todo-mcp` MCP server. The bridge is not part of the apps; it is another WebDAV sync client. Any change to this contract affects desktop, mobile and every agent.
+AI assistants change todos through the running desktop app, which stays the only writer of `todo-data.json`. They never touch the file or the WebDAV folder.
 
-### 2. Signatures
-
-```ts
-// apps/agent-bridge public surface
-loadConfig(env?): BridgeConfig            // WebDAV env required
-readRemote(config, transport?): Promise<{ db: DB; etag: string | null }>
-mutateRemote<T>(config, mutator: (db: DB) => MutationOutcome<T>, options?): Promise<MutateRemoteOutcome<T>>
-completeTask(db, id, completed, agentId): MutationOutcome<Task>
-createList(db, { name, groupId? }, agentId): MutationOutcome<TaskList>  // MCP elicitation / CLI --confirm first
-createGroup(db, { name }, agentId): MutationOutcome<TaskGroup>        // MCP elicitation / CLI --confirm first
+```text
+agent ⇄ stdio ⇄ dolatodo --mcp ⇄ 127.0.0.1:<port> ⇄ running app (Rust) ⇄ Channel ⇄ main WebView: McpServer → useStore.applyAgentChange
 ```
 
-`MutationOutcome<T> = { db: DB; result: T; summary: { action, taskIds, details? } }`.
+### 2. Contracts
 
-### 3. Contracts
+- `<app_data_dir>/agent.json` (`{port, token}`) exists exactly when AI access is on. The token is new on every start and must be the first line of a connection. Never log it.
+- The pipe (`agent/pipe.rs`) knows nothing about todos. If the app is not running it starts it with `--background` (tray only), and it replays `initialize` after the app restarts.
+- Tools live in `apps/desktop/src/agent/`. Mutators in `mutations.ts` are pure (`db → {db, result, summary}`) and set `updatedBy` to `db.deviceId`.
+- Every write goes through `applyAgentChange`, then `flushSave`, and only then is answered. It lands on the undo stack and triggers sync like a user edit.
+- Same defaults as the UI: a due time without `reminders`/`reminderAt` reminds on time; completing uses `completeTaskInDb`.
+- Agents cannot change `settings`, `deviceId`, `lastSyncAt`, `shared` or attachments, and cannot rename or delete lists or groups.
+- The CSP forbids `new Function`, so `McpServer` gets `passThroughValidator`; zod still validates tool input.
 
-- Data source: `TODO_WEBDAV_URL` / `TODO_WEBDAV_USER` / `TODO_WEBDAV_PASSWORD`; plain JSON `data.json` only.
-- Identity: `TODO_AGENT_ID` (default `agent:unknown`) becomes `updatedBy` on every touched entity.
-- Every touched entity: `updatedAt = max(now, previous + 1)`.
-- Writes start from the downloaded remote document, then go through core `doSyncWith` (ETag `If-Match`, single 412 re-merge + retry).
-- Never change `settings`, `deviceId`, or `lastSyncAt`; never hard-delete. Lists/groups are add-only: `createList`/`createGroup` append one entity (trimmed, case-insensitively unique among active peers, `order = max(active order) + 1`) only after the user confirms; rename/delete stay out of scope.
-- Completing an incomplete recurring task appends `buildNextTask` unless an active task with the same `occurrenceKey` exists (same as `toggleComplete`).
-- Merge remains entity-level last-writer-wins; agents must read before write and avoid tasks the user is editing.
-
-### 4. Validation & Error Matrix
+### 3. Error Matrix
 
 | Condition | Result |
 |---|---|
-| WebDAV env missing | `CONFIG_MISSING` before any fetch; message tells the user to enable WebDAV sync and name the three env vars |
-| Remote body is not JSON | `ENCRYPTED_OR_INVALID_REMOTE`; E2E encryption is unsupported by the bridge |
-| Remote document missing | `REMOTE_NOT_FOUND`; do not create a default document |
-| 401/403 | `AUTH_FAILED`; credentials redacted from messages |
-| 412 after one retry | `CONFLICT` |
-| Unknown task/list id | `NOT_FOUND` |
-| Unknown/deleted group id on list creation | `NOT_FOUND` |
-| Duplicate list/group name (case-insensitive) | `INVALID_INPUT`; message names the existing id |
-| Invalid field/date/time, empty or >100-char structure name | `INVALID_INPUT` |
-| User declines/cancels, or CLI misses `--confirm` | `USER_DECLINED` before any fetch |
-| MCP client cannot elicit confirmation | `CONFIRMATION_UNSUPPORTED` before any fetch |
+| Access is off | JSON-RPC error naming the setting; the app is not started |
+| App cannot be started within 30 s | JSON-RPC error asking the user to open it |
+| Data failed to load | `APP_NOT_READY` |
+| Unknown or deleted task/list/group id | `NOT_FOUND` |
+| Invalid field, date, time or name; delete without `confirm: true` | `INVALID_INPUT` |
+| User declines a new list/group | `USER_DECLINED`, nothing written |
+| Client cannot ask the user | `CONFIRMATION_UNSUPPORTED`, nothing written |
 
-### 5. Good/Base/Bad Cases
+### 4. Tests Required
 
-- Good: agent reads the remote, mutates the downloaded DB, uploads through `doSyncWith`; settings untouched.
-- Base: concurrent client edit between download and upload → merge + If-Match retry; documented LWW may drop one entity's fields.
-- Bad: building a fresh `createDB()` for the upload (resets settings), editing `data.json` directly, bumping `lastSyncAt`, or completing a recurring task without `buildNextTask`.
-
-### 6. Tests Required
-
-- Mutators: created/updated fields, tombstone behavior, order rules, recurring completion creates exactly one next occurrence, no duplicate on re-complete.
-- List/group creation: trimming, active-group validation, `max(active order) + 1`, attribution, case-insensitive duplicate rejection with the existing id.
-- Confirmation: MCP accept creates, decline/cancel/unsupported performs zero WebDAV calls; CLI `--confirm` guard and `--dry-run`.
-- Preservation: `settings` (byte-equal JSON), `deviceId`, `lastSyncAt` unchanged for every mutator and through `mutateRemote`.
-- Transport: ETag capture, `If-Match`, 412 re-merge + retry, second 412 → `CONFLICT`, 401 → `AUTH_FAILED`, timeout → `NETWORK_ERROR`, non-JSON → `ENCRYPTED_OR_INVALID_REMOTE`, missing config → zero fetches.
-- Integration: CLI/MCP write then desktop/mobile sync see the change.
-
-### 7. Wrong vs Correct
-
-#### Wrong
-
-```ts
-const db = createDB("agent");              // resets settings/deviceId
-db.tasks.push(createTask("agent", input));
-await doSyncWith(db, cfg, transport);      // uploads default settings
-```
-
-#### Correct
-
-```ts
-const { db } = await fetchRemote(cfg, transport); // keep remote settings/deviceId
-const outcome = createTask(db, input, cfg.agentId);
-await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
-```
+- `apps/desktop/tests/agent/`: mutators, reminder rules, tool results and errors, confirmation, hub connections.
+- Rust `agent` tests: access file, token check, message relay, replayed session.
+- By hand on a real build: hidden window, app closed and started by the agent, switch turned off, update while connected.
 
 ---
 
@@ -177,4 +136,4 @@ await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
 - Storing derived data (counts, filtered lists) in the DB.
 - Persisting secrets or WebDAV config into `db.shared` (would sync credentials).
 - Calling `commit` inside an effect that depends on `db` → infinite save loop.
-- External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), completing a recurring task without `buildNextTask` (stalls the series), or creating a list/group without the user's confirmation (MCP elicitation or CLI `--confirm`).
+- AI tool writes that bypass `applyAgentChange` (no undo, no sync), or that create a list/group without asking the user.

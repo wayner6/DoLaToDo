@@ -6,13 +6,13 @@
     <title>DoLaToDo — 本地优先的跨平台待办</title>
     <meta
       name="description"
-      content="简单好用的跨平台本地待办，支持 Windows、macOS、Linux、Android 和 iOS。数据留在本地，支持 WebDAV 同步、MCP 接入 AI，以及导入 Microsoft To Do 旧清单。"
+      content="简单好用的跨平台本地待办，支持 Windows、macOS、Linux、Android 和 iOS。数据留在本地，支持 WebDAV 同步、AI 接入，以及导入 Microsoft To Do 旧清单。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="DoLaToDo — 本地优先的跨平台待办" />
     <meta
       property="og:description"
-      content="本地优先的跨平台待办应用，支持 WebDAV 同步与 AI Agent MCP 接入。"
+      content="本地优先的跨平台待办应用，支持 WebDAV 同步与 AI 接入。"
     />
     <meta
       property="og:image"
@@ -317,15 +317,13 @@
           <div class="showcase-card">
             <div class="showcase-grid">
               <div class="showcase-text">
-                <p class="kicker" data-i18n="ai.kicker">MCP &amp; CLI</p>
-                <h3 class="card-subhead" data-i18n="ai.title">一行命令接入，双端自动同步</h3>
-                <p class="showcase-desc" data-i18n="ai.subtitle">
-                  通过 <code>npx -y dolatodo-mcp</code> 读写同一份 WebDAV 数据，写代码时顺口让 AI 记下待办、拆解子步骤，电脑和手机随即同步更新。
-                </p>
+                <p class="kicker" data-i18n="ai.kicker">AI 接入</p>
+                <h3 class="card-subhead" data-i18n="ai.title">发一段提示词，AI 就能帮你记</h3>
+                <p class="showcase-desc" data-i18n="ai.subtitle">在设置里打开 AI 接入，把提示词发给电脑上的 AI 助手，它会自己完成配置。之后说一句“明天下午3点交报告”，待办就加好了。</p>
                 <ul class="check-list">
-                  <li data-i18n="ai.point1">支持 stdio 与 HTTP 两种 MCP 模式，附带独立 <code>todo</code> 命令行</li>
+                  <li data-i18n="ai.point1">改动由软件在本机写入，立即显示，可以撤销</li>
                   <li data-i18n="ai.point2">删任务、新建列表或分组都会先确认，避免 AI 误操作</li>
-                  <li data-i18n="ai.point3">应用设置内直接生成脱敏配置，复制贴上就能用</li>
+                  <li data-i18n="ai.point3">不需要网盘和密码；设置了同步就自动同步到手机</li>
                 </ul>
                 <a
                   class="text-link"
@@ -343,28 +341,12 @@
               <div class="showcase-media">
                 <div class="code-card">
                   <div class="code-head">
-                    <div class="code-tabs" role="tablist">
-                      <button type="button" class="code-tab active" data-code-tab="mcp">MCP (.mcp.json)</button>
-                      <button type="button" class="code-tab" data-code-tab="cli">CLI (todo)</button>
-                    </div>
+                    <span class="code-title" data-i18n="ai.promptLabel">发给 AI 的提示词</span>
                     <button type="button" class="copy-btn" id="copy-code-btn" data-i18n="ai.copy">
                       复制
                     </button>
                   </div>
-                  <pre id="ai-code-block"><code>{
-  "mcpServers": {
-    "dolatodo": {
-      "command": "npx",
-      "args": ["-y", "dolatodo-mcp"],
-      "env": {
-        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
-        "TODO_WEBDAV_USER": "you@example.com",
-        "TODO_WEBDAV_PASSWORD": "&lt;YOUR_WEBDAV_APP_PASSWORD&gt;",
-        "TODO_AGENT_ID": "agent:claude-code"
-      }
-    }
-  }
-}</code></pre>
+                  <pre id="ai-code-block"><code></code></pre>
                 </div>
               </div>
             </div>
@@ -571,7 +553,7 @@
           <a href="https://github.com/wayner6/DoLaToDo" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="https://github.com/wayner6/DoLaToDo/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">历史版本</a>
           <a href="https://github.com/wayner6/DoLaToDo/blob/master/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.changelog">更新日志</a>
-          <a href="https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.zh-CN.md" data-href-en="https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.md" data-href-zh="https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.zh-CN.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.aiDocs">MCP 文档</a>
+          <a href="https://github.com/wayner6/DoLaToDo/blob/master/docs/ai-setup.zh-CN.md" data-href-en="https://github.com/wayner6/DoLaToDo/blob/master/docs/ai-setup.md" data-href-zh="https://github.com/wayner6/DoLaToDo/blob/master/docs/ai-setup.zh-CN.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.aiDocs">AI 接入</a>
           <a href="https://linux.do/" target="_blank" rel="noopener noreferrer">LINUX DO</a>
         </div>
       </div>
