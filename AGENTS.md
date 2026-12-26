@@ -74,6 +74,7 @@ agent ⇄ dolatodo --mcp（agent/pipe.rs）⇄ 软件（agent/mod.rs）⇄ 主�
 
 GitHub Actions 会构建、签名并发布，再把安装包复制到 Gitee。复制很慢，可能要一小时；失败时用 “Publish to Gitee” 填 tag 重跑。macOS 任务分配不到机器会显示 cancelled，重跑即可。
 
+- Gitee 把最后修改的发行版当作最新版，软件的更新检查也用这个结果。改过旧版本的说明，或给旧 tag 重跑上传后，要再修改并保存一次最新版。
 - 已发布的 `v*` tag 不能覆盖或删除，有问题就发下一个补丁版本。
 - `master` 上有暂不发布的提交时，从上一个 tag 建 `hotfix/vX.Y.Z` 分支修复并发布，再合回 `master`。
 - 发布前要在手机上试用，可以用 “Mobile Release” 单独构建安装包，不会公开发布。

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
 > **所有设备要一起升级**：旧版仍会把日程当作单独的类型，也打不开加密后的附件。
 
 ### Added
