@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
@@ -35,7 +34,6 @@ import { useStore } from "../../store/useStore";
 import {
   DEFAULT_LIST_ID,
   DEFAULT_TIMEBLOCK_MINUTES,
-  THEME_COLORS,
   activeLists,
   activeTasks,
   addDaysISO,
@@ -45,15 +43,12 @@ import {
   hasTaskTimeblock,
   listAccentColor,
   normalizeTaskSchedule,
-  presetTone,
   resizeTaskTimeblock,
   resolveWeekStartsOn,
   sanitizeTaskTimeblock,
   taskCalendarDate,
-  taskCalendarRange,
   timeblockDurationMinutes,
   todayISO,
-  type ListTheme,
   type MessageKey,
   type Task,
   type TaskPriority,
@@ -71,10 +66,6 @@ import {
   viewKey,
   type View,
 } from "@dolatodo/core";
-import {
-  smartTheme,
-  themeAccent,
-} from "../../theme/themes";
 import { splitLeadingEmoji } from "@dolatodo/core";
 import { QuickAdd } from "../task/QuickAdd";
 import { ArrowUpDown, ListChecks, Search } from "lucide-react";
@@ -276,7 +267,7 @@ export function MainPane({
 
   const plannerTasks = useMemo(() => {
     if (!plannerVisible) return [];
-    return activeTasks(db).filter((item) => taskCalendarRange(item) !== null);
+    return activeTasks(db).filter((item) => taskCalendarDate(item) !== undefined);
   }, [db, plannerVisible]);
 
   const weekStartsOn = useMemo(
@@ -471,36 +462,21 @@ export function MainPane({
     requestAnimationFrame(() => revealTaskRow(task.id));
   };
 
-  const listForTheme = useMemo(
-    () =>
-      view.type === "list"
-        ? db.lists.find((l) => l.id === view.id && !l.deletedAt)
-        : undefined,
-    [db, view],
-  );
-
-  const theme: ListTheme | undefined =
-    view.type === "list" ? listForTheme?.theme : smartTheme(db, view.id);
+  const currentList =
+    view.type === "list"
+      ? db.lists.find((l) => l.id === view.id && !l.deletedAt)
+      : undefined;
   // 自定义列表：名称开头的 emoji 作为标题图标，其余作为标题文字
   const listNameDisplay =
     view.type === "list" ? splitLeadingEmoji(info.title) : null;
   const titleEmoji =
     view.type === "list" && view.id !== DEFAULT_LIST_ID
-      ? listNameDisplay?.emoji ?? theme?.emoji
+      ? listNameDisplay?.emoji
       : undefined;
   const titleText =
     listNameDisplay?.emoji && listNameDisplay.text
       ? listNameDisplay.text
       : info.title;
-  const hasBanner = Boolean(theme?.preset || theme?.image || theme?.color);
-  const themePhoto = Boolean(theme?.preset || theme?.image);
-  const themeColorLight = theme?.color
-    ? (THEME_COLORS.find((c) => c.value === theme.color)?.light ?? false)
-    : false;
-  const artLight = Boolean(
-    theme?.preset && presetTone(theme.preset) === "light",
-  );
-
   useEffect(() => {
     const currentViewKey = viewKey(view);
     const viewChanged = prevViewKeyRef.current !== currentViewKey;
@@ -600,7 +576,7 @@ export function MainPane({
         {menuOpen ? (
           <ViewMenu
             view={view}
-            list={listForTheme}
+            list={currentList}
             sort={sort}
             canDelete={view.type === "list" && view.id !== DEFAULT_LIST_ID}
             fixed={view.type === "list" && view.id === DEFAULT_LIST_ID}
@@ -616,7 +592,7 @@ export function MainPane({
               setMenuOpen(false);
               if (view.type !== "list") return;
               const listId = view.id;
-              const listName = listForTheme?.name ?? info.title;
+              const listName = currentList?.name ?? info.title;
               confirmDelete({
                 title: t("list.deleteTitle"),
                 message: t("list.deleteMessage", { name: listName }),
@@ -632,25 +608,11 @@ export function MainPane({
     </>
   );
 
-  const accent = themeAccent(theme);
-  const accentStyle = accent
-    ? ({
-        "--theme-accent-light": accent.base,
-        "--theme-accent-hover-light": accent.hover,
-        "--theme-accent-dark": accent.darkBase,
-        "--theme-accent-hover-dark": accent.darkHover,
-      } as CSSProperties)
-    : undefined;
   const mainElement = (
     <main
       className={`main ${isCalendar ? "calendar-page" : ""} ${
         plannerVisible ? "planner-open" : ""
-      } ${hasBanner ? "on-image" : ""} ${
-        themePhoto ? "on-photo" : ""
-      } ${theme?.color ? "on-color" : ""} ${
-        themeColorLight ? "on-light" : ""
-      } ${artLight ? "on-art-light" : ""}`}
-      style={accentStyle}
+      }`}
     >
       <div className="main-header">
         {onOpenSidebar ? (

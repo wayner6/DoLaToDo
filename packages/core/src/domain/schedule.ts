@@ -2,7 +2,6 @@ import {
   addDaysISO,
   combineDateTime,
   dateToISO,
-  daysBetweenISO,
   dueDateLabel,
   nowHHmm,
   reminderLabel,
@@ -65,18 +64,6 @@ export function minutesToHHmm(totalMinutes: number): string {
   const h = Math.floor(normalized / 60);
   const m = normalized % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-export function diffDateTimeMinutes(
-  startDate: string,
-  startTime: string,
-  endDate: string,
-  endTime: string,
-): number {
-  return (
-    daysBetweenISO(startDate, endDate) * 1440 +
-    (hhmmToMinutes(endTime) - hhmmToMinutes(startTime))
-  );
 }
 
 export function defaultNextHourHHmm(now: Date = new Date()): string {
@@ -181,7 +168,7 @@ export function resolveReminderTimestamp(
   return dt.getTime() + reminder.minutes * 60_000;
 }
 
-/** 解析任务所有有效提醒时间戳（升序去重）；无 reminders 数组时兼容读取 reminderAt */
+/** 解析任务所有有效提醒时间戳（升序去重）；没有 reminders 时用单个的 reminderAt */
 export function resolveTaskReminderTimestamps(
   task: Pick<
     Task,
@@ -374,8 +361,8 @@ export function clearTaskDueDate(
       { now },
     );
   }
-  // 兼容旧数据：仅存在独立 reminderAt 时予以保留
-  const legacyAt =
+  // 只有单个提醒时刻的任务（微软导入、AI 接入）：保留它
+  const singleAt =
     typeof cur.reminderAt === "number" && Number.isFinite(cur.reminderAt)
       ? cur.reminderAt
       : undefined;
@@ -383,8 +370,8 @@ export function clearTaskDueDate(
     dueDate: undefined,
     dueTime: undefined,
     isAllDay: true,
-    reminders: legacyAt !== undefined ? [{ kind: "absolute", at: legacyAt }] : undefined,
-    reminderAt: legacyAt,
+    reminders: singleAt !== undefined ? [{ kind: "absolute", at: singleAt }] : undefined,
+    reminderAt: singleAt,
     recurrence: undefined,
   };
 }
@@ -509,7 +496,7 @@ export function toggleTaskReminder(
   return onlyDefault ? [target] : [...rest, target];
 }
 
-/** 从旧任务平滑构造编辑态日期对象（兼容仅存在 reminderAt 的旧任务） */
+/** 构造编辑态日期对象；只有单个提醒时刻的任务也转成 reminders */
 export function taskToScheduleFields(task: Task): TaskScheduleFields {
   const reminders =
     task.reminders && task.reminders.length > 0

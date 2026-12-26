@@ -1,4 +1,3 @@
-import { convertLegacyTask } from "../domain/legacyTask";
 import { create } from "zustand";
 import type { PlatformAdapter, SyncTransport } from "./adapter";
 import {
@@ -177,7 +176,6 @@ export interface StoreState {
   addList: (name: string, groupId?: string) => string | null;
   renameList: (id: string, name: string) => void;
   setListTheme: (id: string, theme: ListTheme | undefined) => void;
-  setShared: (key: string, value: unknown) => void;
   deleteList: (id: string) => void;
   reorganizeLists: (entries: { id: string; groupId?: string }[]) => void;
 
@@ -324,19 +322,15 @@ export function normalizeDb(raw: Partial<DB>): DB {
     tasks: Array.isArray(raw.tasks)
       ? raw.tasks
           .filter((t): t is Task => Boolean(t && typeof t === "object"))
-          .map((raw) => {
-          const t = convertLegacyTask(raw);
-          return {
+          .map((t) => ({
             ...t,
-            kind: "todo" as const,
             completed: Boolean(t.completed),
             isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
             timeblock: sanitizeTaskTimeblock(t.timeblock),
             reminders: sanitizeTaskReminders(t.reminders),
             steps: Array.isArray(t.steps) ? t.steps : [],
             attachments: Array.isArray(t.attachments) ? t.attachments : [],
-          };
-        })
+          }))
       : [],
     shared: raw.shared && typeof raw.shared === "object" ? raw.shared : {},
     settings: mergedSettings,
@@ -402,10 +396,6 @@ export function createTodoStore(adapter: PlatformAdapter) {
           typeof parsed.savedAt === "number"
         ) {
           return { savedAt: parsed.savedAt, db: parsed.db as Partial<DB> };
-        }
-        // 兼容旧格式：直接把 DB 存在 LS_KEY 里
-        if (Array.isArray(parsed.lists) && Array.isArray(parsed.tasks)) {
-          return { savedAt: 0, db: parsed as Partial<DB> };
         }
       } catch {
         return null;
@@ -686,30 +676,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
           encrypt: plan ? plan.encrypt : Boolean(s.webdavEncrypt),
           passphrase: plan ? plan.passphrase : stored,
         };
-        // 兼容旧版：若本地曾配置过头像/昵称/副标题但尚未写入 shared.profile，以极小时间戳补入，确保远端无资料时能上传、远端已有较新资料时自动让位
-        const localForSync: DB =
-          !db.shared?.[SHARED_PROFILE_KEY] &&
-          (s.avatar?.relPath || s.profileName?.trim() || s.profileSubtitle?.trim())
-            ? {
-                ...db,
-                shared: {
-                  ...db.shared,
-                  [SHARED_PROFILE_KEY]: {
-                    value: {
-                      name: s.profileName?.trim() || undefined,
-                      subtitle: s.profileSubtitle?.trim() || undefined,
-                      avatar: s.avatar,
-                    } satisfies SharedProfile,
-                    updatedAt: 1,
-                    updatedBy: db.deviceId,
-                  },
-                },
-              }
-            : db;
-
         const remoteKey = JSON.stringify([cfg.url, cfg.user, cfg.encrypt]);
         const changeEncryption = plan?.resolve(stored);
-        const outcome = await doSyncWith(localForSync, cfg, transport, {
+        const outcome = await doSyncWith(db, cfg, transport, {
           changeEncryption,
           // 调整加密设置时必须真正读到远端，才能核对口令
           knownRemote:
@@ -1072,13 +1041,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
             }
           }
 
-          // 清空到期的回收站内容和旧版本留下的「已彻底删除」内容。
+          // 清空到期的回收站内容。
           // 不走 commit：刷新 updatedAt 会盖掉别的设备上较晚的恢复操作。
           db = {
             ...db,
-            tasks: db.tasks.map((t) =>
-              t.purged || isExpiredTrash(t) ? scrubPurgedTask(t) : t,
-            ),
+            tasks: db.tasks.map((t) => (isExpiredTrash(t) ? scrubPurgedTask(t) : t)),
           };
 
           setActiveLocale(resolveLocale(db.settings.language));
@@ -1208,16 +1175,6 @@ export function createTodoStore(adapter: PlatformAdapter) {
           lists: db.lists.map((l) =>
             l.id === id ? { ...l, theme, ...touch(db.deviceId) } : l,
           ),
-        }));
-      },
-
-      setShared: (key, value) => {
-        commit((db) => ({
-          ...db,
-          shared: {
-            ...db.shared,
-            [key]: { value, updatedAt: nowMs(), updatedBy: db.deviceId },
-          },
         }));
       },
 
@@ -1935,12 +1892,6 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 updatedAt: nowMs(),
                 updatedBy: db.deviceId,
               },
-            },
-            settings: {
-              ...db.settings,
-              profileName: next.name,
-              profileSubtitle: next.subtitle,
-              avatar: next.avatar,
             },
           };
         });

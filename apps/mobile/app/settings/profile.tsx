@@ -18,7 +18,7 @@ import { ActionSheet, type ActionSheetItem } from "../../src/components/ActionSh
 import { useAvatar } from "../../src/hooks/useAvatar";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
-import { APP_LOGO } from "../../src/theme/backgrounds";
+import { APP_LOGO } from "../../src/theme/logo";
 import { usePalette } from "../../src/theme/colors";
 
 export default function EditProfileScreen() {
@@ -36,12 +36,8 @@ export default function EditProfileScreen() {
 
   const preview = useMemo(
     () =>
-      profileDisplay({
-        profileName: nameDraft.trim() || undefined,
-        profileSubtitle: subDraft.trim() || undefined,
-        webdavUser: db.settings.webdavUser,
-      }),
-    [db.settings.webdavUser, nameDraft, subDraft],
+      profileDisplay(db, { name: nameDraft, subtitle: subDraft }),
+    [db, nameDraft, subDraft],
   );
 
   const hasCustomValue =

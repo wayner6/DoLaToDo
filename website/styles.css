@@ -501,10 +501,6 @@ section[id] {
   box-shadow: var(--shadow-card);
 }
 
-.showcase-card-tabbed {
-  padding-top: 38px;
-}
-
 .showcase-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
@@ -1122,178 +1118,8 @@ section[id] {
   }
 }
 
-/* =========================================
-   PILL TABS + LIVE WALLPAPER STAGE
-   ========================================= */
-.pill-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 4px 2px 12px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
-}
-
-.pill-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.wp-tab {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 8px;
-  border: 1px solid transparent;
-  background: #f4f6fa;
-  color: var(--ink-2);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 560;
-  padding: 8px 14px;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.wp-tab:hover {
-  background: #ebeff7;
-  color: var(--ink);
-}
-
-.wp-tab.active {
-  background: var(--brand-soft);
-  color: var(--brand);
-  border-color: rgba(71, 114, 250, 0.22);
-}
-
-.wp-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  flex-shrink: 0;
-}
-
 /* Real screenshot stage: PC and mobile captured from the actual apps */
 /* Real screenshot stage: big PC shot with the phone overlapping bottom-right */
-.wp-shot-stage {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 28px 0 20px;
-}
-
-.wp-shot-pc {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 700px;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 34px 64px -32px rgba(15, 23, 42, 0.3);
-}
-
-.wp-shot-pc img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background: #eef2f8;
-}
-
-.wp-shot-phone {
-  position: relative;
-  flex: 0 0 217px;
-  width: 217px;
-  margin: 121px 0 0 -52px;
-  padding: 5px;
-  border-radius: 26px;
-  background: #171a21;
-  box-shadow:
-    0 28px 54px -14px rgba(15, 23, 42, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.14) inset;
-}
-
-.wp-shot-phone img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 720 / 1520;
-  object-fit: cover;
-  border-radius: 21px;
-  background: #0b1220;
-}
-
-.wp-feature-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 40px;
-  align-items: start;
-  margin-top: 28px;
-  padding-top: 26px;
-  border-top: 1px solid rgba(15, 23, 42, 0.07);
-}
-
-.wp-feature-intro .card-subhead {
-  font-size: clamp(20px, 2.2vw, 26px);
-}
-
-.wp-feature-intro .showcase-desc {
-  margin-top: 10px;
-}
-
-.wp-feature-list {
-  margin: 4px 0 0;
-}
-
-@media (max-width: 960px) {
-  .wp-shot-stage {
-    margin-left: -30px;
-    margin-right: -30px;
-    padding: 16px 0 12px;
-  }
-
-  .wp-shot-pc {
-    flex: 1 1 auto;
-    width: auto;
-    max-width: none;
-  }
-
-  .wp-shot-phone {
-    --phone-w: clamp(88px, 23vw, 220px);
-    flex: 0 0 var(--phone-w);
-    width: var(--phone-w);
-    padding: calc(var(--phone-w) * 0.023);
-    border-radius: calc(var(--phone-w) * 0.12);
-    margin-top: clamp(38px, 13.5vw, 130px);
-    margin-left: calc(var(--phone-w) * -0.24);
-  }
-
-  .wp-shot-phone img {
-    border-radius: calc(var(--phone-w) * 0.097);
-  }
-
-  .wp-feature-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    margin-top: 20px;
-    padding-top: 18px;
-  }
-}
-
-@media (max-width: 640px) {
-  .wp-shot-stage {
-    margin-left: -20px;
-    margin-right: -20px;
-  }
-}
 
 /* =========================================
    CODE CARD (MCP / CLI)
@@ -1771,8 +1597,7 @@ section[id] {
     font-size: 22px;
   }
 
-  .showcase-card,
-  .showcase-card-tabbed {
+  .showcase-card {
     border-radius: 22px;
     padding: 26px 20px;
   }
@@ -1811,15 +1636,6 @@ section[id] {
 
   .mig-guide-row {
     flex-wrap: wrap;
-  }
-
-  .pill-tabs {
-    gap: 8px;
-  }
-
-  .wp-tab {
-    font-size: 12.5px;
-    padding: 6px 12px;
   }
 
   .code-card pre {

@@ -74,7 +74,6 @@
         name: isZh ? "🚀 产品迭代" : "🚀 Roadmap",
         groupId: "grp_work",
         order: 0,
-        theme: { preset: "aurora" },
         createdAt: yesterdayTs,
         updatedAt: yesterdayTs,
         updatedBy: deviceId,
@@ -110,14 +109,13 @@
     tasks: [
       {
         id: "task_try",
-        kind: "todo",
         listId: "list_product",
         title: isZh
           ? "👋 欢迎试玩 DoLaToDo v0.3（点我展开右侧详情）"
           : "👋 Try DoLaToDo v0.3 live (click to open details)",
         notes: isZh
-          ? "### v0.3.0 亮点速览\n- **待办与日程分家**：待办按天管理，日程支持起止时间段与跨天\n- **月/周日历视图**：内置中国农历、法定节假日与调休角标\n- **Markdown 备注**：支持标题、列表、代码块与安全链接\n\n点击右上角 `⋯` 切换 14 套原创矢量壁纸，或在左侧切换 **日历** 与 **明天** 视图。"
-          : "### What's new in v0.3.0\n- **Todos vs Events**: date-only todos alongside timed & multi-day calendar events\n- **Month / Week Calendar**: drag to reschedule with lunar & holiday badges\n- **Markdown Notes**: headings, lists, inline code, and safe links\n\nClick `…` to try all 14 vector wallpapers, or explore **Calendar** and **Tomorrow** on the left.",
+          ? "### v0.3.0 亮点速览\n- **月/周日历视图**：内置中国农历、法定节假日与调休角标\n- **Markdown 备注**：支持标题、列表、代码块与安全链接\n\n点击左侧 **日历** 查看月视图和周视图。"
+          : "### What's new in v0.3.0\n- **Month / Week Calendar**: drag to reschedule with lunar & holiday badges\n- **Markdown Notes**: headings, lists, inline code, and safe links\n\nOpen **Calendar** on the left to see the month and week views.",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 600_000,
@@ -129,7 +127,7 @@
         steps: [
           {
             id: "s1",
-            title: isZh ? "点击右侧「⋯」体验 14 套原创矢量壁纸" : "Click '…' to try 14 original SVG wallpapers",
+            title: isZh ? "在「设置 → 常规」换一种氛围色" : "Pick a canvas tint in Settings → General",
             completed: true,
             order: 0,
             updatedAt: yesterdayTs,
@@ -153,7 +151,6 @@
       },
       {
         id: "event_sync",
-        kind: "event",
         listId: "list_reviews",
         title: isZh ? "产品架构与体验评审会" : "Product & UX Architecture Review",
         notes: isZh
@@ -163,11 +160,10 @@
         createdAt: yesterdayTs,
         updatedAt: now - 900_000,
         updatedBy: deviceId,
-        startDate: today,
-        startTime: "14:00",
         dueDate: today,
-        dueTime: "15:30",
+        dueTime: "14:00",
         isAllDay: false,
+        timeblock: { date: today, startTime: "14:00", endTime: "15:30" },
         importance: "normal",
         tags: isZh ? ["会议"] : ["meeting"],
         steps: [],
@@ -175,14 +171,12 @@
       },
       {
         id: "event_sprint",
-        kind: "event",
         listId: "list_product",
         title: isZh ? "v0.3.0 发版冲刺周" : "v0.3.0 Release Sprint",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 1200_000,
         updatedBy: deviceId,
-        startDate: today,
         dueDate: in3Days,
         isAllDay: true,
         importance: "normal",
@@ -192,7 +186,6 @@
       },
       {
         id: "task_review",
-        kind: "todo",
         listId: "list_reviews",
         title: isZh ? "每日站会同步进展（法定工作日重复）" : "Daily standup check-in (workdays)",
         completed: false,
@@ -224,7 +217,6 @@
       },
       {
         id: "task_mcp",
-        kind: "todo",
         listId: "list_product",
         title: isZh ? "配置 Claude Code MCP 连接我的待办" : "Connect Claude Code via MCP Bridge",
         notes: isZh
@@ -241,7 +233,6 @@
       },
       {
         id: "task_book",
-        kind: "todo",
         listId: "list_reading",
         title: isZh
           ? "阅读《Designing Data-Intensive Applications》第 5 章"
@@ -257,7 +248,6 @@
       },
       {
         id: "task_done",
-        kind: "todo",
         listId: "list_product",
         title: isZh ? "从 Microsoft To Do 一键迁移历史清单" : "One-click migrate lists from Microsoft To Do",
         completed: true,
@@ -271,7 +261,6 @@
       },
       {
         id: "task_overdue",
-        kind: "todo",
         listId: "list_shopping",
         title: isZh ? "补充手冲咖啡豆与燕麦奶" : "Restock pour-over coffee beans & oat milk",
         completed: false,
@@ -285,7 +274,6 @@
       },
       {
         id: "task_tomorrow",
-        kind: "todo",
         listId: "list_product",
         title: isZh ? "整理明天的优先事项" : "Plan priorities for tomorrow",
         completed: false,

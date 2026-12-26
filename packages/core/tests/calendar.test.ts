@@ -231,7 +231,7 @@ describe("Calendar domain helpers & view integration (#9)", () => {
 
     const weekDates = calendarWeekDays("2026-12-14", 1).map((c) => c.iso);
     expect(buildWeekSpanLanes(parts.allDayOrMulti, weekDates)).toMatchObject([
-      { startCol: 1, spanCols: 1 },
+      { lane: 0, startCol: 1 },
     ]);
     expect(buildDayTimeBlocks(parts.singleDayTimed, "2026-12-14").map((b) => b.task.id)).toEqual([
       timed.id,
@@ -325,17 +325,9 @@ describe("Calendar domain helpers & view integration (#9)", () => {
       isTimeblock: true,
     });
 
-    // List accent color resolves explicit accent > color theme > preset hue > image slate > default blue
     expect(listAccentColor(undefined, false)).toBe("#0f6cbd");
     expect(listAccentColor(undefined, true)).toBe("#58a6ff");
-    expect(
-      listAccentColor({ color: "linear-gradient(135deg,#e46b67,#d14545)" }, false),
-    ).toBe("#d14545");
-    expect(listAccentColor({ preset: "forest" }, false)).toBe("#2d7a4f");
-    expect(listAccentColor({ preset: "sakura" }, false)).toBe("#d65a8a");
-    expect(
-      listAccentColor({ preset: "forest", accent: "#c2396a" }, false),
-    ).toBe("#c2396a");
+    expect(listAccentColor({ accent: "#c2396a" }, false)).toBe("#c2396a");
     expect(listAccentColor({ accent: "#107c10" }, true)).not.toBe("#107c10");
   });
 

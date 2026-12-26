@@ -286,7 +286,7 @@ export function TaskContextMenu({
               const display = isDefault ? null : splitLeadingEmoji(localizedName);
               const emoji = isDefault
                 ? undefined
-                : display?.emoji ?? list.theme?.emoji;
+                : display?.emoji;
               const label =
                 display?.emoji && display.text ? display.text : localizedName;
               return (

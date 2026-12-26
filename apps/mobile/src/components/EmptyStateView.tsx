@@ -21,13 +21,13 @@ interface EmptyStateViewProps {
   kind: EmptyIllustrationKind;
   title: string;
   description?: string;
-  /** full-page 列表页（支持彩色/图片背景磨砂卡片）；inline 局部面板（如日历下方列表） */
+  /** full-page 列表页；inline 局部面板（如日历下方列表） */
   variant?: "card" | "inline";
   /** 局部面板空间有限时启用紧凑尺寸（如日历月视图下方 ~240dp 区域） */
   compact?: boolean;
-  /** 列表页是否存在彩色/图片壁纸，开启后遵循微软 To Do 规范包裹半透明磨砂卡片 */
+  /** 用半透明磨砂卡片包裹内容 */
   frosted?: boolean;
-  /** 磨砂卡片上的前景色是否为深色（对应浅色背景主题） */
+  /** 磨砂卡片上的前景色是否为深色 */
   lightSurface?: boolean;
   /** 主题强调色 */
   accentColor?: string;

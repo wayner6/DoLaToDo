@@ -348,8 +348,8 @@ describe("due dates, progress & Calendar layout", () => {
       weekDates,
     );
     expect(lanes).toMatchObject([
-      { lane: 0, startCol: 2, spanCols: 1 },
-      { lane: 1, startCol: 2, spanCols: 1 },
+      { lane: 0, startCol: 2 },
+      { lane: 1, startCol: 2 },
     ]);
 
     const date = "2026-09-07";
@@ -365,17 +365,16 @@ describe("due dates, progress & Calendar layout", () => {
     ]);
   });
 
-  it("sanitizes invalid schedule fields in normalizeDb without breaking legacy tasks", () => {
+  it("drops duplicate reminders and invalid time blocks in normalizeDb", () => {
     const db = normalizeDb({
       tasks: [
         makeTask({
-          ...({ startDate: "bad-date", startTime: "99:99" } as object),
+          timeblock: { date: "bad-date", startTime: "99:99", endTime: "10:00" },
           reminders: [{ kind: "offset", minutes: -15 }, { kind: "offset", minutes: -15 }],
         }),
       ],
     });
-    expect(db.tasks[0]).not.toHaveProperty("startDate");
-    expect(db.tasks[0]).not.toHaveProperty("startTime");
+    expect(db.tasks[0].timeblock).toBeUndefined();
     expect(db.tasks[0].reminders).toEqual([{ kind: "offset", minutes: -15 }]);
   });
 });

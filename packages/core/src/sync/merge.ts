@@ -245,9 +245,7 @@ export function fingerprint(db: DB): string {
     groups: [...(db.groups ?? [])].sort((a, b) => a.id.localeCompare(b.id)),
     tasks: [...db.tasks]
       .sort((a, b) => a.id.localeCompare(b.id))
-      // 旧版给每条任务都写了 myDay；不忽略它，新旧版本同时使用时会反复互相上传
-      .map((task) => task as Task & { myDay?: unknown })
-      .map(({ steps, attachments, myDay: _removed, ...rest }) => ({
+      .map(({ steps, attachments, ...rest }) => ({
         ...rest,
         steps: [...(steps ?? [])].sort((x, y) => x.id.localeCompare(y.id)),
         attachments: [...(attachments ?? [])].sort((x, y) => x.id.localeCompare(y.id)),

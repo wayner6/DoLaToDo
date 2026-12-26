@@ -50,7 +50,7 @@
 
 **DoLaToDo** 采用 Monorepo 架构，基于 **Tauri v2 + React + Rust**（桌面端）、**Expo / React Native**（移动端）与 **Node CLI + MCP Server**（AI Agent 桥接）构建，致力于带来干净、顺手、真正属于你自己的全端待办体验：
 
-- **本地优先，永不丢数据**：所有待办、附件、自定义背景与每日快照全部保存在本地设备，断网秒开、无账号门槛，支持一键导出/导入本地备份。
+- **本地优先，永不丢数据**：所有待办、附件与每日快照全部保存在本地设备，断网秒开、无账号门槛，支持一键导出/导入本地备份。
 - **极简不重复的逻辑**：剔除冗余概念，只保留「待办 / 日历 / 优先级」三大核心视图与「已完成 / 回收站」归档区，桌面端与手机端体验完全统一。
 - **全端覆盖 + AI 协同**：共享同一套 TypeScript 领域内核，覆盖 Windows、macOS、Linux、Android、iOS，以及 Claude Code、Cursor 等外部 AI 助手。
 - **自主可控的改动即同步**：支持任意 WebDAV 网盘（坚果云 / Nextcloud / 群晖等），修改待办后自动即时同步，并可选开启 MHT1 端到端加密（任务和附件一起加密）。
@@ -90,7 +90,7 @@
 - **完整待办属性**：子步骤（进度显示、拖拽调序、提升为独立待办）、截止日期与具体时间、多自定义提醒、重复规则（每天 / 工作日 / **中国法定工作日含调休补班** / 每周 / 每月 / 每年 / 自定义间隔）、标签、本地附件与 Markdown 备注。
 
 ### macOS 毛玻璃外观与悬浮小组件
-- **通透毛玻璃视觉系统**：支持浅色 / 深色 / 跟随系统主题，内置 5 种画布氛围色、3 档毛玻璃通透度、6 种全局强调色、字号与列表密度调节，以及 14 套原创矢量壁纸与自定义背景图。
+- **通透毛玻璃视觉系统**：支持浅色 / 深色 / 跟随系统主题，内置 5 种画布氛围色、3 档毛玻璃通透度、6 种全局强调色、字号与列表密度调节。
 - **悬浮小组件（Desktop & Android）**：桌面端支持独立悬浮窗，可切换「普通窗口 / 置顶悬浮 / 贴在桌面底层」，支持透明度调节（全透明自动反色确保清晰可读）、迷你月历与托盘一键显隐；Android 同步支持桌面小组件。
 - **双语国际化与平滑交互**：内置简体中文 / English 双语切换，提供完成提示音与移动端触觉震动反馈。
 
@@ -137,7 +137,7 @@
 目录内容：
 - `todo-data.json`：主数据文件
 - `backups/todo-YYYY-MM-DD.json`：最近 21 天的每日自动备份
-- `attachments/`：本地附件、自定义头像与背景图
+- `attachments/`：本地附件与自定义头像
 - `logs/app.log`：脱敏轮转运行日志（以及异常启动时的 `startup.log`）
 
 ---
@@ -264,7 +264,7 @@ DoLaToDo/
 │   ├── core/                    @dolatodo/core — 跨端纯 TS 领域内核
 │   │   ├── src/{domain,store,sync,theme,i18n}/
 │   │   └── tests/               核心单元测试
-│   └── assets/                  应用主 Logo（logo.png）与双源壁纸 backgrounds/{desktop,mobile,exports}
+│   └── assets/                  应用主 Logo（logo.png）
 ├── apps/
 │   ├── desktop/                 @dolatodo/desktop — Tauri v2 + React 18 + Vite
 │   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
@@ -276,9 +276,9 @@ DoLaToDo/
 │   └── agent-bridge/            dolatodo-mcp — CLI（todo）与 MCP 服务器（dolatodo-mcp / todo-mcp）
 │       ├── src/                 WebDAV 传输、待办变更、提醒调度、CLI 与 MCP 实现
 │       └── tests/               Agent Bridge 单元测试
-├── tests/                       跨包背景资产管道测试
+├── tests/                       跨包约定测试
 ├── docs/                        用户教程（ai-setup、mcp-setup、ios-sideload）与界面截图
-└── scripts/                     版本同步、移动图标与壁纸生成脚本
+└── scripts/                     版本同步、移动图标生成脚本
 ```
 
 ---

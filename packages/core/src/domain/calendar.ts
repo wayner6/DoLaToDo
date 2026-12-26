@@ -1,4 +1,4 @@
-import { addDaysISO, dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
+import { addDaysISO, dateToISO, isoToDate, todayISO } from "./dates";
 import { activeTasks, type DB, type Task, type WeekStartDay } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
 import {
@@ -40,22 +40,6 @@ export function taskCalendarDate(task: Task): string | undefined {
   if (isValidISODate(task.dueDate)) return task.dueDate;
   if (task.reminderAt != null) return dateToISO(new Date(task.reminderAt));
   return undefined;
-}
-
-/** 日历中任务的起止日期区间（单日任务 start === end） */
-export function taskCalendarRange(
-  task: Task,
-): { start: string; end: string } | null {
-  const tb = sanitizeTaskTimeblock(task.timeblock);
-  if (tb) return { start: tb.date, end: tb.date };
-  if (isValidISODate(task.dueDate)) {
-    return { start: task.dueDate, end: task.dueDate };
-  }
-  if (task.reminderAt != null) {
-    const d = dateToISO(new Date(task.reminderAt));
-    return { start: d, end: d };
-  }
-  return null;
 }
 
 /** 生成某个月的完整日历网格（按周起始日对齐，35 或 42 格） */
@@ -168,85 +152,19 @@ export interface CalendarSpanSegment {
   task: Task;
   lane: number;
   startCol: number; // 0..6
-  spanCols: number; // 1..7
-  continuesBefore: boolean;
-  continuesAfter: boolean;
 }
 
-/**
- * 为 7 天周行计算跨天/全天横幅条的不重叠泳道布局（供月视图每行和周视图顶部全天区复用）。
- * 调用方可传入已过滤好的跨天任务或全天任务集合。
- */
+/** 为一周的全天待办分配不重叠的行（周视图顶部的全天区使用） */
 export function buildWeekSpanLanes(
   tasks: readonly Task[],
   weekDates: readonly string[],
 ): CalendarSpanSegment[] {
-  if (weekDates.length === 0) return [];
-  const weekStart = weekDates[0];
-  const weekEnd = weekDates[weekDates.length - 1];
-  const colCount = weekDates.length;
-
-  interface Candidate {
-    task: Task;
-    startCol: number;
-    endCol: number;
-    continuesBefore: boolean;
-    continuesAfter: boolean;
-  }
-
-  const candidates: Candidate[] = [];
-  for (const task of tasks) {
-    const range = taskCalendarRange(task);
-    if (!range) continue;
-    if (range.end < weekStart || range.start > weekEnd) continue;
-    const clampedStart = range.start < weekStart ? weekStart : range.start;
-    const clampedEnd = range.end > weekEnd ? weekEnd : range.end;
-    const startCol = Math.max(0, Math.min(colCount - 1, daysBetweenISO(weekStart, clampedStart)));
-    const endCol = Math.max(startCol, Math.min(colCount - 1, daysBetweenISO(weekStart, clampedEnd)));
-    candidates.push({
-      task,
-      startCol,
-      endCol,
-      continuesBefore: range.start < weekStart,
-      continuesAfter: range.end > weekEnd,
-    });
-  }
-
-  candidates.sort((a, b) => {
-    if (a.startCol !== b.startCol) return a.startCol - b.startCol;
-    const lenDiff = b.endCol - b.startCol - (a.endCol - a.startCol);
-    if (lenDiff !== 0) return lenDiff;
-    return compareCalendarTasks(a.task, b.task);
-  });
-
-  // laneEnd[lane] 记录该泳道已占用的最大列索引
-  const laneEnds: number[] = [];
-  const segments: CalendarSpanSegment[] = [];
-
-  for (const cand of candidates) {
-    let assignedLane = -1;
-    for (let lane = 0; lane < laneEnds.length; lane += 1) {
-      if (laneEnds[lane] < cand.startCol) {
-        assignedLane = lane;
-        laneEnds[lane] = cand.endCol;
-        break;
-      }
-    }
-    if (assignedLane === -1) {
-      assignedLane = laneEnds.length;
-      laneEnds.push(cand.endCol);
-    }
-    segments.push({
-      task: cand.task,
-      lane: assignedLane,
-      startCol: cand.startCol,
-      spanCols: cand.endCol - cand.startCol + 1,
-      continuesBefore: cand.continuesBefore,
-      continuesAfter: cand.continuesAfter,
-    });
-  }
-
-  return segments;
+  const nextLane = weekDates.map(() => 0);
+  return tasks
+    .map((task) => ({ task, startCol: weekDates.indexOf(taskCalendarDate(task) ?? "") }))
+    .filter((item) => item.startCol >= 0)
+    .sort((a, b) => a.startCol - b.startCol || compareCalendarTasks(a.task, b.task))
+    .map((item) => ({ ...item, lane: nextLane[item.startCol]++ }));
 }
 
 export interface CalendarTimeBlock {

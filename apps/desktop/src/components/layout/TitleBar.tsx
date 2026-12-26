@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { assetUrl } from "../../theme/themes";
+import { assetUrl } from "../../theme/assetUrl";
 
 const isTauriEnv = () =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

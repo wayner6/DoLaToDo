@@ -87,7 +87,7 @@ describe("2.7 permanent deletion clears content", () => {
     }
   });
 
-  it("cleans up again when an older client merged content back into a purged task", () => {
+  it("keeps a purged task empty when the other side still has its content", () => {
     const dirty = secret({ purged: true, deletedAt: NOW, updatedAt: NOW });
     const merged = mergeDB(withTasks("a", scrubPurgedTask(dirty)), withTasks("b", dirty)).db;
     expect(JSON.stringify(merged.tasks)).not.toContain("secret");
@@ -121,7 +121,7 @@ describe("2.7 permanent deletion clears content", () => {
 });
 
 describe("2.8 local attachment cleanup", () => {
-  const files = ["live", "trash", "removed", "purged", "theme", "avatar", "gone"].map(
+  const files = ["live", "trash", "removed", "purged", "avatar", "gone"].map(
     (id) => `attachments/${id}.txt`,
   );
   function db(): DB {
@@ -131,8 +131,7 @@ describe("2.8 local attachment cleanup", () => {
       secret({ id: "2", deletedAt: NOW, attachments: [attachment("trash")] }),
       secret({ id: "3", deletedAt: NOW, purged: true, attachments: [attachment("purged")] }),
     );
-    base.lists[0].theme = { image: { relPath: files[4] } } as DB["lists"][number]["theme"];
-    base.shared = { profile: { value: { avatar: { relPath: files[5] } }, updatedAt: 1 } } as unknown as DB["shared"];
+    base.shared = { profile: { value: { avatar: { relPath: files[4] } }, updatedAt: 1 } } as unknown as DB["shared"];
     return base;
   }
 
@@ -149,8 +148,8 @@ describe("2.8 local attachment cleanup", () => {
     later.tasks[1].deletedAt = NOW + ORPHAN_ATTACHMENT_GRACE_MS;
     const second = makeStore(later, files, kv);
     await second.store.getState().init();
-    await vi.waitFor(() => expect(second.disk.size).toBe(4));
-    expect([...second.disk]).toEqual([files[0], files[1], files[4], files[5]]);
+    await vi.waitFor(() => expect(second.disk.size).toBe(3));
+    expect([...second.disk]).toEqual([files[0], files[1], files[4]]);
   });
 
   it("does nothing when the data could not be loaded", async () => {
@@ -163,10 +162,10 @@ describe("2.8 local attachment cleanup", () => {
   });
 
   it("restarts the clock for a file that is used again", async () => {
-    const kv = new Map([["mht-orphan-attachments", JSON.stringify({ [files[0]]: 1, [files[6]]: 1 })]]);
+    const kv = new Map([["mht-orphan-attachments", JSON.stringify({ [files[0]]: 1, [files[5]]: 1 })]]);
     const { store, disk } = makeStore(db(), files, kv);
     await store.getState().init();
-    await vi.waitFor(() => expect(disk.has(files[6])).toBe(false));
+    await vi.waitFor(() => expect(disk.has(files[5])).toBe(false));
     expect(disk.has(files[0])).toBe(true);
     expect(JSON.parse(kv.get("mht-orphan-attachments")!)[files[0]]).toBeUndefined();
   });

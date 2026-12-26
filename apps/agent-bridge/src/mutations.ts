@@ -12,6 +12,7 @@ import {
   sanitizeTaskReminders,
   sanitizeTaskTimeblock,
   taskById,
+  taskPriority,
   todayISO,
   uid,
   type DB,
@@ -341,7 +342,11 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
     next.timeblock =
       patch.timeblock === null ? undefined : requireTimeblock(patch.timeblock);
   }
-  if (patch.importance !== undefined) next.importance = requireImportance(patch.importance);
+  if (patch.importance !== undefined) {
+    next.importance = requireImportance(patch.importance);
+    // 软件按星级显示：标为重要时至少 3 颗星，取消时清零
+    next.priority = next.importance === "high" ? taskPriority(task) || 3 : 0;
+  }
   return next;
 }
 

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -11,8 +11,6 @@ const pkg = JSON.parse(
 
 const ASSETS_ROOT = resolve(__dirname, "../../packages/assets");
 const LOGO_FILE = resolve(ASSETS_ROOT, "logo.png");
-const DESKTOP_BG_DIR = resolve(ASSETS_ROOT, "backgrounds/desktop");
-const SAFE_SVG_NAME = /^[a-z0-9-]+\.svg$/i;
 
 function desktopAssetsMiddleware(
   req: IncomingMessage,
@@ -24,17 +22,6 @@ function desktopAssetsMiddleware(
     res.setHeader("Content-Type", "image/png");
     res.end(readFileSync(LOGO_FILE));
     return;
-  }
-  if (pathname.startsWith("/backgrounds/")) {
-    const fileName = pathname.slice("/backgrounds/".length);
-    if (SAFE_SVG_NAME.test(fileName)) {
-      const target = resolve(DESKTOP_BG_DIR, fileName);
-      if (existsSync(target)) {
-        res.setHeader("Content-Type", "image/svg+xml");
-        res.end(readFileSync(target));
-        return;
-      }
-    }
   }
   next();
 }
@@ -55,14 +42,6 @@ function desktopAssetsPlugin(): Plugin {
     closeBundle() {
       mkdirSync(outDir, { recursive: true });
       copyFileSync(LOGO_FILE, resolve(outDir, "logo.png"));
-
-      const bgOutDir = resolve(outDir, "backgrounds");
-      mkdirSync(bgOutDir, { recursive: true });
-      for (const name of readdirSync(DESKTOP_BG_DIR)) {
-        if (name.endsWith(".svg")) {
-          copyFileSync(resolve(DESKTOP_BG_DIR, name), resolve(bgOutDir, name));
-        }
-      }
     },
   };
 }

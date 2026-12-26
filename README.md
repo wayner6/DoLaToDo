@@ -50,7 +50,7 @@ Cohesive macOS-style segmented controls, frosted glass dropdown menus, and pill 
 
 Built as a TypeScript monorepo with **Tauri v2 + React + Rust** (Desktop), **Expo / React Native** (Mobile), and a **Node CLI + MCP server** (AI Agents), **DoLaToDo** focuses on speed, clarity, and full ownership of your data:
 
-- **Local-First Forever**: All todos, attachments, custom backgrounds, and daily snapshots stay directly on your device — instant offline startup, zero account lock-in, with one-click local JSON/CSV backup & restore.
+- **Local-First Forever**: All todos, attachments, and daily snapshots stay directly on your device — instant offline startup, zero account lock-in, with one-click local JSON/CSV backup & restore.
 - **Zero-Overlap Minimalist Workflow**: Stripped down to three clear core views (**Todos**, **Calendar**, **Priority**) plus **Completed** and **Trash** archives — identical across desktop and mobile.
 - **Desktop + Mobile + AI Agents**: One shared pure-TypeScript domain core across Windows, macOS, Linux, Android, iOS, and external AI assistants (Claude Code, Cursor, etc.).
 - **Instant WebDAV Sync**: Sync automatically on every edit via any WebDAV server (Jianguoyun, Nextcloud, Synology NAS, etc.) with optional MHT1 end-to-end encryption of tasks and attachments and per-entity LWW merge.
@@ -90,7 +90,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Rich Attributes & Markdown Notes**: Subtasks/steps (progress indicator, drag reordering, promote to todo), due dates & specific times, multiple custom reminders, recurrence rules (daily / weekdays / **Chinese statutory workdays** / weekly / monthly / yearly / custom interval), searchable tags, local attachments, and safe Markdown notes.
 
 ### macOS Frosted Glass UI & Floating Widget
-- **Frosted Glass Theme System**: Light / Dark / System themes with 5 ambient canvas tints, 3 translucency levels, 6 accent colors, adjustable font size & list density, plus 14 original vector wallpapers and custom background images.
+- **Frosted Glass Theme System**: Light / Dark / System themes with 5 ambient canvas tints, 3 translucency levels, 6 accent colors, adjustable font size & list density.
 - **Floating Widget (Desktop & Android)**: Independent desktop floating window with 3 placement modes (*Normal Window*, *Always on Top*, *Pin to Desktop*), opacity slider (auto contrast inversion at 0% opacity), mini-calendar, and system tray toggle; plus Android home-screen widgets.
 - **Bilingual (English & 简体中文)**: Auto-detects OS locale with instant in-app switching across desktop (including system tray) and mobile.
 
@@ -137,7 +137,7 @@ All data is stored locally (upgrading or reinstalling preserves your data; inter
 Directory layout:
 - `todo-data.json`: primary database file
 - `backups/todo-YYYY-MM-DD.json`: last 21 days of automatic daily snapshots
-- `attachments/`: local attachments, custom avatars, and uploaded wallpapers
+- `attachments/`: local attachments and custom avatars
 - `logs/app.log`: redacted rotating diagnostic logs (plus `startup.log` on fatal startup errors)
 
 ---
@@ -264,7 +264,7 @@ DoLaToDo/
 │   ├── core/                    @dolatodo/core — pure TS domain kernel
 │   │   ├── src/{domain,store,sync,theme,i18n}/
 │   │   └── tests/               Core unit tests
-│   └── assets/                  App logo (logo.png) and dual-source backgrounds/{desktop,mobile,exports}
+│   └── assets/                  App logo (logo.png)
 ├── apps/
 │   ├── desktop/                 @dolatodo/desktop — Tauri v2 + React 18 + Vite
 │   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
@@ -276,9 +276,9 @@ DoLaToDo/
 │   └── agent-bridge/            dolatodo-mcp — CLI (todo) & MCP server (dolatodo-mcp / todo-mcp)
 │       ├── src/                 WebDAV transport, mutations, reminders, CLI & MCP server
 │       └── tests/               Agent bridge unit tests
-├── tests/                       Cross-package background asset pipeline tests
+├── tests/                       Cross-package contract tests
 ├── docs/                        User guides (ai-setup, mcp-setup, ios-sideload) & screenshots
-└── scripts/                     Version bump, mobile icon & background generation scripts
+└── scripts/                     Version bump, mobile icon generation scripts
 ```
 
 ---

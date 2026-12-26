@@ -101,7 +101,7 @@ describe("Phase 1.5: monotonic updatedAt under clock skew", () => {
     db.groups.push(grp);
     db.lists.push(lst);
     db.tasks.push(task);
-    db.shared["theme:all"] = { value: "blue", updatedAt: future, updatedBy: "dev_phone" };
+    db.shared.profile = { value: { name: "Phone" }, updatedAt: future, updatedBy: "dev_phone" };
 
     const store = createTodoStore(createMemoryAdapter(db));
     await store.getState().init();
@@ -110,7 +110,7 @@ describe("Phase 1.5: monotonic updatedAt under clock skew", () => {
     store.getState().updateStep(task.id, step.id, { title: "Step edited" });
     store.getState().renameList(lst.id, "Project renamed");
     store.getState().renameGroup(grp.id, "Work renamed");
-    store.getState().setShared("theme:all", "green");
+    store.getState().updateProfile({ name: "Desktop" });
 
     const next = store.getState().db;
     const nextTask = next.tasks.find((t) => t.id === task.id)!;
@@ -118,7 +118,7 @@ describe("Phase 1.5: monotonic updatedAt under clock skew", () => {
     expect(nextTask.steps[0].updatedAt).toBeGreaterThan(future);
     expect(next.lists.find((l) => l.id === lst.id)!.updatedAt).toBeGreaterThan(future);
     expect(next.groups.find((g) => g.id === grp.id)!.updatedAt).toBeGreaterThan(future);
-    expect(next.shared["theme:all"].updatedAt).toBeGreaterThan(future);
+    expect(next.shared.profile.updatedAt).toBeGreaterThan(future);
   });
 });
 

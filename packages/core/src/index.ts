@@ -5,7 +5,6 @@ export * from "./domain/completion";
 export * from "./domain/csv";
 export * from "./domain/dates";
 export * from "./domain/emoji";
-export * from "./domain/legacyTask";
 export * from "./domain/markdown";
 export * from "./domain/model";
 export * from "./domain/notifications";

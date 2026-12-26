@@ -15,7 +15,6 @@ import {
   type TaskReminder,
 } from "./model";
 import { dateToISO } from "./dates";
-import { convertLegacyTask } from "./legacyTask";
 import { fromRRule, toRRule } from "./recurrence";
 import {
   isValidISODate,
@@ -31,7 +30,7 @@ function joinCell(parts: string[]): string {
   return parts.map((part) => part.replace(/[\\|]/g, "\\$&")).join(" | ");
 }
 
-/** 只认 `\\` 和 `\|` 两种转义，其余反斜杠原样保留，因此旧版导出的文件也能读 */
+/** 只认 `\\` 和 `\|` 两种转义，其余反斜杠原样保留 */
 function splitCell(raw: string): string[] {
   const parts = [""];
   for (const token of raw.match(/\\[\\|]|[\s\S]/g) ?? []) {
@@ -170,12 +169,6 @@ export function planCsvImport(
     if (!title) continue;
     const dueDate = dateCell("截止日期", "Due Date", "due");
     const dueTime = timeCell("截止时间", "Due Time", "dueTime");
-    // v0.8.1 及以前导出的“日程”行
-    const kindRaw = cell("类型", "Kind", "kind").toLowerCase();
-    const startDate = dateCell("开始日期", "Start Date", "startDate");
-    const isEvent =
-      kindRaw === "event" || kindRaw === "日程" || (kindRaw === "" && Boolean(startDate));
-    const allDayRaw = cell("全天", "All Day", "allDay");
     const tbMatch = cell("专注时段", "Focus Timeblock", "timeblock").match(
       /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})[-–](\d{2}:\d{2})$/,
     );
@@ -197,7 +190,6 @@ export function planCsvImport(
       notes: cell("备注", "Notes", "notes") || undefined,
       dueDate,
       dueTime,
-      isAllDay: isEvent && allDayRaw ? isYes(allDayRaw) : undefined,
       timeblock: tbMatch
         ? sanitizeTaskTimeblock({ date: tbMatch[1], startTime: tbMatch[2], endTime: tbMatch[3] })
         : undefined,
@@ -209,15 +201,7 @@ export function planCsvImport(
       completedAt: completed ? now : undefined,
       tags: tags.length > 0 ? tags : undefined,
     });
-    const converted = isEvent
-      ? convertLegacyTask({
-          ...base,
-          kind: "event",
-          startDate: startDate ?? dueDate,
-          startTime: timeCell("开始时间", "Start Time", "startTime"),
-        } as unknown as Task)
-      : base;
-    const task = { ...converted, ...normalizeTaskSchedule(converted, { now }) };
+    const task = { ...base, ...normalizeTaskSchedule(base, { now }) };
     if (existingKeys.has(duplicateKey(task))) {
       duplicates += 1;
       if (options.skipDuplicates) continue;

@@ -79,7 +79,7 @@ export function MoveToListSheet({ task, onClose }: MoveToListSheetProps) {
           const selected = displayTask?.listId === list.id;
           const localizedName = displayListName(list, locale);
           const split = splitLeadingEmoji(localizedName);
-          const emoji = split.emoji ?? list.theme?.emoji;
+          const emoji = split.emoji;
           const text = split.text;
           return (
             <Pressable

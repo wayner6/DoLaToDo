@@ -17,16 +17,14 @@ function collectPaths(value: unknown, out: Set<string>): void {
   }
 }
 
-/** 仍被引用的附件：未彻底删除的任务（含回收站）、列表和视图主题图、头像 */
+/** 仍被引用的附件：未彻底删除的任务（含回收站）、头像 */
 export function referencedAttachments(db: DB): Set<string> {
   const paths = new Set<string>();
   for (const task of db.tasks) {
     if (task.purged) continue;
     for (const a of task.attachments ?? []) if (!a.deletedAt) paths.add(a.relPath);
   }
-  collectPaths(db.lists.filter((l) => !l.deletedAt), paths);
   collectPaths(db.shared, paths);
-  collectPaths(db.settings.avatar, paths);
   return paths;
 }
 

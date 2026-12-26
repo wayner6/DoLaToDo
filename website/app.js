@@ -3,7 +3,6 @@
     en: {
       "nav.features": "Features",
       "nav.migration": "Migration",
-      "nav.themes": "Wallpapers",
       "nav.ai": "AI & MCP",
       "nav.download": "Download",
       "nav.github": "GitHub",
@@ -48,28 +47,6 @@
       "migSim.cancel": "Cancel",
       "migSim.signIn": "Sign in with Microsoft",
       "migSim.doneBtn": "Done",
-      "themes.blue": "Curated wallpapers, or make it your own",
-      "themes.dark": "Desktop and mobile, tailored to every list",
-      "themes.cardTitle": "One cohesive look across PC & phone",
-      "themes.subtitle":
-        "Pick from 14 original vector wallpapers and 14 color themes, or upload any photo of your own. Changes and completed tasks stay in sync across desktop and mobile over WebDAV.",
-      "themes.point1": "14 original wallpapers (desktop vector + portrait mobile) with smart contrast",
-      "themes.point2": "14 color themes plus custom local photos — styled per list",
-      "themes.point3": "Unified interface across desktop and mobile so switching devices feels natural",
-      "wp.dawn": "Dawn",
-      "wp.sea": "Sea",
-      "wp.forest": "Forest",
-      "wp.night": "Night",
-      "wp.desert": "Dunes",
-      "wp.aurora": "Aurora",
-      "wp.city": "City",
-      "wp.bloom": "Bloom",
-      "wp.alpine": "Alpine",
-      "wp.autumn": "Autumn",
-      "wp.lake": "Lake",
-      "wp.sakura": "Sakura",
-      "wp.canyon": "Canyon",
-      "wp.nebula": "Nebula",
       "ai.blue": "Work faster with AI",
       "ai.dark": "Let Claude Code & Cursor manage your tasks",
       "ai.kicker": "MCP & CLI",
@@ -85,7 +62,7 @@
       "grid.blue": "Local-first, without compromises",
       "grid.dark": "Every detail built for real daily use",
       "f1.title": "Local-first storage",
-      "f1.desc": "No account required, works offline. Tasks, attachments, and wallpapers stay on your device, with 21 days of automatic daily snapshots.",
+      "f1.desc": "No account required, works offline. Tasks and attachments stay on your device, with 21 days of automatic daily snapshots.",
       "f2.title": "Multi-device sync, always up to date",
       "f2.desc": "Use Jianguoyun, Nextcloud, Synology NAS, or any WebDAV server. Tasks sync automatically between desktop and mobile, with automatic conflict merging.",
       "f3.title": "Steps, reminders & repeat",
@@ -121,7 +98,6 @@
     zh: {
       "nav.features": "功能介绍",
       "nav.migration": "一键迁移",
-      "nav.themes": "原创壁纸",
       "nav.ai": "AI 接入",
       "nav.download": "下载应用",
       "nav.github": "GitHub",
@@ -166,28 +142,6 @@
       "migSim.cancel": "取消",
       "migSim.signIn": "登录微软账号",
       "migSim.doneBtn": "完成",
-      "themes.blue": "精美壁纸，也能随心自定义",
-      "themes.dark": "电脑与手机，每一页都赏心悦目",
-      "themes.cardTitle": "双端一致的界面，按喜好自由换肤",
-      "themes.subtitle":
-        "内置 14 套原创矢量壁纸与 14 套纯色主题，也可以直接选一张自己的图片当背景。电脑上改好外观或勾掉任务，通过 WebDAV 同步到手机，两端始终保持一致体验。",
-      "themes.point1": "14 套原创壁纸（桌面矢量 + 手机竖屏），浅深色自动适配",
-      "themes.point2": "支持 14 套主题色与本地自定义图片，每个清单独立换肤",
-      "themes.point3": "PC 与移动端统一界面语言，随时随地顺手接力",
-      "wp.dawn": "破晓",
-      "wp.sea": "海面",
-      "wp.forest": "森林",
-      "wp.night": "星夜",
-      "wp.desert": "沙丘",
-      "wp.aurora": "极光",
-      "wp.city": "城市",
-      "wp.bloom": "花园",
-      "wp.alpine": "雪山",
-      "wp.autumn": "秋林",
-      "wp.lake": "湖光",
-      "wp.sakura": "樱暮",
-      "wp.canyon": "峡谷",
-      "wp.nebula": "星云",
       "ai.blue": "AI 助你事半功倍",
       "ai.dark": "让 Claude Code 和 Cursor 帮你管待办",
       "ai.kicker": "MCP & CLI",
@@ -203,7 +157,7 @@
       "grid.blue": "本地优先，好用不妥协",
       "grid.dark": "日常用到的细节，全都准备好了",
       "f1.title": "本地优先存储",
-      "f1.desc": "无需注册账号，离线也能打开。任务、附件与壁纸保存在本地，桌面端自动保留 21 天每日快照。",
+      "f1.desc": "无需注册账号，离线也能打开。任务与附件保存在本地，桌面端自动保留 21 天每日快照。",
       "f2.title": "多端同步，始终一致",
       "f2.desc": "支持坚果云、Nextcloud、群晖 NAS 等任意 WebDAV；任务在电脑与手机间自动同步，冲突自动合并，换设备也能接着用。",
       "f3.title": "子步骤、提醒与重复",
@@ -274,7 +228,6 @@ todo add "Call Mom" --remind-in 30m`,
   })();
 
   let currentCodeTab = "mcp";
-  let currentWp = "alpine";
   let liveLoadedLang = null;
 
   function detectOS() {
@@ -337,9 +290,6 @@ todo add "Call Mom" --remind-in 30m`,
       dlLabel.textContent = dict[`os.${os}`];
     }
 
-    applyWallpaperShots();
-    requestAnimationFrame(centerActiveWallpaperTab);
-
     if (typeof refreshMigUI === "function") refreshMigUI();
     updateLiveDemo(false);
   }
@@ -388,49 +338,6 @@ todo add "Call Mom" --remind-in 30m`,
       updateLiveDemo(true);
     });
   }
-
-  // Real screenshots: PC captured from the web build, mobile captured over adb.
-  // Each wallpaper preset has one pair per language under /screenshots/wallpapers/.
-  function wallpaperShotSrc(preset, device) {
-    const lang = currentLang === "en" ? "en" : "zh";
-    return `./screenshots/wallpapers/${preset}-${lang}-${device}.webp`;
-  }
-
-  function applyWallpaperShots() {
-    const pc = document.getElementById("wp-shot-pc");
-    const mob = document.getElementById("wp-shot-mob");
-    if (pc) pc.src = wallpaperShotSrc(currentWp, "pc");
-    if (mob) mob.src = wallpaperShotSrc(currentWp, "mobile");
-  }
-
-  function preloadWallpaperShot(preset) {
-    const pc = new Image();
-    pc.src = wallpaperShotSrc(preset, "pc");
-    const mob = new Image();
-    mob.src = wallpaperShotSrc(preset, "mobile");
-  }
-
-  function centerActiveWallpaperTab() {
-    const tabs = document.getElementById("wallpaper-picker");
-    const active = tabs?.querySelector(".wp-tab.active");
-    if (!tabs || !active) return;
-    const box = tabs.getBoundingClientRect();
-    const tab = active.getBoundingClientRect();
-    const target = tabs.scrollLeft + (tab.left - box.left) - (tabs.clientWidth - tab.width) / 2;
-    tabs.scrollTo({ left: Math.max(0, target), behavior: "auto" });
-  }
-
-  document.querySelectorAll(".wp-tab[data-wp]").forEach((tab) => {
-    const preset = tab.getAttribute("data-wp") || "alpine";
-    tab.addEventListener("click", () => {
-      currentWp = preset;
-      document.querySelectorAll(".wp-tab").forEach((t) => t.classList.toggle("active", t === tab));
-      applyWallpaperShots();
-      centerActiveWallpaperTab();
-    });
-    tab.addEventListener("mouseenter", () => preloadWallpaperShot(preset), { passive: true });
-    tab.addEventListener("focus", () => preloadWallpaperShot(preset), { passive: true });
-  });
 
   // Code tabs & Copy
   const codeBlock = document.querySelector("#ai-code-block code");

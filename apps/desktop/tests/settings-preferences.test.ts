@@ -172,48 +172,19 @@ describe("confirmDelete", () => {
 
 describe("profileDisplay", () => {
   it("昵称与副标题按 自定义 -> WebDAV 账号 -> 默认/空 逐级回退", () => {
-    expect(profileDisplay({})).toEqual({
-      name: "DoLaToDo",
-      subtitle: undefined,
-    });
-    expect(profileDisplay({ webdavUser: "alice@example.com" })).toEqual({
-      name: "DoLaToDo",
-      subtitle: "alice@example.com",
-    });
-    expect(
-      profileDisplay({
-        profileName: " 张磊 ",
-        profileSubtitle: "专注当下",
-        webdavUser: "alice@example.com",
-      }),
-    ).toEqual({
+    const db = createDB("dev");
+    expect(profileDisplay(db)).toEqual({ name: "DoLaToDo", subtitle: undefined });
+    db.settings.webdavUser = "alice@example.com";
+    const fallback = { name: "DoLaToDo", subtitle: "alice@example.com" };
+    expect(profileDisplay(db)).toEqual(fallback);
+    expect(profileDisplay(db, { name: "   ", subtitle: "   " })).toEqual(fallback);
+    expect(profileDisplay(db, { name: " 张磊 ", subtitle: "专注当下" })).toEqual({
       name: "张磊",
       subtitle: "专注当下",
     });
-    expect(
-      profileDisplay({
-        profileName: "   ",
-        profileSubtitle: "   ",
-        webdavUser: "alice@example.com",
-      }),
-    ).toEqual({
-      name: "DoLaToDo",
-      subtitle: "alice@example.com",
-    });
   });
 
-  it("个人资料与头像通过 shared.profile 跨设备 LWW 合并并回退兼容旧 settings", () => {
-    const legacyDb = createDB("dev-old");
-    legacyDb.settings.profileName = "旧昵称";
-    legacyDb.settings.avatar = {
-      relPath: "attachments/old.png",
-      mime: "image/png",
-      name: "old.png",
-      size: 100,
-    };
-    expect(resolveProfile(legacyDb).name).toBe("旧昵称");
-    expect(resolveProfile(legacyDb).avatar?.relPath).toBe("attachments/old.png");
-
+  it("个人资料与头像通过 shared.profile 跨设备 LWW 合并", () => {
     // 设备 A 更新资料与头像
     const dbA = createDB("dev-a");
     useStore.setState({ db: dbA });
@@ -231,8 +202,7 @@ describe("profileDisplay", () => {
     expect(updatedA.shared[SHARED_PROFILE_KEY]).toBeDefined();
     expect(fingerprint(updatedA)).not.toBe(fingerprint(dbA));
 
-    // 合并到设备 B（原为旧 settings）后应以较新的 shared.profile 为准
-    const merged = mergeDB(legacyDb, updatedA).db;
+    const merged = mergeDB(createDB("dev-b"), updatedA).db;
     expect(resolveProfile(merged)).toEqual({
       name: "新昵称",
       subtitle: "保持专注",

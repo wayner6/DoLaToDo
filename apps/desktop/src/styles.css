@@ -927,20 +927,6 @@ select {
 /* ---------------- 主区域 ---------------- */
 
 .main {
-  --theme-accent: var(--theme-accent-light, var(--accent));
-  --theme-accent-hover: var(--theme-accent-hover-light, var(--accent-hover));
-}
-:root[data-theme="dark"] .main {
-  --theme-accent: var(--theme-accent-dark, var(--accent));
-  --theme-accent-hover: var(--theme-accent-hover-dark, var(--accent-hover));
-}
-/* 右侧详情面板遵循原版 Microsoft To Do：高亮色固定为系统 Fluent 蓝，避免红/暖色主题与逾期红混淆 */
-.detail-panel {
-  --theme-accent: var(--accent);
-  --theme-accent-hover: var(--accent-hover);
-}
-
-.main {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -999,10 +985,6 @@ select {
   min-width: 0;
 }
 
-.main.on-image .main-title .title-input {
-  border-bottom-color: rgba(255, 255, 255, 0.85);
-}
-
 .header-title-icon {
   display: inline-flex;
   align-items: center;
@@ -1018,265 +1000,10 @@ select {
   line-height: 1;
 }
 
-/* ---------------- 主题背景横幅 ---------------- */
-
 .nav-emoji {
   font-size: 15px;
   line-height: 1;
 }
-
-/* ---------------- 整页背景主题 ---------------- */
-
-.main.on-image {
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
-.main.on-color {
-  background: var(--theme-bg);
-}
-
-.main.on-image .main-header {
-  padding-top: 36px;
-}
-
-.main.on-image .main-title {
-  color: #fff;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
-}
-
-.main.on-image .header-actions .icon-btn {
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.main.on-image .header-actions .icon-btn:hover,
-.main.on-image .header-actions .icon-btn.active {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-}
-
-.main.on-image .empty-state {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.main.on-image .empty-state .big {
-  color: #fff;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
-}
-
-.main.on-image .section-title {
-  color: #1f1f1f;
-  background: rgba(255, 255, 255, 0.82);
-}
-
-.main.on-image .section-title:hover {
-  background: rgba(255, 255, 255, 0.92);
-}
-
-:root[data-theme="dark"] .main.on-photo .section-title {
-  color: var(--text);
-  background: rgba(38, 38, 38, 0.84);
-}
-
-:root[data-theme="dark"] .main.on-photo .section-title:hover {
-  background: rgba(52, 52, 52, 0.92);
-}
-
-.main.on-image.on-light .main-title {
-  color: var(--text);
-  text-shadow: none;
-}
-
-.main.on-image.on-light .header-actions .icon-btn {
-  color: var(--text-secondary);
-}
-
-.main.on-image.on-light .header-actions .icon-btn:hover,
-.main.on-image.on-light .header-actions .icon-btn.active {
-  background: rgba(0, 0, 0, 0.08);
-  color: var(--text);
-}
-
-.main.on-image.on-light .empty-state {
-  color: var(--text-secondary);
-}
-
-.main.on-image.on-light .empty-state .big {
-  color: var(--text);
-  text-shadow: none;
-}
-
-.main.on-image.on-light .section-title {
-  color: #1f1f1f;
-  background: rgba(255, 255, 255, 0.82);
-}
-
-.main.on-image.on-light .section-title:hover {
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.main.on-image.on-light .task-scroll {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-
-.main.on-image.on-light .task-scroll::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  background-clip: content-box;
-}
-
-.main.on-image.on-light .task-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-  background-clip: content-box;
-}
-
-/* 浅色调预设背景：无论界面明暗模式，直接叠在图上的文字都用深色 */
-.main.on-image.on-art-light .main-title {
-  color: #1f1f1f;
-  text-shadow: none;
-}
-
-.main.on-image.on-art-light .header-actions .icon-btn {
-  color: rgba(31, 31, 31, 0.72);
-}
-
-.main.on-image.on-art-light .header-actions .icon-btn:hover,
-.main.on-image.on-art-light .header-actions .icon-btn.active {
-  background: rgba(0, 0, 0, 0.08);
-  color: #1f1f1f;
-}
-
-.main.on-image.on-art-light .empty-state {
-  color: rgba(31, 31, 31, 0.8);
-}
-
-.main.on-image.on-art-light .empty-state .big {
-  color: #1f1f1f;
-  text-shadow: none;
-}
-
-.main.on-image .quick-add {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(10px);
-}
-
-.main.on-image .quick-add:hover:not(.editing) {
-  background: #e8eceb;
-}
-
-.main.on-image .quick-add.editing,
-.main.on-image .quick-add.editing:hover {
-  background: var(--task-card-bg);
-  backdrop-filter: none;
-}
-
-.main.on-image .quick-add .quick-add-trigger,
-.main.on-image .quick-add input {
-  color: #202020;
-}
-
-.main.on-image .quick-add input::placeholder {
-  color: #605e5c;
-}
-
-.main.on-image .quick-add .hint {
-  color: #605e5c;
-}
-
-.main.on-image .quick-add .plus {
-  color: var(--text-secondary);
-}
-
-:root[data-theme="dark"] .main.on-photo .quick-add {
-  background: rgba(38, 38, 38, 0.86);
-}
-
-:root[data-theme="dark"] .main.on-photo .quick-add:hover:not(.editing) {
-  background: rgba(52, 52, 52, 0.92);
-}
-
-:root[data-theme="dark"] .main.on-photo .quick-add .quick-add-trigger,
-:root[data-theme="dark"] .main.on-photo .quick-add input {
-  color: var(--text);
-}
-
-:root[data-theme="dark"] .main.on-photo .quick-add input::placeholder,
-:root[data-theme="dark"] .main.on-photo .quick-add .hint,
-:root[data-theme="dark"] .main.on-photo .quick-add .plus {
-  color: var(--text-secondary);
-}
-
-/* 暗色模式下纯色主题（对齐 Microsoft To Do）：背景保持深灰，主题色转为标题 / 空态 / 添加任务前景色 */
-:root[data-theme="dark"] .main.on-color {
-  background: var(--bg-main);
-}
-:root[data-theme="dark"] .main.on-color .main-title {
-  color: var(--theme-accent);
-  text-shadow: none;
-}
-:root[data-theme="dark"] .main.on-color .main-title .title-input {
-  border-bottom-color: var(--theme-accent);
-}
-:root[data-theme="dark"] .main.on-color .header-actions .icon-btn {
-  color: var(--text-secondary);
-}
-:root[data-theme="dark"] .main.on-color .header-actions .icon-btn:hover,
-:root[data-theme="dark"] .main.on-color .header-actions .icon-btn.active {
-  background: var(--hover);
-  color: var(--text);
-}
-:root[data-theme="dark"] .main.on-color .empty-state,
-:root[data-theme="dark"] .main.on-color .empty-state .big {
-  color: var(--theme-accent);
-  text-shadow: none;
-}
-:root[data-theme="dark"] .main.on-color .section-title {
-  background: var(--hover);
-  color: var(--text);
-}
-:root[data-theme="dark"] .main.on-color .section-title:hover {
-  background: var(--nav-hover);
-}
-:root[data-theme="dark"] .main.on-color .task-scroll {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-:root[data-theme="dark"] .main.on-color .task-scroll::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  background-clip: content-box;
-}
-:root[data-theme="dark"] .main.on-color .task-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-  background-clip: content-box;
-}
-:root[data-theme="dark"] .main.on-color .quick-add {
-  background: var(--bg-sidebar);
-  backdrop-filter: none;
-}
-:root[data-theme="dark"] .main.on-color .quick-add:hover:not(.editing) {
-  background: var(--quick-add-hover);
-}
-:root[data-theme="dark"] .main.on-color .quick-add .quick-add-trigger,
-:root[data-theme="dark"] .main.on-color .quick-add .plus {
-  color: var(--theme-accent);
-}
-:root[data-theme="dark"] .main.on-color .quick-add.editing,
-:root[data-theme="dark"] .main.on-color .quick-add.editing:hover {
-  background: var(--task-card-bg);
-}
-:root[data-theme="dark"] .main.on-color .quick-add.editing input {
-  color: var(--text);
-}
-
-.main.on-image .quick-add.editing input {
-  color: var(--text);
-}
-
-.main.on-image .quick-add.editing input::placeholder,
-.main.on-image .quick-add.editing .hint {
-  color: var(--text-tertiary);
-}
-
-/* ---------------- 主题选择器 ---------------- */
 
 .header-actions {
   display: flex;
@@ -1465,20 +1192,6 @@ select {
   background-clip: content-box;
 }
 
-.main.on-image .task-scroll {
-  scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
-}
-
-.main.on-image .task-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.55);
-  background-clip: content-box;
-}
-
-.main.on-image .task-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.75);
-  background-clip: content-box;
-}
-
 .task-row {
   position: relative;
   /* 屏幕外的行不参与布局和绘制，长列表才不会卡 */
@@ -1547,23 +1260,23 @@ select {
     transform 0.1s ease;
 }
 .checkbox:hover {
-  border-color: var(--theme-accent, var(--accent));
+  border-color: var(--accent);
 }
 .checkbox:not(.checked):hover svg {
   opacity: 0.45;
   transform: scale(0.95);
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
 }
 .checkbox:active {
   transform: scale(0.88);
 }
 .checkbox.checked {
-  background: var(--theme-accent, var(--accent));
-  border-color: var(--theme-accent, var(--accent));
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--on-accent);
 }
 .checkbox.checked:hover {
-  background: var(--theme-accent-hover, var(--accent-hover));
+  background: var(--accent-hover);
 }
 .checkbox svg {
   opacity: 0;
@@ -1691,7 +1404,7 @@ select {
   color: var(--text-secondary);
 }
 .task-row .row-star.on {
-  color: var(--theme-accent, var(--star));
+  color: var(--accent);
 }
 
 .empty-state {
@@ -1786,19 +1499,6 @@ select {
   width: 3px;
   height: 3px;
 }
-.main.on-image.on-photo .empty-inner {
-  width: 320px;
-  max-width: 100%;
-  padding: 24px 16px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.64);
-  backdrop-filter: blur(18px) saturate(120%);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.24);
-  color: rgba(255, 255, 255, 0.86);
-}
-.main.on-image.on-photo .empty-inner .big {
-  color: #fff;
-}
 .empty-state .big {
   font-size: 15px;
   color: var(--text);
@@ -1892,7 +1592,7 @@ select {
   transition: border-color 0.12s ease;
 }
 .detail-tags-block:focus-within {
-  border-color: var(--theme-accent, var(--accent));
+  border-color: var(--accent);
 }
 .detail-tags-row {
   align-items: flex-start;
@@ -1919,11 +1619,11 @@ select {
   border-radius: 4px;
   font-size: 12px;
   line-height: 1;
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
   background: var(--accent-soft);
   background: color-mix(
     in srgb,
-    var(--theme-accent, var(--accent)) 12%,
+    var(--accent) 12%,
     transparent
   );
 }
@@ -1947,7 +1647,7 @@ select {
   opacity: 1;
   background: color-mix(
     in srgb,
-    var(--theme-accent, var(--accent)) 18%,
+    var(--accent) 18%,
     transparent
   );
 }
@@ -1993,7 +1693,7 @@ select {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 .detail-checkbox:hover {
-  border-color: var(--theme-accent, var(--accent));
+  border-color: var(--accent);
 }
 .detail-checkbox svg {
   opacity: 0;
@@ -2003,11 +1703,11 @@ select {
 .detail-checkbox:not(.checked):hover svg {
   opacity: 0.45;
   transform: scale(0.95);
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
 }
 .detail-checkbox.checked {
-  background: var(--theme-accent, var(--accent));
-  border-color: var(--theme-accent, var(--accent));
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .detail-checkbox.checked svg {
   opacity: 1;
@@ -2312,7 +2012,7 @@ button.detail-row:hover {
   flex: 0 0 auto;
 }
 .detail-row .row-icon.accent {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
 }
 .detail-row .row-icon.danger {
   color: var(--danger);
@@ -2331,7 +2031,7 @@ button.detail-row:hover {
 }
 .detail-row .row-value.accent,
 .detail-row .row-value .row-main.accent {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
 }
 .detail-row .row-value.danger {
   color: var(--danger);
@@ -2644,7 +2344,7 @@ button.detail-row:hover {
   transition: border-color 0.12s ease;
 }
 .step-body:focus-within {
-  border-bottom-color: var(--theme-accent, var(--accent));
+  border-bottom-color: var(--accent);
 }
 .step-check {
   width: 16px;
@@ -2659,7 +2359,7 @@ button.detail-row:hover {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 .step-check:hover {
-  border-color: var(--theme-accent, var(--accent));
+  border-color: var(--accent);
 }
 .step-check svg {
   opacity: 0;
@@ -2669,11 +2369,11 @@ button.detail-row:hover {
 .step-check:not(.checked):hover svg {
   opacity: 0.45;
   transform: scale(0.95);
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
 }
 .step-check.checked {
-  background: var(--theme-accent, var(--accent));
-  border-color: var(--theme-accent, var(--accent));
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .step-check.checked svg {
   opacity: 1;
@@ -2740,7 +2440,7 @@ button.detail-row:hover {
   gap: 15px;
   padding: 4px 6px 4px 7px;
   min-height: 40px;
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
   cursor: text;
 }
 .add-step-row input {
@@ -2761,7 +2461,7 @@ button.detail-row:hover {
   background: var(--hover);
 }
 .add-step-row input::placeholder {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
   opacity: 1;
 }
 .add-step-row svg {
@@ -2789,7 +2489,7 @@ button.detail-row:hover {
   background: transparent;
 }
 .detail-block:has(.notes-area:focus) {
-  border-color: var(--theme-accent, var(--accent));
+  border-color: var(--accent);
 }
 
 .attachment-row {
@@ -4292,24 +3992,6 @@ button.detail-row:hover {
     color: var(--text);
   }
 
-  .main.on-image .mobile-sidebar-toggle {
-    color: rgba(255, 255, 255, 0.92);
-  }
-
-  .main.on-image .mobile-sidebar-toggle:hover {
-    background: rgba(255, 255, 255, 0.2);
-    color: #fff;
-  }
-
-  .main.on-image.on-light .mobile-sidebar-toggle {
-    color: var(--text-secondary);
-  }
-
-  .main.on-image.on-light .mobile-sidebar-toggle:hover {
-    background: rgba(0, 0, 0, 0.08);
-    color: var(--text);
-  }
-
 }
 
 @media (max-width: 1100px) {
@@ -4646,77 +4328,13 @@ button.detail-row:hover {
 }
 
 .cal-mp-item.today {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
   font-weight: 600;
 }
 
 .cal-mp-item.active {
-  background: var(--theme-accent, var(--accent));
+  background: var(--accent);
   color: var(--on-accent);
-}
-
-.main.on-image .cal-month-wrap {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-:root[data-theme="dark"] .main.on-image .cal-month-wrap {
-  background: rgba(34, 34, 34, 0.9);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.main.on-image .cal-cell {
-  background: transparent;
-}
-
-.main.on-image .cal-cell.outside {
-  background: rgba(0, 0, 0, 0.04);
-}
-
-:root[data-theme="dark"] .main.on-image .cal-cell.outside {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.main.on-image .cal-tool-btn,
-.main.on-image .cal-mode-switch {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(255, 255, 255, 0.45);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.main.on-image .cal-tool-btn:hover {
-  background: #ffffff;
-  color: var(--text);
-}
-
-.main.on-image .cal-tool-btn.active {
-  background: #ffffff;
-  border-color: var(--theme-accent, var(--accent));
-  color: var(--theme-accent, var(--accent));
-}
-
-:root[data-theme="dark"] .main.on-image .cal-tool-btn,
-:root[data-theme="dark"] .main.on-image .cal-mode-switch {
-  background: rgba(38, 38, 38, 0.88);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: var(--text);
-}
-
-:root[data-theme="dark"] .main.on-image .cal-tool-btn:hover {
-  background: rgba(52, 52, 52, 0.94);
-  color: var(--text);
-}
-
-:root[data-theme="dark"] .main.on-image .cal-tool-btn.active {
-  background: rgba(45, 45, 45, 0.95);
-  border-color: var(--theme-accent, var(--accent));
-  color: var(--theme-accent, var(--accent));
 }
 
 .cal-tool-btn {
@@ -4746,9 +4364,9 @@ button.detail-row:hover {
 }
 
 .cal-tool-btn.active {
-  border-color: var(--theme-accent, var(--accent));
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, var(--task-card-bg));
-  color: var(--theme-accent, var(--accent));
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--task-card-bg));
+  color: var(--accent);
 }
 
 .cal-ended-btn {
@@ -4781,7 +4399,7 @@ button.detail-row:hover {
 }
 
 .cal-mode-tab.active {
-  background: var(--theme-accent, var(--accent));
+  background: var(--accent);
   color: var(--on-accent);
 }
 
@@ -4861,14 +4479,6 @@ button.detail-row:hover {
   background: rgba(255, 255, 255, 0.03);
 }
 
-.main.on-image .cal-cell.outside {
-  background: rgba(0, 0, 0, 0.028);
-}
-
-:root[data-theme="dark"] .main.on-image .cal-cell.outside {
-  background: rgba(255, 255, 255, 0.035);
-}
-
 .cal-cell.outside .cal-day-num:not(.today),
 .cal-cell.outside .cal-lunar-label,
 .cal-cell.outside .cal-cn-badge {
@@ -4876,26 +4486,14 @@ button.detail-row:hover {
 }
 
 /* 纯色主题下，周末色调跟随当前主题色；图片主题与默认背景保持统一默认周末色 */
-.main.on-image:not(.on-photo) .cal-weekday-head.weekend,
-.main.on-image:not(.on-photo) .cal-cell.weekend:not(.outside) .cal-day-num:not(.today) {
-  color: var(--theme-accent);
-}
-
-.main.on-image:not(.on-photo) .cal-cell.weekend:not(.outside) {
-  background: color-mix(in srgb, var(--theme-accent) 6%, transparent);
-}
-
-:root[data-theme="dark"] .main.on-image:not(.on-photo) .cal-cell.weekend:not(.outside) {
-  background: color-mix(in srgb, var(--theme-accent) 10%, transparent);
-}
 
 .cal-cell.selected {
-  box-shadow: inset 0 0 0 1.5px var(--theme-accent, var(--accent));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .cal-cell.drop-over {
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 10%, transparent);
-  box-shadow: inset 0 0 0 2px var(--theme-accent, var(--accent));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .cal-cell-head {
@@ -4919,7 +4517,7 @@ button.detail-row:hover {
 }
 
 .cal-day-num.today {
-  background: var(--theme-accent, var(--accent));
+  background: var(--accent);
   color: var(--on-accent);
 }
 
@@ -4952,7 +4550,7 @@ button.detail-row:hover {
 }
 
 .cal-lunar-label.festival {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
   opacity: 0.9;
   font-weight: 600;
 }
@@ -5041,7 +4639,7 @@ button.detail-row:hover {
 .cal-pill-overlay {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
   background: var(--task-card-bg);
-  border: 1px solid var(--theme-accent, var(--accent));
+  border: 1px solid var(--accent);
   max-width: 220px;
 }
 
@@ -5061,8 +4659,8 @@ button.detail-row:hover {
 }
 
 .cal-pill-check.checked {
-  background: var(--theme-accent, var(--accent));
-  border-color: var(--theme-accent, var(--accent));
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .cal-pill-body {
@@ -5097,7 +4695,7 @@ button.detail-row:hover {
 }
 
 .cal-pill-star {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
   flex-shrink: 0;
   display: inline-flex;
   margin-top: 1px;
@@ -5143,9 +4741,9 @@ button.detail-row:hover {
 }
 
 .cal-more-chip:hover {
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 14%, var(--task-card-bg));
-  border-color: color-mix(in srgb, var(--theme-accent, var(--accent)) 40%, transparent);
-  color: var(--theme-accent, var(--accent));
+  background: color-mix(in srgb, var(--accent) 14%, var(--task-card-bg));
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
 }
 
 .cal-week-head {
@@ -6191,7 +5789,7 @@ html[data-window="widget"] #root {
 .detail-menu button.active .menu-icon,
 .detail-menu button.checked,
 .detail-menu button.checked .menu-icon {
-  color: var(--theme-accent, var(--accent));
+  color: var(--accent);
 }
 
 .repeat-basis-row {
@@ -6349,17 +5947,7 @@ html[data-window="widget"] #root {
   color: var(--cal-overdue-fg, var(--danger));
 }
 
-.cal-span-bar.cont-left {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  margin-left: 0;
-}
 
-.cal-span-bar.cont-right {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  margin-right: 0;
-}
 
 .cal-span-title {
   flex: 1;
@@ -6419,8 +6007,6 @@ html[data-window="widget"] #root {
 
 /* 与 TaskDetail / SuggestionPanel 完全一致的右侧全高滑入面板 */
 .planner-panel {
-  --theme-accent: var(--accent);
-  --theme-accent-hover: var(--accent-hover);
   flex: 1;
   min-width: 0;
   border-left: 1px solid var(--border);
@@ -6876,10 +6462,6 @@ html[data-window="widget"] #root {
     0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.cal-span-bar.cont-left {
-  box-shadow: none;
-  padding-left: 6px;
-}
 
 .cal-time-block.is-timeblock,
 .cal-pill.is-timeblock {

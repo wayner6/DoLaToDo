@@ -26,7 +26,6 @@ import {
   DEFAULT_LIST_ID,
   LIST_ACCENT_COLORS,
   getSortOptions,
-  type ListTheme,
   type SortKey,
   type TaskGroup,
 } from "@dolatodo/core";
@@ -41,13 +40,13 @@ interface ViewMenuSheetProps {
   isCustomList: boolean;
   listId?: string;
   currentSort: SortKey;
-  currentTheme?: ListTheme;
+  currentAccent?: string;
   groups?: TaskGroup[];
   currentGroupId?: string;
   confirmBeforeDelete?: boolean;
   initialMode?: SubMode;
   onSelectSort: (sort: SortKey) => void;
-  onSelectTheme: (theme: ListTheme | undefined) => void;
+  onSelectAccent: (accent: string | undefined) => void;
   onRenameList?: (name: string) => void;
   onMoveToGroup?: (groupId: string | undefined) => void;
   onDeleteList?: () => void;
@@ -62,13 +61,13 @@ export function ViewMenuSheet({
   isCustomList,
   listId,
   currentSort,
-  currentTheme,
+  currentAccent,
   groups = [],
   currentGroupId,
   confirmBeforeDelete = true,
   initialMode = "main",
   onSelectSort,
-  onSelectTheme,
+  onSelectAccent,
   onRenameList,
   onMoveToGroup,
   onDeleteList,
@@ -83,18 +82,6 @@ export function ViewMenuSheet({
   useEffect(() => {
     if (visible) setMode(initialMode);
   }, [visible, initialMode]);
-
-  const applyListAccent = (nextAccent: string | undefined) => {
-    const merged: ListTheme = {
-      ...(currentTheme ?? {}),
-      accent: nextAccent,
-    };
-    if (!nextAccent) delete merged.accent;
-    const hasAny = Boolean(
-      merged.preset || merged.image || merged.color || merged.emoji || merged.accent,
-    );
-    onSelectTheme(hasAny ? merged : undefined);
-  };
 
   const canManageList = Boolean(
     isCustomList && listId && listId !== DEFAULT_LIST_ID,
@@ -286,22 +273,22 @@ export function ViewMenuSheet({
                         styles.accentTileNone,
                         {
                           backgroundColor: palette.bgGrouped,
-                          borderColor: !currentTheme?.accent
+                          borderColor: !currentAccent
                             ? palette.accent
                             : palette.border,
-                          borderStyle: !currentTheme?.accent ? "solid" : "dashed",
-                          borderWidth: !currentTheme?.accent ? 2 : 1,
+                          borderStyle: !currentAccent ? "solid" : "dashed",
+                          borderWidth: !currentAccent ? 2 : 1,
                         },
                       ]}
-                      onPress={() => applyListAccent(undefined)}
+                      onPress={() => onSelectAccent(undefined)}
                       accessibilityRole="radio"
-                      accessibilityState={{ checked: !currentTheme?.accent }}
+                      accessibilityState={{ checked: !currentAccent }}
                     >
                       <Text
                         style={[
                           styles.accentNoneText,
                           {
-                            color: !currentTheme?.accent
+                            color: !currentAccent
                               ? palette.accent
                               : palette.textSecondary,
                           },
@@ -312,7 +299,7 @@ export function ViewMenuSheet({
                     </Pressable>
                     {LIST_ACCENT_COLORS.map((opt) => {
                       const selected =
-                        currentTheme?.accent?.toLowerCase() ===
+                        currentAccent?.toLowerCase() ===
                         opt.hex.toLowerCase();
                       return (
                         <Pressable
@@ -326,7 +313,7 @@ export function ViewMenuSheet({
                             },
                           ]}
                           onPress={() =>
-                            applyListAccent(selected ? undefined : opt.hex)
+                            onSelectAccent(selected ? undefined : opt.hex)
                           }
                           accessibilityRole="radio"
                           accessibilityState={{ checked: selected }}

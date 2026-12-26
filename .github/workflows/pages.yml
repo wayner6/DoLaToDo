@@ -36,13 +36,10 @@ jobs:
 
       - name: Assemble static site bundle
         run: |
-          mkdir -p _site/screenshots _site/assets/backgrounds/mobile
+          mkdir -p _site/screenshots _site/assets
           cp website/index.html website/styles.css website/app.js website/demo-seed.js _site/
           cp docs/screenshots/*.png docs/screenshots/*.gif _site/screenshots/
-          cp -r docs/screenshots/wallpapers _site/screenshots/
           cp packages/assets/logo.png _site/assets/logo.png
-          cp packages/assets/backgrounds/desktop/*.svg _site/assets/backgrounds/
-          cp packages/assets/backgrounds/mobile/*.svg _site/assets/backgrounds/mobile/
           node -e '
             const fs = require("node:fs");
             const p = "_site/demo/index.html";

@@ -1,5 +1,4 @@
-import { t, type LanguageSetting, type Locale, type MessageKey } from "../i18n";
-import { convertLegacyTask } from "./legacyTask";
+import { t, type LanguageSetting, type Locale } from "../i18n";
 
 export type ID = string;
 
@@ -92,8 +91,6 @@ export interface Task {
   id: string;
   listId: string;
   title: string;
-  /** 固定为 "todo"：v0.8.1 及以前还有“日程”，留着这个字段与旧版数据一致，见 legacyTask.ts */
-  kind?: "todo";
   notes?: string;
   completed: boolean;
   completedAt?: number;
@@ -111,8 +108,8 @@ export interface Task {
   isAllDay?: boolean;
   /** 待办的计划执行时段（不改变截止日期 dueDate） */
   timeblock?: TaskTimeblock;
-  /** 多提醒规则；同步维护最早触发时间戳到 reminderAt 保证旧客户端兼容 */
   reminders?: TaskReminder[];
+  /** 由 reminders 算出的下一次提醒时刻；微软导入和 AI 接入也会只写这一个时刻 */
   reminderAt?: number;
   importance: "normal" | "high";
   /** 0~5 颗星优先级（0 为无星，1~5 颗星自动同步 importance="high"） */
@@ -132,21 +129,16 @@ export interface Task {
   sourceId?: string;
 }
 
-export interface ThemeImage {
+export interface AvatarImage {
   relPath: string;
   mime: string;
   name: string;
   size: number;
 }
 
-/** 列表 / 智能视图的主题：预设背景、自定义图片、emoji、独立标识色 */
+/** 清单外观 */
 export interface ListTheme {
-  preset?: string;
-  image?: ThemeImage;
-  emoji?: string;
-  /** 渐变主题背景（CSS background 值） */
-  color?: string;
-  /** 独立的清单标识色（hex，如 #c2396a），与背景主题解耦，用于日历色条与侧栏标识 */
+  /** 清单标识色（hex，如 #c2396a），用于日历色条与侧栏图标 */
   accent?: string;
 }
 
@@ -198,7 +190,7 @@ export const SHARED_PROFILE_KEY = "profile";
 export interface SharedProfile {
   name?: string;
   subtitle?: string;
-  avatar?: ThemeImage;
+  avatar?: AvatarImage;
 }
 
 /** 0 = 周日 … 6 = 周六 */
@@ -571,12 +563,6 @@ export interface Settings {
   sidebarWidth?: number;
   /** 侧栏是否收起为图标栏；仅本地保存 */
   sidebarCollapsed?: boolean;
-  /** 本地头像；仅本地保存 */
-  avatar?: ThemeImage;
-  /** 本地自定义显示名称；未填时回退为 DoLaToDo */
-  profileName?: string;
-  /** 本地自定义副标题/签名；未填时回退为 WebDAV 用户名 */
-  profileSubtitle?: string;
   /** 在列表顶部添加新任务 */
   addTasksOnTop: boolean;
   /** 将标星任务移至列表顶部 */
@@ -627,98 +613,6 @@ export interface DB {
   tasks: Task[];
   shared: Record<string, SharedValue>;
   settings: Settings;
-}
-
-export interface ThemeColor {
-  name: string;
-  labelKey: MessageKey;
-  value: string;
-  /** 浅色背景：标题和操作区使用深色文字 */
-  light?: boolean;
-}
-
-export const THEME_COLORS: ThemeColor[] = [
-  {
-    name: "蓝",
-    labelKey: "theme.color.blue",
-    value: "linear-gradient(135deg, #7d97dd 0%, #6c8cd5 50%, #5f7dc6 100%)",
-  },
-  {
-    name: "紫",
-    labelKey: "theme.color.purple",
-    value: "linear-gradient(135deg, #b47fc2 0%, #a66bb5 50%, #965ca5 100%)",
-  },
-  {
-    name: "玫红",
-    labelKey: "theme.color.rose",
-    value: "linear-gradient(135deg, #dc7f9b 0%, #d16a8a 50%, #c05677 100%)",
-  },
-  {
-    name: "红",
-    labelKey: "theme.color.red",
-    value: "linear-gradient(135deg, #d46d6d 0%, #c85a5a 50%, #b84a4a 100%)",
-  },
-  {
-    name: "绿",
-    labelKey: "theme.color.green",
-    value: "linear-gradient(135deg, #589a73 0%, #4a8a64 50%, #3e7a57 100%)",
-  },
-  {
-    name: "青",
-    labelKey: "theme.color.teal",
-    value: "linear-gradient(135deg, #479995 0%, #3a8a86 50%, #317774 100%)",
-  },
-  {
-    name: "灰",
-    labelKey: "theme.color.gray",
-    value: "linear-gradient(135deg, #8797a5 0%, #7a8a99 50%, #6c7c8a 100%)",
-  },
-  {
-    name: "浅蓝",
-    labelKey: "theme.color.lightBlue",
-    light: true,
-    value: "linear-gradient(135deg, #d3e0f5 0%, #c8d8f0 50%, #b9cde8 100%)",
-  },
-  {
-    name: "淡紫",
-    labelKey: "theme.color.lavender",
-    light: true,
-    value: "linear-gradient(135deg, #e8e0f5 0%, #e0d6f0 50%, #d4c8e8 100%)",
-  },
-  {
-    name: "浅粉",
-    labelKey: "theme.color.pink",
-    light: true,
-    value: "linear-gradient(135deg, #f5e2e9 0%, #f0d6e0 50%, #e6c8d4 100%)",
-  },
-  {
-    name: "杏",
-    labelKey: "theme.color.apricot",
-    light: true,
-    value: "linear-gradient(135deg, #f5e2d7 0%, #f0d6c8 50%, #e6c8b8 100%)",
-  },
-  {
-    name: "薄荷",
-    labelKey: "theme.color.mint",
-    light: true,
-    value: "linear-gradient(135deg, #e0f5ee 0%, #d6f0e6 50%, #c8e6da 100%)",
-  },
-  {
-    name: "浅青",
-    labelKey: "theme.color.lightTeal",
-    light: true,
-    value: "linear-gradient(135deg, #dcefef 0%, #d0e8e8 50%, #c0dede 100%)",
-  },
-  {
-    name: "浅灰",
-    labelKey: "theme.color.lightGray",
-    light: true,
-    value: "linear-gradient(135deg, #f0f0f0 0%, #e8e8e8 50%, #dcdcdc 100%)",
-  },
-];
-
-export function themeColorName(color: ThemeColor, locale?: Locale): string {
-  return t(color.labelKey, undefined, locale);
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -829,7 +723,6 @@ export function createTask(
     id: uid("task"),
     listId: input.listId,
     title: input.title,
-    kind: "todo",
     notes: input.notes,
     completed: input.completed ?? false,
     completedAt: input.completedAt,
@@ -940,9 +833,7 @@ export function repairOrphans(db: DB): DB {
   });
 
   let tasksChanged = false;
-  const tasks = db.tasks.map((raw) => {
-    const task = convertLegacyTask(raw);
-    if (task !== raw) tasksChanged = true;
+  const tasks = db.tasks.map((task) => {
     if (!task.deletedAt && !activeListIds.has(task.listId)) {
       tasksChanged = true;
       return { ...task, listId: DEFAULT_LIST_ID };
@@ -969,7 +860,7 @@ export function activeTasks(db: DB): Task[] {
   return db.tasks.filter((t) => !t.deletedAt);
 }
 
-/** 归一化任务星级优先级（0~5 颗星）；兼容旧数据 importance="high" 默认映射为 3 颗星 */
+/** 任务星级（0~5 颗星）；只标了重要、没有星级时按 3 颗星算 */
 export function taskPriority(
   task: Pick<Task, "priority" | "importance">,
 ): TaskPriority {
@@ -989,7 +880,6 @@ export function scrubPurgedTask(task: Task): Task {
     id: task.id,
     listId: task.listId,
     title: "",
-    kind: "todo",
     completed: false,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
@@ -1061,32 +951,17 @@ export function resolveProfile(
           : undefined,
     };
   }
-  return {
-    name: db.settings.profileName,
-    subtitle: db.settings.profileSubtitle,
-    avatar: db.settings.avatar,
-  };
+  return {};
 }
 
 export function profileDisplay(
-  source:
-    | Pick<DB, "shared" | "settings">
-    | Pick<Settings, "profileName" | "profileSubtitle" | "webdavUser">,
+  db: Pick<DB, "shared" | "settings">,
+  profile: SharedProfile = resolveProfile(db),
 ): { name: string; subtitle?: string } {
-  if ("settings" in source && "shared" in source) {
-    const p = resolveProfile(source);
-    return {
-      name: p.name?.trim() || "DoLaToDo",
-      subtitle:
-        p.subtitle?.trim() || source.settings.webdavUser?.trim() || undefined,
-    };
-  }
-  const name = source.profileName?.trim() || "DoLaToDo";
-  const subtitle =
-    source.profileSubtitle?.trim() ||
-    source.webdavUser?.trim() ||
-    undefined;
-  return { name, subtitle };
+  return {
+    name: profile.name?.trim() || "DoLaToDo",
+    subtitle: profile.subtitle?.trim() || db.settings.webdavUser?.trim() || undefined,
+  };
 }
 
 export function completeRatio(task: Task): number {

@@ -109,6 +109,14 @@ describe("task mutations", () => {
     expect(second.result.order).toBe(1);
   });
 
+  it("keeps the star rating in step with importance", () => {
+    const created = createTask(seedDb(), { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+    const high = updateTask(created.db, created.result.id, { importance: "high" }, AGENT_ID);
+    expect(high.result).toMatchObject({ importance: "high", priority: 3 });
+    const normal = updateTask(high.db, created.result.id, { importance: "normal" }, AGENT_ID);
+    expect(normal.result).toMatchObject({ importance: "normal", priority: 0 });
+  });
+
   it("supports due date, time, importance, notes and initial steps", () => {
     const db = seedDb();
     const created = createTask(
@@ -530,7 +538,7 @@ describe("time blocks and ordering", () => {
       { listId: DEFAULT_LIST_ID, title: "会议", dueDate: "2026-12-30", timeblock },
       AGENT_ID,
     );
-    expect(created.result).toMatchObject({ kind: "todo", dueDate: "2026-12-30", timeblock });
+    expect(created.result).toMatchObject({ dueDate: "2026-12-30", timeblock });
 
     const completed = completeTask(created.db, created.result.id, true, AGENT_ID);
     expect(completed.result.completed).toBe(true);

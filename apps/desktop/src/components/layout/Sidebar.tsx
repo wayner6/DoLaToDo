@@ -40,7 +40,7 @@ import { focusTaskRow } from "../../utils/rowFocus";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
-import { assetUrl } from "../../theme/themes";
+import { assetUrl } from "../../theme/assetUrl";
 import {
   CalendarDaysIcon,
   CheckSmallIcon,
@@ -903,7 +903,7 @@ function SortableListRow({
   };
 
   const display = splitLeadingEmoji(list.name);
-  const iconEmoji = display.emoji ?? list.theme?.emoji;
+  const iconEmoji = display.emoji;
   const label = display.emoji ? display.text || display.emoji : list.name;
 
   return (

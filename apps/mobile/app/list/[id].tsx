@@ -7,7 +7,6 @@ import {
 } from "react";
 import {
   Alert,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,7 +15,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type ImageSourcePropType,
   type ListRenderItemInfo,
 } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
@@ -36,7 +34,6 @@ import {
 import {
   DEFAULT_LIST_ID,
   SMART_VIEWS,
-  THEME_COLORS,
   UNGROUPED_SECTION_KEY,
   activeGroups,
   activeLists,
@@ -46,20 +43,13 @@ import {
   listById,
   listSections,
   moveList,
-  parseGradientStops,
-  presetTone,
-  resolveThemeBackgroundWith,
   sectionsForView,
-  smartTheme,
-  smartThemeKey,
   sortTasks,
   splitLeadingEmoji,
   tagCounts,
   tasksForView,
-  themeAccent,
   todayISO,
   viewKey,
-  type ListTheme,
   type MessageKey,
   type SmartViewId,
   type Task,
@@ -67,7 +57,6 @@ import {
   clearTaskSchedule,
   taskToScheduleFields,
 } from "@dolatodo/core";
-import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { CalendarPanel } from "../../src/components/CalendarPanel";
 import { SchedulePickerSheet } from "../../src/components/SchedulePickerSheet";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
@@ -85,7 +74,6 @@ import { TaskActionSheet } from "../../src/components/TaskActionSheet";
 import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
-import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 
 /** 超过该阈值时切换为逐行虚拟化渲染，避免大列表全量挂载拖慢帧率 */
@@ -100,51 +88,13 @@ const SMART_TITLE_KEYS: Record<SmartViewId, MessageKey> = {
   trash: "view.trash",
 };
 
-const SMART_DEFAULT_GRADIENTS: Record<
-  SmartViewId,
-  {
-    colors: [string, string, ...string[]];
-    light: boolean;
-    accent: string;
-    darkAccent: string;
-  }
-> = {
-  important: {
-    colors: ["#f5e2e9", "#f0d6e0", "#e6c8d4"],
-    light: true,
-    accent: "#b3446c",
-    darkAccent: "#df8fa8",
-  },
-  calendar: {
-    colors: ["#3c66b8", "#5a80cc", "#7296db"],
-    light: false,
-    accent: "#2564cf",
-    darkAccent: "#788cde",
-  },
-  all: {
-    colors: ["#dc7f9b", "#d16a8a", "#c05677"],
-    light: false,
-    accent: "#b8486c",
-    darkAccent: "#df8fa8",
-  },
-  tags: {
-    colors: ["#8b5cf6", "#7c3aed", "#6d28d9"],
-    light: false,
-    accent: "#7c3aed",
-    darkAccent: "#a78bfa",
-  },
-  completed: {
-    colors: ["#8797a5", "#7a8a99", "#6c7c8a"],
-    light: false,
-    accent: "#566573",
-    darkAccent: "#94a3b8",
-  },
-  trash: {
-    colors: ["#8797a5", "#7a8a99", "#6c7c8a"],
-    light: false,
-    accent: "#566573",
-    darkAccent: "#94a3b8",
-  },
+const SMART_ACCENTS: Record<SmartViewId, { light: string; dark: string }> = {
+  important: { light: "#b3446c", dark: "#df8fa8" },
+  calendar: { light: "#2564cf", dark: "#788cde" },
+  all: { light: "#b8486c", dark: "#df8fa8" },
+  tags: { light: "#7c3aed", dark: "#a78bfa" },
+  completed: { light: "#566573", dark: "#94a3b8" },
+  trash: { light: "#566573", dark: "#94a3b8" },
 };
 
 type ListRowItem =
@@ -215,11 +165,9 @@ export default function TaskListScreen() {
   const toggleSection = useMobileStore((s) => s.toggleSection);
   const setSort = useMobileStore((s) => s.setSort);
   const setListTheme = useMobileStore((s) => s.setListTheme);
-  const setShared = useMobileStore((s) => s.setShared);
   const renameList = useMobileStore((s) => s.renameList);
   const deleteList = useMobileStore((s) => s.deleteList);
   const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
-  const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
   const quickBarRef = useRef<QuickAddBarHandle>(null);
   const quickOpenRef = useRef(false);
 
@@ -233,9 +181,6 @@ export default function TaskListScreen() {
   const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
   const [isDraggingTask, setIsDraggingTask] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [customImageUri, setCustomImageUri] = useState<string | undefined>(
-    undefined,
-  );
 
   useEffect(() => {
     quickOpenRef.current = quickOpen;
@@ -274,125 +219,19 @@ export default function TaskListScreen() {
   const titleSplit = useMemo(() => {
     if (view.type === "list" && view.id !== DEFAULT_LIST_ID) {
       const split = splitLeadingEmoji(title);
-      return { emoji: split.emoji ?? list?.theme?.emoji, text: split.text };
+      return { emoji: split.emoji, text: split.text };
     }
     return { emoji: undefined, text: title };
-  }, [view, title, list?.theme?.emoji]);
+  }, [view, title]);
 
-  const theme: ListTheme | undefined =
-    view.type === "smart" ? smartTheme(db, view.id) : list?.theme;
-
-  // 解析 PC 端同步过来的自定义图片壁纸
-  useEffect(() => {
-    let active = true;
-    if (!theme?.image) {
-      setCustomImageUri(undefined);
-      return;
-    }
-    void resolveThemeBackgroundWith(
-      theme,
-      ensureAttachment,
-      (relPath) => mobileAdapter.attachmentRead(relPath),
-    ).then((uri) => {
-      if (active) setCustomImageUri(uri);
-    });
-    return () => {
-      active = false;
-    };
-  }, [theme, ensureAttachment]);
-
-  const wallpaperSource: ImageSourcePropType | undefined = useMemo(() => {
-    if (theme?.preset && PRESET_BACKGROUNDS[theme.preset]) {
-      return PRESET_BACKGROUNDS[theme.preset];
-    }
-    if (customImageUri) {
-      return { uri: customImageUri };
-    }
-    return undefined;
-  }, [theme?.preset, customImageUri]);
-
-  const visual = useMemo(() => {
-    if (wallpaperSource) {
-      return {
-        colors: ["#1e293b", "#0f172a"] as [string, string],
-        light: false,
-        darkFlat: false,
-        accent: palette.dark
-          ? (themeAccent(theme)?.darkBase ?? "#94a1ac")
-          : (themeAccent(theme)?.base ?? "#687681"),
-      };
-    }
-    if (palette.dark) {
-      const darkBase =
-        themeAccent(theme)?.darkBase ??
-        (view.type === "smart"
-          ? SMART_DEFAULT_GRADIENTS[view.id].darkAccent
-          : "#788cde");
-      return {
-        colors: ["#000000", "#000000"] as [string, string],
-        light: false,
-        darkFlat: true,
-        accent: darkBase,
-      };
-    }
-    const stops = parseGradientStops(theme?.color);
-    if (stops) {
-      const matched = THEME_COLORS.find((c) => c.value === theme?.color);
-      return {
-        colors: stops,
-        light: Boolean(matched?.light),
-        darkFlat: false,
-        accent: themeAccent(theme)?.base ?? palette.accent,
-      };
-    }
-    // 无自定义主题/壁纸时渲染全局毛玻璃画布（palette.gradientColors），浅色模式必须用深色前景与亮色磨砂胶囊
-    const smartAccent =
-      view.type === "smart"
-        ? (SMART_DEFAULT_GRADIENTS[view.id]?.accent ?? palette.accent)
+  const accentColor =
+    view.type === "smart"
+      ? SMART_ACCENTS[view.id][palette.dark ? "dark" : "light"]
+      : palette.dark
+        ? "#788cde"
         : palette.accent;
-    return {
-      colors: [palette.gradientColors[0], palette.gradientColors[2]] as [
-        string,
-        string,
-      ],
-      light: !palette.dark,
-      darkFlat: false,
-      accent: smartAccent,
-    };
-  }, [
-    wallpaperSource,
-    palette.dark,
-    palette.accent,
-    palette.gradientColors,
-    theme,
-    view,
-  ]);
-
-  const usingGlobalCanvas =
-    !wallpaperSource && !theme?.color && !theme?.preset && !theme?.image;
-  const headerFg = usingGlobalCanvas
-    ? palette.text
-    : visual.light || visual.darkFlat
-      ? visual.accent
-      : "#ffffff";
-  const pillBg = usingGlobalCanvas
-    ? palette.dark
-      ? "rgba(255,255,255,0.12)"
-      : "rgba(255,255,255,0.78)"
-    : visual.darkFlat
-      ? "#1c1c1e"
-      : visual.light
-        ? "rgba(0,0,0,0.08)"
-        : "rgba(0,0,0,0.28)";
-  const addBarBg = usingGlobalCanvas
-    ? palette.dark
-      ? "rgba(30,41,59,0.78)"
-      : "rgba(255,255,255,0.88)"
-    : visual.darkFlat
-      ? "#1c1c1e"
-      : visual.light
-        ? "rgba(0,0,0,0.08)"
-        : "rgba(0,0,0,0.34)";
+  const pillBg = palette.dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.78)";
+  const addBarBg = palette.dark ? "rgba(30,41,59,0.78)" : "rgba(255,255,255,0.88)";
 
   const listNames = useMemo(
     () =>
@@ -466,17 +305,6 @@ export default function TaskListScreen() {
     [deleteTask, t],
   );
 
-  const handleSelectTheme = useCallback(
-    (nextTheme: ListTheme | undefined) => {
-      if (view.type === "list") {
-        setListTheme(view.id, nextTheme);
-      } else {
-        setShared(smartThemeKey(view.id), nextTheme ?? null);
-      }
-    },
-    [view, setListTheme, setShared],
-  );
-
   const showListName = view.type === "smart" && view.id !== "all";
 
   const explicitListAccentMap = useMemo(() => {
@@ -494,7 +322,7 @@ export default function TaskListScreen() {
       <SwipeableTaskCard
         key={task.id}
         task={task}
-        accentColor={visual.accent}
+        accentColor={accentColor}
         rowAccent={task.accentColor ?? explicitListAccentMap.get(task.listId)}
         today={today}
         listName={listNames.get(task.listId)}
@@ -507,7 +335,7 @@ export default function TaskListScreen() {
       />
     ),
     [
-      visual.accent,
+      accentColor,
       today,
       listNames,
       showListName,
@@ -636,7 +464,7 @@ export default function TaskListScreen() {
               style={[
                 styles.sectionPill,
                 { backgroundColor: pillBg },
-                usingGlobalCanvas && {
+                {
                   borderWidth: 1,
                   borderColor: palette.glassCardBorder,
                 },
@@ -644,14 +472,14 @@ export default function TaskListScreen() {
               onPress={() => handleToggleSection(item.sectionKey)}
             >
               {item.collapsed ? (
-                <ChevronRight size={15} color={headerFg} />
+                <ChevronRight size={15} color={palette.text} />
               ) : (
-                <ChevronDown size={15} color={headerFg} />
+                <ChevronDown size={15} color={palette.text} />
               )}
-              <Text style={[styles.sectionTitle, { color: headerFg }]}>
+              <Text style={[styles.sectionTitle, { color: palette.text }]}>
                 {item.title}
               </Text>
-              <Text style={[styles.sectionCount, { color: headerFg }]}>
+              <Text style={[styles.sectionCount, { color: palette.text }]}>
                 {item.count}
               </Text>
             </Pressable>
@@ -664,7 +492,7 @@ export default function TaskListScreen() {
           <DraggableTaskList
             tasks={item.tasks}
             enabled
-            accentColor={visual.accent}
+            accentColor={accentColor}
             renderCard={renderDraggableCard}
             onLongPressItem={setMenuTask}
             onDragStateChange={setIsDraggingTask}
@@ -682,7 +510,7 @@ export default function TaskListScreen() {
       return (
         <SwipeableTaskCard
           task={item.task}
-          accentColor={visual.accent}
+          accentColor={accentColor}
           rowAccent={
             item.task.accentColor ?? explicitListAccentMap.get(item.task.listId)
           }
@@ -700,9 +528,9 @@ export default function TaskListScreen() {
     },
     [
       pillBg,
-      headerFg,
+      palette.text,
       handleToggleSection,
-      visual.accent,
+      accentColor,
       renderDraggableCard,
       handleReorderSection,
       handleReorderFlat,
@@ -773,15 +601,15 @@ export default function TaskListScreen() {
           onPress={() => router.back()}
           hitSlop={10}
         >
-          <ChevronLeft size={24} color={headerFg} />
-          <Text style={[styles.backText, { color: headerFg }]}>
+          <ChevronLeft size={24} color={palette.text} />
+          <Text style={[styles.backText, { color: palette.text }]}>
             {t("list.backToLists")}
           </Text>
         </Pressable>
 
         {quickOpen ? (
           <Pressable onPress={closeQuickAdd} hitSlop={10}>
-            <Text style={[styles.doneBtnText, { color: headerFg }]}>
+            <Text style={[styles.doneBtnText, { color: palette.text }]}>
               {t("common.done")}
             </Text>
           </Pressable>
@@ -823,7 +651,7 @@ export default function TaskListScreen() {
                   hitSlop={10}
                   accessibilityLabel={t("list.options")}
                 >
-                  <MoreHorizontal size={22} color={headerFg} />
+                  <MoreHorizontal size={22} color={palette.text} />
                 </Pressable>
               </LiquidGlassSurface>
             ) : null}
@@ -839,7 +667,7 @@ export default function TaskListScreen() {
             ) : null}
             <Text
               numberOfLines={1}
-              style={[styles.title, { color: headerFg }]}
+              style={[styles.title, { color: palette.text }]}
             >
               {titleSplit.text || title}
             </Text>
@@ -1009,8 +837,8 @@ export default function TaskListScreen() {
           <CalendarPanel
             selectedDate={calendarDate}
             onSelectDate={setCalendarDate}
-            accentColor={visual.accent}
-            headerFg={headerFg}
+            accentColor={accentColor}
+            headerFg={palette.text}
             pillBg={pillBg}
             topInset={insets.top}
             onBack={() => router.back()}
@@ -1038,9 +866,9 @@ export default function TaskListScreen() {
             <EmptyStateView
               kind={emptySpec.kind}
               variant="card"
-              frosted={!visual.darkFlat}
-              lightSurface={visual.light}
-              accentColor={visual.accent}
+              frosted={!palette.dark}
+              lightSurface={!palette.dark}
+              accentColor={accentColor}
               title={emptySpec.title}
               description={emptySpec.description}
             />
@@ -1077,7 +905,7 @@ export default function TaskListScreen() {
                 }
                 void syncNow();
               }}
-              tintColor={headerFg}
+              tintColor={palette.text}
             />
           }
         />
@@ -1098,8 +926,8 @@ export default function TaskListScreen() {
           ref={quickBarRef}
           view={view}
           open={quickOpen}
-          accentColor={visual.accent}
-          headerFg={headerFg}
+          accentColor={accentColor}
+          headerFg={palette.text}
           addBarBg={addBarBg}
           defaultDueDate={isCalendar ? calendarDate : undefined}
           defaultDueTime={isCalendar ? calendarAddTime : undefined}
@@ -1143,13 +971,15 @@ export default function TaskListScreen() {
         isCustomList={view.type === "list"}
         listId={view.type === "list" ? view.id : undefined}
         currentSort={sort}
-        currentTheme={theme}
+        currentAccent={list?.theme?.accent}
         groups={groups}
         currentGroupId={list?.groupId}
         confirmBeforeDelete={db.settings.confirmBeforeDelete}
         initialMode={isCalendar ? "theme" : "main"}
         onSelectSort={(nextSort) => setSort(vKey, nextSort)}
-        onSelectTheme={handleSelectTheme}
+        onSelectAccent={(accent) => {
+          if (view.type === "list") setListTheme(view.id, accent ? { accent } : undefined);
+        }}
         onRenameList={(name) => {
           if (view.type === "list") renameList(view.id, name);
         }}
@@ -1178,43 +1008,8 @@ export default function TaskListScreen() {
     </View>
   );
 
-  if (wallpaperSource) {
-    const lightArtwork = Boolean(
-      theme?.preset && presetTone(theme.preset) === "light",
-    );
-    return (
-      <ImageBackground
-        source={wallpaperSource}
-        resizeMode="cover"
-        style={styles.gradient}
-      >
-        <View
-          style={[
-            styles.scrim,
-            {
-              backgroundColor: palette.dark
-                ? lightArtwork
-                  ? "rgba(12, 14, 18, 0.62)"
-                  : "rgba(12, 14, 18, 0.56)"
-                : lightArtwork
-                  ? "rgba(12, 16, 24, 0.42)"
-                  : "rgba(12, 16, 24, 0.24)",
-            },
-          ]}
-        >
-          {content}
-        </View>
-      </ImageBackground>
-    );
-  }
-
-  const bgColors =
-    !theme?.color && !theme?.preset && !theme?.image
-      ? palette.gradientColors
-      : visual.colors;
-
   return (
-    <LinearGradient colors={bgColors} style={styles.gradient}>
+    <LinearGradient colors={palette.gradientColors} style={styles.gradient}>
       {content}
     </LinearGradient>
   );
@@ -1222,7 +1017,6 @@ export default function TaskListScreen() {
 
 const styles = StyleSheet.create({
   gradient: { flex: 1 },
-  scrim: { flex: 1 },
   headerBar: {
     flexDirection: "row",
     alignItems: "center",

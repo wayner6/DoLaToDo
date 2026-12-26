@@ -18,21 +18,17 @@ DoLaToDo/
 │   │   │   ├── domain/                     model, views, search, recurrence, dates, emoji, notifications
 │   │   │   ├── store/                      store (createTodoStore + normalizeDb), adapter, widgetSnapshot
 │   │   │   ├── sync/                       syncClient, merge, cryptoSpec, graphImport
-│   │   │   ├── theme/                      themes (preset metadata, accent/gradient parsing, resolution)
+│   │   │   ├── theme/                      themes (list accent colors)
 │   │   │   ├── logging/                    logger (structured logger, redaction, level parsing, pluggable sinks)
 │   │   │   └── i18n/                       index, locale, types, en, zh-CN
 │   │   └── tests/                          Pure core unit & integration tests (Vitest project: core)
 │   └── assets/                             Shared static assets (not an npm workspace package)
 │       ├── logo.svg                        Master vector logo source (not bundled into desktop dist)
-│       ├── logo.png                        Shared by README, desktop (/logo.png) and mobile
-│       └── backgrounds/
-│           ├── desktop/*.svg               14 landscape SVGs (1920x1200) — desktop only
-│           ├── mobile/*.svg                14 portrait SVGs (1080x1920) — source for gen-backgrounds.mjs
-│           └── exports/*.webp              14 portrait WebPs (1800x3200) — mobile only
+│       └── logo.png                        Shared by README, desktop (/logo.png) and mobile
 ├── apps/
 │   ├── desktop/                            @dolatodo/desktop — Tauri v2 + React 18 + Vite
 │   │   ├── index.html
-│   │   ├── vite.config.ts                  publicDir: false + whitelist plugin for logo.png & backgrounds/desktop/*.svg
+│   │   ├── vite.config.ts                  publicDir: false + whitelist plugin for logo.png
 │   │   ├── tsconfig.json                   extends ../../tsconfig.base.json
 │   │   ├── src/
 │   │   │   ├── App.tsx                     app shell, theme/reminder/sync effects, dialog switching
@@ -42,7 +38,7 @@ DoLaToDo/
 │   │   │   ├── hooks/                      useAvatar.ts, useI18n.ts
 │   │   │   ├── store/                      useStore.ts (createTodoStore(tauriAdapter))
 │   │   │   ├── sync/                       syncClient.ts (doSyncWith bound to tauriAdapter)
-│   │   │   ├── theme/                      themes.ts (resolveThemeBackgroundWith bound to api)
+│   │   │   ├── theme/                      assetUrl.ts
 │   │   │   ├── utils/                      sound.ts (Web Audio completion chime)
 │   │   │   └── components/
 │   │   │       ├── layout/                 Sidebar, MainPane, GroupRow, SectionHeader, ViewMenu, SuggestionPanel
@@ -67,15 +63,15 @@ DoLaToDo/
 │   │       ├── notifications/              scheduler.ts
 │   │       ├── store/                      useMobileStore.ts (createTodoStore(mobileAdapter))
 │   │       ├── sync/                       backgroundSync.ts
-│   │       ├── theme/                      backgrounds.ts, colors.ts
+│   │       ├── theme/                      logo.ts, colors.ts
 │   │       └── utils/                      lunar.ts
 │   └── agent-bridge/                       dolatodo-mcp — CLI (todo) & MCP server (dolatodo-mcp / todo-mcp)
 │       ├── scripts/build.mjs               esbuild bundle to dist/{cli,mcp}.js
 │       ├── src/                            agent, cli, mcp, transport, remote, mutations, reminder, config, errors, logger
 │       ├── tests/                          Agent bridge tests (Vitest project: agent-bridge)
 │       └── vitest.config.ts
-├── tests/                                  Cross-package contract tests (`backgrounds.test.ts`, `crypto-golden.test.ts`, `release-check.test.ts`, `fixtures/`; Vitest project: assets)
-├── scripts/                                bump-version.mjs, check-release.mjs, verify.mjs, coverage-summary.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
+├── tests/                                  Cross-package contract tests (`crypto-golden.test.ts`, `release-check.test.ts`, `fixtures/`; Vitest project: assets)
+├── scripts/                                bump-version.mjs, check-release.mjs, verify.mjs, coverage-summary.mjs, gen-mobile-icons.mjs
 ├── website/                                Bilingual landing page & browser interactive demo (GitHub Pages)
 ├── docs/                                   User-facing bilingual guides (ai-setup, mcp-setup, ios-sideload) & screenshots
 └── .trellis/                               Trellis workflow, spec, tasks
@@ -91,7 +87,7 @@ DoLaToDo/
 - **Domain types & pure logic**: Live only in `packages/core/src/{domain,store,sync,theme,i18n}/`. No React, no Tauri `invoke`, no `window`/`localStorage` access (verified in CI by `npx tsc --noEmit -p packages/core/tsconfig.json`). All consumers import strictly from `@dolatodo/core` (`src/index.ts`), never deep subpaths.
 - **Platform adapters**: All platform I/O (disk, secrets, WebDAV, crypto, sound/haptics, widget snapshot persistence) flows through `PlatformAdapter` (`apps/desktop/src/adapter/tauriAdapter.ts` vs `apps/mobile/src/adapter/mobileAdapter.ts`).
 - **Desktop Tauri commands**: Declared in `apps/desktop/src-tauri/src/*.rs`, wrapped once in `apps/desktop/src/adapter/api.ts`. Components call `api` or `useStore`, never `invoke` directly.
-- **Desktop asset allowlist**: `apps/desktop/vite.config.ts` sets `publicDir: false` and serves/copies only `packages/assets/logo.png` and `packages/assets/backgrounds/desktop/*.svg`, keeping mobile SVGs and WebP exports out of `apps/desktop/dist/`.
+- **Desktop asset allowlist**: `apps/desktop/vite.config.ts` sets `publicDir: false` and serves/copies only `packages/assets/logo.png`, keeping mobile SVGs and WebP exports out of `apps/desktop/dist/`.
 
 ---
 

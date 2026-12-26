@@ -453,13 +453,11 @@ export function CalendarSpanBar({
       } ${overdue ? "overdue" : ""} ${
         recurringOverdue ? "recurring-overdue" : ""
       } ${
-        segment.continuesBefore ? "cont-left" : ""
-      } ${segment.continuesAfter ? "cont-right" : ""} ${
         isDragging ? "dragging" : ""
       }`}
       style={
         {
-          gridColumn: `${segment.startCol + 1} / span ${segment.spanCols}`,
+          gridColumn: segment.startCol + 1,
           gridRow: segment.lane + 1,
           ...(listAccent ? { ["--cal-item-accent" as string]: listAccent } : {}),
         } as CSSProperties

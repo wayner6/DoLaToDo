@@ -36,7 +36,7 @@ import {
 } from "@dolatodo/core";
 import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
-import { assetUrl } from "../../theme/themes";
+import { assetUrl } from "../../theme/assetUrl";
 import { Modal } from "../dialogs/Modal";
 import { UpdateDialog } from "../dialogs/UpdateDialog";
 import { GlassSelect } from "../ui/GlassSelect";

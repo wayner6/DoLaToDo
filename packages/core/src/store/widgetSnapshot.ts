@@ -1,7 +1,6 @@
 import { dueDateLabel, isOverdue, todayISO } from "../domain/dates";
 import { resolveLocale, type Locale } from "../i18n";
 import { activeLists, activeTasks, displayListName, type DB } from "../domain/model";
-import { smartTheme, themeAccent } from "../theme/themes";
 import { sortTasks } from "../domain/views";
 import {
   buildCompletionStats,
@@ -68,14 +67,13 @@ export function buildTodoWidgetSnapshot(
     isTaskOverdue(t.dueDate, t.dueTime),
   ).length;
 
-  const accent = themeAccent(smartTheme(db, "all"))?.base ?? "#2564cf";
   const now = options?.now ?? Date.now();
 
   return {
     version: 1,
     dateISO: today,
     updatedAt: now,
-    accentColor: accent,
+    accentColor: "#2564cf",
     locale,
     openCount: sorted.length,
     overdueCount,

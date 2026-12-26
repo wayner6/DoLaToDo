@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
   MESSAGES,
-  THEME_COLORS,
-  THEME_PRESETS,
   addDaysISO,
   buildTodoWidgetSnapshot,
   createDB,
@@ -28,8 +26,6 @@ import {
   setSystemLocaleOverride,
   t,
   tasksForView,
-  themeColorName,
-  themePresetName,
   todayISO,
   weekStartsOnLabel,
   type DB,
@@ -205,10 +201,6 @@ describe("i18n: core domain formatters in en and zh-CN", () => {
     expect(weekStartsOnLabel(1, "en")).toBe("Monday");
     expect(weekStartsOnLabel(1, "zh-CN")).toBe("周一");
 
-    expect(themeColorName(THEME_COLORS[0], "en")).toBe("Blue");
-    expect(themeColorName(THEME_COLORS[0], "zh-CN")).toBe("蓝");
-    expect(themePresetName(THEME_PRESETS[0], "en")).toBe("Dawn");
-    expect(themePresetName(THEME_PRESETS[0], "zh-CN")).toBe("破晓");
 
     const enSnap = buildTodoWidgetSnapshot(db, { today, now: 1, locale: "en" });
     expect(enSnap.items[0].listName).toBe("Uncategorized");

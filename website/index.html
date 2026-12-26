@@ -6,13 +6,13 @@
     <title>DoLaToDo — 本地优先的跨平台待办</title>
     <meta
       name="description"
-      content="简单好用的跨平台本地待办，支持 Windows、macOS、Linux、Android 和 iOS。数据留在本地，支持 WebDAV 同步、原创壁纸、MCP 接入 AI，以及导入 Microsoft To Do 旧清单。"
+      content="简单好用的跨平台本地待办，支持 Windows、macOS、Linux、Android 和 iOS。数据留在本地，支持 WebDAV 同步、MCP 接入 AI，以及导入 Microsoft To Do 旧清单。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="DoLaToDo — 本地优先的跨平台待办" />
     <meta
       property="og:description"
-      content="本地优先的跨平台待办应用，支持 WebDAV 同步、原创矢量壁纸与 AI Agent MCP 接入。"
+      content="本地优先的跨平台待办应用，支持 WebDAV 同步与 AI Agent MCP 接入。"
     />
     <meta
       property="og:image"
@@ -34,7 +34,6 @@
         <nav class="nav-links" aria-label="Primary">
           <a href="#features" data-i18n="nav.features">功能介绍</a>
           <a href="#migration" data-i18n="nav.migration">一键迁移</a>
-          <a href="#wallpapers" data-i18n="nav.themes">原创壁纸</a>
           <a href="#ai-bridge" data-i18n="nav.ai">AI 接入</a>
           <a href="#download" data-i18n="nav.download">下载应用</a>
         </nav>
@@ -72,7 +71,6 @@
       <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile">
         <a href="#features" data-i18n="nav.features">功能介绍</a>
         <a href="#migration" data-i18n="nav.migration">一键迁移</a>
-        <a href="#wallpapers" data-i18n="nav.themes">原创壁纸</a>
         <a href="#ai-bridge" data-i18n="nav.ai">AI 接入</a>
         <a href="#download" data-i18n="nav.download">下载应用</a>
         <div class="mobile-menu-foot">
@@ -308,115 +306,7 @@
         </div>
       </section>
 
-      <!-- SHOWCASE CARD 2: WALLPAPERS + CUSTOMIZE + PC & MOBILE UNIFIED PREVIEW -->
-      <section id="wallpapers" class="section">
-        <div class="container">
-          <div class="dual-head">
-            <h2 class="dual-blue" data-i18n="themes.blue">精美壁纸，也能随心自定义</h2>
-            <p class="dual-dark" data-i18n="themes.dark">电脑与手机，每一页都赏心悦目</p>
-          </div>
-
-          <div class="showcase-card showcase-card-tabbed">
-            <div class="pill-tabs" id="wallpaper-picker" role="radiogroup" aria-label="Try wallpapers">
-              <button type="button" class="wp-tab" data-wp="dawn">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #3b2d58, #f59e0b)"></span>
-                <span data-i18n="wp.dawn">破晓</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="sea">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #0e7490, #a5f3fc)"></span>
-                <span data-i18n="wp.sea">海面</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="forest">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #a7f3d0, #ecfdf5)"></span>
-                <span data-i18n="wp.forest">森林</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="night">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #0b1220, #334155)"></span>
-                <span data-i18n="wp.night">星夜</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="desert">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #f59e0b, #fde68a)"></span>
-                <span data-i18n="wp.desert">沙丘</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="aurora">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #1b3b5a, #34d399)"></span>
-                <span data-i18n="wp.aurora">极光</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="city">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #475569, #cbd5e1)"></span>
-                <span data-i18n="wp.city">城市</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="bloom">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #f9a8d4, #bbf7d0)"></span>
-                <span data-i18n="wp.bloom">花园</span>
-              </button>
-              <button type="button" class="wp-tab active" data-wp="alpine">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #c7dcf5, #eef5fc)"></span>
-                <span data-i18n="wp.alpine">雪山</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="autumn">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #b45309, #fcd34d)"></span>
-                <span data-i18n="wp.autumn">秋林</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="lake">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #93c5fd, #e0f2fe)"></span>
-                <span data-i18n="wp.lake">湖光</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="sakura">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #4b2d52, #f48fb1)"></span>
-                <span data-i18n="wp.sakura">樱暮</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="canyon">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #7c2d12, #fb923c)"></span>
-                <span data-i18n="wp.canyon">峡谷</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="nebula">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #1e1b4b, #818cf8)"></span>
-                <span data-i18n="wp.nebula">星云</span>
-              </button>
-            </div>
-
-            <div class="wp-shot-stage">
-              <figure class="wp-shot-pc">
-                <img
-                  id="wp-shot-pc"
-                  src="./screenshots/wallpapers/alpine-zh-pc.webp"
-                  width="1400"
-                  height="1050"
-                  alt="DoLaToDo desktop app with an original vector wallpaper"
-                  decoding="async"
-                />
-              </figure>
-              <figure class="wp-shot-phone">
-                <img
-                  id="wp-shot-mob"
-                  src="./screenshots/wallpapers/alpine-zh-mobile.webp"
-                  width="720"
-                  height="1520"
-                  alt="DoLaToDo mobile app with a matching portrait wallpaper"
-                  decoding="async"
-                />
-              </figure>
-            </div>
-
-            <div class="wp-feature-row">
-              <div class="wp-feature-intro">
-                <h3 class="card-subhead" data-i18n="themes.cardTitle">双端一致的界面，按喜好自由换肤</h3>
-                <p class="showcase-desc" data-i18n="themes.subtitle">
-                  内置 14 套原创矢量壁纸与 14 套纯色主题，也可以直接选一张自己的图片当背景。电脑上改好外观或勾掉任务，通过 WebDAV 同步到手机，两端始终保持一致体验。
-                </p>
-              </div>
-              <ul class="check-list wp-feature-list">
-                <li data-i18n="themes.point1">14 套原创壁纸（桌面矢量 + 手机竖屏），浅深色自动适配</li>
-                <li data-i18n="themes.point2">支持 14 套主题色与本地自定义图片，每个清单独立换肤</li>
-                <li data-i18n="themes.point3">PC 与移动端统一界面语言，随时随地顺手接力</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- SHOWCASE CARD 3: AI AGENT BRIDGE -->
+      <!-- SHOWCASE CARD 2: AI AGENT BRIDGE -->
       <section id="ai-bridge" class="section">
         <div class="container">
           <div class="dual-head">
@@ -498,7 +388,7 @@
                 </svg>
               </div>
               <h3 data-i18n="f1.title">本地优先存储</h3>
-              <p data-i18n="f1.desc">无需注册账号，离线也能打开。任务、附件与壁纸保存在本地，桌面端自动保留 21 天每日快照。</p>
+              <p data-i18n="f1.desc">无需注册账号，离线也能打开。任务与附件保存在本地，桌面端自动保留 21 天每日快照。</p>
             </article>
 
             <article class="f-card">

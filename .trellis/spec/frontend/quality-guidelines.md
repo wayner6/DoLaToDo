@@ -37,7 +37,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 
 ## Forbidden Patterns
 
-- **Microsoft assets**: no Microsoft To Do icons, images, logos, or the “Microsoft To Do” name in the product. UI may be inspired by it; assets must be original or open-source (lucide, our SVG backgrounds).
+- **Microsoft assets**: no Microsoft To Do icons, images, logos, or the “Microsoft To Do” name in the product. UI may be inspired by it; assets must be original or open-source (lucide, our own SVGs).
 - Secrets in `DB` or `localStorage`: WebDAV/Graph credentials go to Windows Credential Manager (`secret.rs`).
 - Direct `invoke(...)` in components; use `api.ts`.
 - Mutating Zustand state in place.

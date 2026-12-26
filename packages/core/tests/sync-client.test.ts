@@ -85,7 +85,6 @@ describe("4.2 / 4.3 privacy", () => {
       ...local.settings,
       webdavUrl: "https://dav.example.com/root",
       webdavUser: "alice",
-      profileName: "Alice",
       reminderEnabled: false,
     };
     const upload = vi.fn(

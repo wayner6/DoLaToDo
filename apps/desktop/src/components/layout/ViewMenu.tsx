@@ -1,18 +1,12 @@
 import { useEffect, useRef } from "react";
 import {
-  DEFAULT_LIST_ID,
   LIST_ACCENT_COLORS,
   displayListName,
   getSortOptions,
-  type ListTheme,
   type SortKey,
   type TaskList,
   type View,
 } from "@dolatodo/core";
-import {
-  smartTheme,
-  smartThemeKey,
-} from "../../theme/themes";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {
@@ -56,32 +50,13 @@ export function ViewMenu({
   onClose: () => void;
 }) {
   const { locale, t } = useI18n();
-  const db = useStore((s) => s.db);
   const setListTheme = useStore((s) => s.setListTheme);
-  const setShared = useStore((s) => s.setShared);
   const ref = useRef<HTMLDivElement>(null);
   const isList = view.type === "list";
   const showListActions = isList && !fixed;
-  const fixedIcon =
-    view.type === "smart" || (isList && list?.id === DEFAULT_LIST_ID);
-  const theme = isList ? list?.theme : smartTheme(db, view.id);
-
-  const applyTheme = (next: ListTheme | undefined) => {
-    const normalized =
-      next && fixedIcon ? { ...next, emoji: undefined } : next;
-    const cleaned =
-      normalized &&
-      (normalized.preset ||
-        normalized.image ||
-        normalized.emoji ||
-        normalized.color ||
-        normalized.accent)
-        ? normalized
-        : undefined;
-    if (isList && list) setListTheme(list.id, cleaned);
-    else if (view.type === "smart") {
-      setShared(smartThemeKey(view.id), cleaned ?? null);
-    }
+  const accent = list?.theme?.accent;
+  const applyAccent = (next: string | undefined) => {
+    if (list) setListTheme(list.id, next ? { accent: next } : undefined);
   };
 
   useEffect(() => {
@@ -148,18 +123,17 @@ export function ViewMenu({
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={!theme?.accent}
+                  aria-checked={!accent}
                   title={t("theme.listAccentAutoTitle")}
                   className={`menu-accent-tile none ${
-                    !theme?.accent ? "active" : ""
+                    !accent ? "active" : ""
                   }`}
-                  onClick={() => applyTheme({ ...theme, accent: undefined })}
+                  onClick={() => applyAccent(undefined)}
                 >
                   {t("theme.listAccentAuto")}
                 </button>
                 {LIST_ACCENT_COLORS.map((opt) => {
-                  const active =
-                    theme?.accent?.toLowerCase() === opt.hex.toLowerCase();
+                  const active = accent?.toLowerCase() === opt.hex.toLowerCase();
                   const label = t(opt.labelKey);
                   return (
                     <button
@@ -171,12 +145,7 @@ export function ViewMenu({
                       title={label}
                       className={`menu-accent-tile ${active ? "active" : ""}`}
                       style={{ backgroundColor: opt.hex }}
-                      onClick={() =>
-                        applyTheme({
-                          ...theme,
-                          accent: active ? undefined : opt.hex,
-                        })
-                      }
+                      onClick={() => applyAccent(active ? undefined : opt.hex)}
                     />
                   );
                 })}

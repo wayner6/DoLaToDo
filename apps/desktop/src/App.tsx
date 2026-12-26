@@ -53,7 +53,7 @@ import {
   DownloadIcon,
   WarningIcon,
 } from "./components/ui/icons";
-import { assetUrl } from "./theme/themes";
+import { assetUrl } from "./theme/assetUrl";
 import {
   checkForDesktopUpdate,
   type DesktopUpdateCheckResult,

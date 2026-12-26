@@ -69,7 +69,7 @@ import {
 } from "../../src/notifications/scheduler";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { useAvatar } from "../../src/hooks/useAvatar";
-import { APP_LOGO } from "../../src/theme/backgrounds";
+import { APP_LOGO } from "../../src/theme/logo";
 import { usePalette } from "../../src/theme/colors";
 import {
   playMobileCompletionSound,
