@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-26
+
+> **从 0.8.1 升级时，所有设备要一起升级**：0.8.1 会把日程当作单独的类型，也打不开加密后的附件。0.9.0 的新功能见下一节。
+
 ### Changed
 
 - **Android 在软件内更新**：点“下载并安装”后，软件会比较 Gitee、加速地址和 GitHub 的实际下载速度，自动用最快的下载，中途断开或卡住就换下一个，下载完打开系统安装界面，不再跳转浏览器。首次使用时系统会要求允许 DoLaToDo 安装应用。
