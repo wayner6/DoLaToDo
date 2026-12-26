@@ -595,7 +595,7 @@ export const zhCN = {
   "sync.issueRemotePlain": "本机已开启端到端加密，但远端数据仍是明文，已暂停同步。请在同步设置里选择立即加密，或关闭本机加密",
   "sync.issueWrongPassphrase": "加密口令不正确，或已在其他设备上更换，请在同步设置里输入当前口令",
   "sync.errCorruptRemote": "远端 data.json 已损坏（既不是明文也不是本应用的加密数据），已停止同步且没有覆盖它",
-  "sync.encryptScope": "只加密任务数据，附件暂不加密。更换口令或关闭加密后，其他设备需要在同步设置里各确认一次。",
+  "sync.encryptScope": "只加密任务数据，附件暂不加密。加密后AI接入无法读写待办。更换口令或关闭加密后，其他设备需要在同步设置里各确认一次。",
   "sync.unlockAndSync": "解锁并同步",
   "sync.encryptRemoteNow": "立即加密远端数据",
   "sync.turnOffLocal": "关闭本机加密并同步",

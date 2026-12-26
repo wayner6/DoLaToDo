@@ -597,7 +597,7 @@ export const en: MessageDictionary = {
   "sync.issueRemotePlain": "Encryption is on here but the remote data is still plain text, so syncing is paused. In Sync settings, encrypt it now or turn encryption off on this device.",
   "sync.issueWrongPassphrase": "The passphrase is wrong or was changed on another device. Enter the current one in Sync settings.",
   "sync.errCorruptRemote": "The remote data.json is damaged (neither plain text nor data encrypted by this app). Syncing stopped and the file was not overwritten.",
-  "sync.encryptScope": "Only task data is encrypted; attachments are not. After changing the passphrase or turning encryption off, confirm it once on each other device.",
+  "sync.encryptScope": "Only task data is encrypted; attachments are not. AI access cannot read or change encrypted tasks. After changing the passphrase or turning encryption off, confirm it once on each other device.",
   "sync.unlockAndSync": "Unlock and sync",
   "sync.encryptRemoteNow": "Encrypt remote data now",
   "sync.turnOffLocal": "Turn off here and sync",

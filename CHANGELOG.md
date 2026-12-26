@@ -5,6 +5,12 @@ All notable changes to **DoLaToDo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- 电脑版的同步设置向所有人显示端到端加密开关。以前只有已经用过加密的人能看到。
+
 ## [0.8.1] - 2026-12-25
 
 内部名称统一为 DoLaToDo。应用标识随之改变，系统会把它当作另一个应用。

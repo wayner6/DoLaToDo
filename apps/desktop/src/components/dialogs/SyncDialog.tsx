@@ -346,38 +346,34 @@ export function SyncDialog() {
         </div>
       </div>
 
-      {/* 端到端加密暂时隐藏（原生模块就绪前不开放）；
-          仅当本机已开启、或远端已被其他设备加密时展示，便于解锁、换口令或关闭。 */}
-      {db.settings.webdavEncrypt || issue || encrypt ? (
-        <>
-          <div className="dialog-toggle-row">
-            <div className="dialog-toggle-label">
-              <span>{t("sync.encrypt")}</span>
-              <span className="dialog-pill">AES-256</span>
-            </div>
-            <ToggleSwitch
-              checked={encrypt}
-              showText={false}
-              ariaLabel={t("sync.enableEncryptAria")}
-              onChange={setEncrypt}
-            />
-          </div>
+      <div className="dialog-toggle-row">
+        <div className="dialog-toggle-label">
+          <span>{t("sync.encrypt")}</span>
+          <span className="dialog-pill">AES-256</span>
+        </div>
+        <ToggleSwitch
+          checked={encrypt}
+          showText={false}
+          ariaLabel={t("sync.enableEncryptAria")}
+          onChange={setEncrypt}
+        />
+      </div>
 
-          {encrypt ? (
-            <div className="form-row" style={{ marginTop: 8 }}>
-              <label htmlFor="sync-passphrase">{t("sync.passphrase")}</label>
-              <input
-                id="sync-passphrase"
-                type="password"
-                value={passphrase}
-                placeholder={t("sync.passphrasePlaceholder")}
-                onChange={(e) => setPassphrase(e.target.value)}
-              />
-            </div>
-          ) : null}
-          <p className="settings-row-desc">{t("sync.encryptScope")}</p>
-        </>
+      {encrypt ? (
+        <div className="form-row" style={{ marginTop: 8 }}>
+          <label htmlFor="sync-passphrase">{t("sync.passphrase")}</label>
+          <input
+            id="sync-passphrase"
+            type="password"
+            value={passphrase}
+            placeholder={t("sync.passphrasePlaceholder")}
+            onChange={(e) => setPassphrase(e.target.value)}
+          />
+        </div>
       ) : null}
+      <p className="settings-row-desc" style={{ whiteSpace: "normal" }}>
+        {t("sync.encryptScope")}
+      </p>
 
       {statusNode}
     </Modal>
