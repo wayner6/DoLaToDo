@@ -8,7 +8,7 @@ const ROOT = resolve(__dirname, "..");
 const LEGACY = new RegExp(["macro", "hard"].join("[-_. ]?"), "i");
 // README 保留对上游开源项目的来源说明，必须带上游仓库链接
 const UPSTREAM_CREDIT = new RegExp(`github\\.com/lei-ctyh/${["Macro", "Hard"].join("")}Todo`);
-const CREDIT_FILES = new Set(["README.md", "README.zh-CN.md"]);
+const CREDIT_FILES = new Set(["README.md", "README.en.md"]);
 // 改名前的上一个仓库名，只允许出现在更新日志的历史记录里
 const PREVIOUS = new RegExp(["wayner6/A", "TodoList"].join(""), "i");
 

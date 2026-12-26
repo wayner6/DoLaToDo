@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Update spec layout docs after test and tsconfig unification"}
-{"file": ".trellis/spec/frontend/backgrounds.md", "reason": "Sync desktop background path and Vite whitelist plugin spec"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify Vitest projects and TypeScript check commands"}

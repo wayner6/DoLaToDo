@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Check workspace boundaries and naming alignment"}
-{"file": ".trellis/spec/frontend/backgrounds.md", "reason": "Verify desktop dist excludes mobile assets while preserving /logo.png and /backgrounds/*.svg"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify typecheck, tests, desktop build, agent-bridge build, and cargo check"}

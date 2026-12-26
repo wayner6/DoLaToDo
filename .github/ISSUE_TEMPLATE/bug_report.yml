@@ -8,7 +8,7 @@ body:
     attributes:
       label: 软件版本
       description: 可在「设置 → 关于」中点击「复制版本信息」查看（如不确定可留空或填未知）
-      placeholder: v0.2.2
+      placeholder: v0.8.1
     validations:
       required: false
   - type: dropdown

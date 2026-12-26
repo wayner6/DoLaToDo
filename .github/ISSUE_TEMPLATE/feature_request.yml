@@ -12,7 +12,7 @@ body:
         - 桌面端 (Windows / macOS / Linux)
         - 移动端 (Android / iOS)
         - WebDAV 同步
-        - AI / CLI / MCP
+        - AI 接入
     validations:
       required: false
   - type: textarea

@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/index.md", "reason": "按前端质量检查清单执行 tsc、vitest、构建与手动回归"}
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "检查 SectionHeader 与 MainPane 的组件边界、props 与可访问性"}
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "检查新增文件是否放在正确目录"}

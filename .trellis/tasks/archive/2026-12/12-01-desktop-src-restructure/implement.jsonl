@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Desktop/mobile symmetric layering and naming conventions"}
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Desktop component conventions and named exports"}
-{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Hook placement and conventions"}

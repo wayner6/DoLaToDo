@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Core module purity rules (no React/Tauri/window) and naming conventions"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Preserve exported types and strict TypeScript compliance"}
-{"file": ".trellis/spec/frontend/state-management.md", "reason": "Core store, adapter, and agent-bridge public surface contracts"}

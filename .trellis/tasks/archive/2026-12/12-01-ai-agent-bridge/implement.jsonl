@@ -1,4 +1,0 @@
-{"file": ".trellis/tasks/archive/2026-12/12-01-ai-agent-bridge/research/webdav-sync-contract.md", "reason": "Sync algorithm, merge semantics, task model, encryption constraint, and client sync cadence for the AI bridge"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verification commands and project-wide forbidden patterns"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Strict TypeScript, domain types and boundary validation conventions"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Boundary contract between WebDAV document, merge layer and agent tooling"}

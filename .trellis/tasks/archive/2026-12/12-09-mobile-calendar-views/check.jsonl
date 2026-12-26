@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/testing.md", "reason": "移动端无单测项目，需要 mobile:typecheck + verify + 手动回归矩阵"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "新增子组件 props 与 core 类型调用需保持类型安全"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "完成前按质量门禁检查"}

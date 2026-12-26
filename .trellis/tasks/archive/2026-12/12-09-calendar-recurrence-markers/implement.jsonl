@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "日历任务元素需与任务列表的重复标记语义保持一致"}
-{"file": ".trellis/spec/frontend/i18n.md", "reason": "重复图标 tooltip 复用 task.repeating，不新增硬编码文案"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "完成前需按质量门禁检查"}

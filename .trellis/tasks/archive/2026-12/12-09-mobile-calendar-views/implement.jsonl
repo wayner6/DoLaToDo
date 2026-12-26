@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "移动端日历需遵循桌面日历的重复标记与状态语义"}
-{"file": ".trellis/spec/frontend/mobile-builds.md", "reason": "移动端改动需通过 mobile:typecheck 与构建验证"}
-{"file": ".trellis/spec/frontend/i18n.md", "reason": "日历视图复用现有中英文 key，不新增硬编码文案"}

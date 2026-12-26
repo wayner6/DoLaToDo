@@ -99,7 +99,7 @@ jobs:
           - **macOS**：Apple Silicon（M1–M4）下载 `*_aarch64.dmg`，Intel 机型下载 `*_x64.dmg`
           - **Linux**：下载 `*.AppImage`（通用，内置 `AppImageUpdate` `.zsync` 增量更新元数据）或 `*.deb`（Debian / Ubuntu）
           - **Android**：下载 `*_android.apk` 直接安装
-          - **iOS**：下载 `*_ios_unsigned.ipa`，使用 Sideloadly / AltStore 免费签名侧载（详见 [docs/ios-sideload.zh-CN.md](https://github.com/wayner6/DoLaToDo/blob/master/docs/ios-sideload.zh-CN.md)）
+          - **iOS**：下载 `*_ios_unsigned.ipa`，使用 Sideloadly / AltStore 免费签名侧载（步骤见 [README](https://github.com/wayner6/DoLaToDo#ios-安装)）
 
           > **安全提示**：开源项目暂未购买商业代码签名证书。Windows 首次运行若弹出 SmartScreen 拦截，请点击「更多信息」→「仍要运行」；macOS 若提示无法验证开发者，请在「系统设置 → 隐私与安全性」中点击「仍要打开」。所有产物均由 GitHub Actions 公开源码自动构建，可通过附件 `SHA256SUMS.txt` 校验完整性。
 

@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Check the required commands and forbidden patterns before reporting completion"}
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Confirm generated native dirs stay ignored and config lives in app.config.ts"}

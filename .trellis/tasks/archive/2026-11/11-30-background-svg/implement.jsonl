@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Theme background rendering, ViewMenu/preset picker, and overlay/scrim conventions"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verification commands, forbidden patterns, and the no-footnote-hint settings rule"}
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Where shared assets and generation scripts belong in the monorepo"}
-{"file": ".trellis/spec/frontend/state-management.md", "reason": "Preset themes are persisted in DB shared state; keep preset IDs compatible"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Core preset metadata flows into desktop CSS and mobile ImageBackground"}

@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/testing.md", "reason": "需要补充 isRecurringOverdueOnDate 单测并运行 verify"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "新增 helper 的 Pick 入参与组件调用需保持类型安全"}
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "检查日历标记与列表标记的一致性"}

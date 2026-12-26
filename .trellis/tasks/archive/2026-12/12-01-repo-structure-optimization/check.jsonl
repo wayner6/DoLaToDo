@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Verify final monorepo layout and workspace boundaries"}
-{"file": ".trellis/spec/frontend/backgrounds.md", "reason": "Verify background asset contracts and desktop bundle hygiene"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Run full-scope quality verification commands"}

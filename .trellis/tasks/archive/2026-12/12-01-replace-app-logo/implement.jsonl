@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Verify shared assets, desktop Tauri icons, and mobile assets paths"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Asset provenance rules and verification commands"}
-{"file": ".trellis/spec/frontend/mobile-builds.md", "reason": "Mobile icon generation and iOS opaque icon requirements"}

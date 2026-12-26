@@ -10,7 +10,7 @@ import { SettingGroup, SettingToggleRow } from "../ui/SettingRow";
 import { Modal } from "./Modal";
 
 const log = createLogger("desktop.agent");
-const DOCS_URL = "https://github.com/wayner6/DoLaToDo/blob/master/docs/";
+const REPO_URL = "https://github.com/wayner6/DoLaToDo/blob/master/";
 
 export function AgentDialog() {
   const { t, locale } = useI18n();
@@ -47,7 +47,7 @@ export function AgentDialog() {
     );
 
   const openDocs = () => {
-    const url = DOCS_URL + (locale === "zh-CN" ? "ai-setup.zh-CN.md" : "ai-setup.md");
+    const url = encodeURI(REPO_URL + (locale === "zh-CN" ? "README.md#ai-接入" : "README.en.md#ai-access"));
     void openUrl(url).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
   };
 

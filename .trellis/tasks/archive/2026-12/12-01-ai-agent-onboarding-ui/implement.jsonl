@@ -1,4 +1,0 @@
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Desktop component structure, modal conventions, and named exports"}
-{"file": ".trellis/spec/frontend/i18n.md", "reason": "Bilingual zh-CN/en dictionary contract for all new UI copy"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Design tokens in styles.css, no footnote hints under settings rows, security rules"}
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Correct file placement under core/sync, desktop/components/dialogs, mobile/app/settings"}

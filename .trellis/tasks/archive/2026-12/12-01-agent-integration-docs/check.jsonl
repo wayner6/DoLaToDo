@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Run the required checks before reporting completion"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Verify no any/unsafe casts at the sync boundary"}
-{"file": ".trellis/tasks/archive/2026-12/12-01-ai-agent-bridge/research/webdav-sync-contract.md", "reason": "Verify settings/deviceId preservation and merge-safe timestamps"}

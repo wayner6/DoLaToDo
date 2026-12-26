@@ -1,4 +1,4 @@
 # 更新包签名的 minisign 公钥（一行 Base64，以 RW 开头）。
 # 留空表示尚未启用签名；填入后，缺少有效签名的更新一律拒绝安装。
-# 生成方法见 docs/release-signing.zh-CN.md。私钥绝不能放进仓库。
+# 生成方法见 AGENTS.md 的“签名”一节。私钥绝不能放进仓库。
 RWQqhxf/5dQs34tsDHfOYOZeHqFsOuPBYobTfQPnSwJTmHZERpeHRS1U

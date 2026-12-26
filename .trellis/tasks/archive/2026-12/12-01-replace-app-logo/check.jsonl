@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Verify no stray android/ios icons under src-tauri/icons and desktop dist hygiene"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Run tests, desktop build, and cargo check"}

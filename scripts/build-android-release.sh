@@ -26,7 +26,7 @@ fi
 (cd apps/mobile/android && chmod +x gradlew && ./gradlew "${ARGS[@]}")
 
 if [ -z "${EXPECTED}" ]; then
-  echo "::warning::APK is signed with the public debug key; see docs/release-signing.zh-CN.md"
+  echo "::warning::APK is signed with the public debug key; see AGENTS.md"
   exit 0
 fi
 APK=apps/mobile/android/app/build/outputs/apk/release/app-release.apk

@@ -192,7 +192,7 @@ describe("Phase 1 review fixes (1..6)", () => {
     const l1 = store.getState().addList("L1", g1)!;
     const t1 = store.getState().addTask({ listId: l1, title: "Task in L1" })!;
     const t2 = store.getState().addTask({ listId: DEFAULT_LIST_ID, title: "Task in Default" })!;
-    const t3 = store.getState().addTask({ listId: DEFAULT_LIST_ID, title: "Task to Star" })!;
+    store.getState().addTask({ listId: DEFAULT_LIST_ID, title: "Task to Star" });
     expect(t2).toBeTruthy();
 
     vi.advanceTimersByTime(1000);

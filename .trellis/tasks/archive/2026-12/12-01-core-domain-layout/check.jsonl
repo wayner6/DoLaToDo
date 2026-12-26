@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Verify core domain subdirectories and barrel export integrity"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify cross-package typecheck, tests, and builds"}

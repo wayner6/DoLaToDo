@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/state-management.md", "reason": "kind 与 startDate 不变量属于实体语义，需沉淀到状态规范"}
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "待办/日程调度 UI 的差异需要组件契约"}
-{"file": ".trellis/spec/frontend/testing.md", "reason": "清洗与推导需要单测覆盖"}

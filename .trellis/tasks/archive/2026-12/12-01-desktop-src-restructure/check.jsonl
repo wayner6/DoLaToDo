@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Verify desktop src/ layering and complete removal of src/lib/"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify desktop typecheck, tests, and Vite build"}

@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Check commands and forbidden patterns before reporting completion"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "ThemePreset ext/tone unions and avoiding unsafe casts"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Verify core metadata, desktop CSS, and mobile asset exports stay consistent"}

@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "kind 与调度字段的类型约束需保持一致"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "完成前按质量门禁检查"}
-{"file": ".trellis/spec/frontend/mobile-builds.md", "reason": "移动端改动需 mobile:typecheck 与构建验证"}

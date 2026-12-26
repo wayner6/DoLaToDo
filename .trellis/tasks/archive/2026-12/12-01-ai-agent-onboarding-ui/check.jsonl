@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify no hardcoded hex, no settings footnote hints, no secret leaks, all checks green"}
-{"file": ".trellis/spec/frontend/i18n.md", "reason": "Verify zh-CN and en dictionary parity and zero hardcoded Chinese leaks"}
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Verify desktop dialog and mobile sub-screen UI consistency"}

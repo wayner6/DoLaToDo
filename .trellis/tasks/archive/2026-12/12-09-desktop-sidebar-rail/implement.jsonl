@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "侧栏 rail 组件与图标按钮需遵循桌面端组件约定"}
-{"file": ".trellis/spec/frontend/state-management.md", "reason": "sidebarCollapsed 属于本地设置，需遵循 settings 归一化与持久化约定"}
-{"file": ".trellis/spec/frontend/i18n.md", "reason": "收起/展开按钮文案需要中英文 key"}

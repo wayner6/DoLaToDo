@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Monorepo layout, workspace isolation rules, and naming conventions"}
-{"file": ".trellis/spec/frontend/backgrounds.md", "reason": "Background SVG/WebP pipeline and desktop asset hygiene rules"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Quality verification commands and forbidden patterns"}

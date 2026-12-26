@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/state-management.md", "reason": "Verify reorderGroups updates order/updatedAt correctly and stays merge-safe"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Run the required checks before reporting completion"}
-{"file": ".trellis/spec/frontend/type-safety.md", "reason": "Store interface and drag event id typing"}

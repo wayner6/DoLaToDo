@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Verify spec matches actual repository paths"}
-{"file": ".trellis/spec/frontend/backgrounds.md", "reason": "Verify background pipeline spec matches actual paths"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify full-repo test and typecheck matrix"}

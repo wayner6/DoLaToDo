@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/frontend/mobile-builds.md", "reason": "Confirm rebuild and tunneling expectations after adding a native module"}
-{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Run required checks before reporting completion"}
