@@ -7,8 +7,6 @@ import {
 } from "react";
 import {
   Alert,
-  Animated,
-  Easing,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -33,12 +31,11 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Lightbulb,
   MoreHorizontal,
-  SlidersHorizontal,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
+  SMART_VIEWS,
   THEME_COLORS,
   UNGROUPED_SECTION_KEY,
   activeGroups,
@@ -46,8 +43,6 @@ import {
   completedTasksForView,
   defaultCollapsedSections,
   displayListName,
-  formatDateHeader,
-  isoToDate,
   listById,
   listSections,
   moveList,
@@ -63,11 +58,9 @@ import {
   tasksForView,
   themeAccent,
   todayISO,
-  tomorrowISO,
   viewKey,
   type ListTheme,
   type MessageKey,
-  type PlannedBucketKey,
   type SmartViewId,
   type Task,
   type View as TodoView,
@@ -87,7 +80,6 @@ import {
   QuickAddBar,
   type QuickAddBarHandle,
 } from "../../src/components/QuickAddBar";
-import { SuggestionSheet } from "../../src/components/SuggestionSheet";
 import { SwipeableTaskCard } from "../../src/components/SwipeableTaskCard";
 import { TaskActionSheet } from "../../src/components/TaskActionSheet";
 import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
@@ -100,10 +92,7 @@ import { usePalette } from "../../src/theme/colors";
 const DRAG_REORDER_LIMIT = 24;
 
 const SMART_TITLE_KEYS: Record<SmartViewId, MessageKey> = {
-  myday: "view.myday",
-  tomorrow: "view.tomorrow",
   important: "view.important",
-  planned: "view.planned",
   calendar: "view.calendar",
   tags: "view.tags",
   all: "view.all",
@@ -120,29 +109,11 @@ const SMART_DEFAULT_GRADIENTS: Record<
     darkAccent: string;
   }
 > = {
-  myday: {
-    colors: ["#3c66b8", "#5a80cc", "#7296db"],
-    light: false,
-    accent: "#2564cf",
-    darkAccent: "#788cde",
-  },
-  tomorrow: {
-    colors: ["#3c66b8", "#5a80cc", "#7296db"],
-    light: false,
-    accent: "#2564cf",
-    darkAccent: "#788cde",
-  },
   important: {
     colors: ["#f5e2e9", "#f0d6e0", "#e6c8d4"],
     light: true,
     accent: "#b3446c",
     darkAccent: "#df8fa8",
-  },
-  planned: {
-    colors: ["#e0f5ee", "#d6f0e6", "#c8e6da"],
-    light: true,
-    accent: "#11695b",
-    darkAccent: "#68b5a6",
   },
   calendar: {
     colors: ["#3c66b8", "#5a80cc", "#7296db"],
@@ -176,18 +147,6 @@ const SMART_DEFAULT_GRADIENTS: Record<
   },
 };
 
-const PLANNED_FILTERS: {
-  key: "all" | PlannedBucketKey;
-  labelKey: MessageKey;
-}[] = [
-  { key: "all", labelKey: "view.all" },
-  { key: "overdue", labelKey: "section.overdueShort" },
-  { key: "today", labelKey: "section.today" },
-  { key: "tomorrow", labelKey: "section.tomorrow" },
-  { key: "next5", labelKey: "section.next5" },
-  { key: "later", labelKey: "section.laterShort" },
-];
-
 type ListRowItem =
   | {
       kind: "section-header";
@@ -211,7 +170,8 @@ type ListRowItem =
 
 function parseViewParam(raw: string): TodoView {
   if (raw.startsWith("smart:")) {
-    return { type: "smart", id: raw.slice(6) as SmartViewId };
+    const smartId = SMART_VIEWS.find((v) => v === raw.slice(6));
+    return { type: "smart", id: smartId ?? "all" };
   }
   if (raw.startsWith("list:")) {
     return { type: "list", id: raw.slice(5) };
@@ -244,7 +204,6 @@ export default function TaskListScreen() {
   const syncNow = useMobileStore((s) => s.syncNow);
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
-  const setMyDay = useMobileStore((s) => s.setMyDay);
   const updateTask = useMobileStore((s) => s.updateTask);
   const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
@@ -261,10 +220,6 @@ export default function TaskListScreen() {
   const deleteList = useMobileStore((s) => s.deleteList);
   const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
-  const pendingRolloverTaskIds = useMobileStore((s) => s.pendingRolloverTaskIds);
-  const acceptMyDayRollover = useMobileStore((s) => s.acceptMyDayRollover);
-  const dismissMyDayRollover = useMobileStore((s) => s.dismissMyDayRollover);
-
   const quickBarRef = useRef<QuickAddBarHandle>(null);
   const quickOpenRef = useRef(false);
 
@@ -273,15 +228,11 @@ export default function TaskListScreen() {
   const [calendarAddTime, setCalendarAddTime] = useState<string | undefined>(
     undefined,
   );
-  const [plannedFilter, setPlannedFilter] = useState<"all" | PlannedBucketKey>(
-    "all",
-  );
   const [moveTarget, setMoveTarget] = useState<Task | null>(null);
   const [menuTask, setMenuTask] = useState<Task | null>(null);
   const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
   const [isDraggingTask, setIsDraggingTask] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [suggestOpen, setSuggestOpen] = useState(false);
   const [customImageUri, setCustomImageUri] = useState<string | undefined>(
     undefined,
   );
@@ -299,74 +250,10 @@ export default function TaskListScreen() {
     return () => clearTimeout(timer);
   }, [quickAdd]);
 
-  const routeView = useMemo(
+  const view = useMemo(
     () => parseViewParam(String(id ?? "smart:all")),
     [id],
   );
-  const isDayRoute =
-    routeView.type === "smart" &&
-    (routeView.id === "myday" || routeView.id === "tomorrow");
-  const [activeDayTab, setActiveDayTab] = useState<"myday" | "tomorrow">(() =>
-    routeView.type === "smart" && routeView.id === "tomorrow"
-      ? "tomorrow"
-      : "myday",
-  );
-  const dayTabAnim = useRef(
-    new Animated.Value(
-      routeView.type === "smart" && routeView.id === "tomorrow" ? 1 : 0,
-    ),
-  ).current;
-  const dayListOpacity = useRef(new Animated.Value(1)).current;
-  const dayListShift = useRef(new Animated.Value(0)).current;
-  const [daySwitchWidth, setDaySwitchWidth] = useState(0);
-
-  useEffect(() => {
-    if (
-      routeView.type === "smart" &&
-      (routeView.id === "myday" || routeView.id === "tomorrow")
-    ) {
-      setActiveDayTab(routeView.id);
-      dayTabAnim.setValue(routeView.id === "tomorrow" ? 1 : 0);
-    }
-  }, [routeView, dayTabAnim]);
-
-  const handleSwitchDayTab = useCallback(
-    (next: "myday" | "tomorrow") => {
-      if (next === activeDayTab) return;
-      const goingRight = next === "tomorrow";
-      setActiveDayTab(next);
-      Animated.timing(dayTabAnim, {
-        toValue: goingRight ? 1 : 0,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-      dayListOpacity.setValue(0.35);
-      dayListShift.setValue(goingRight ? 14 : -14);
-      Animated.parallel([
-        Animated.timing(dayListOpacity, {
-          toValue: 1,
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(dayListShift, {
-          toValue: 0,
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    },
-    [activeDayTab, dayTabAnim, dayListOpacity, dayListShift],
-  );
-
-  const view = useMemo<TodoView>(
-    () => (isDayRoute ? { type: "smart", id: activeDayTab } : routeView),
-    [isDayRoute, activeDayTab, routeView],
-  );
-  const isMyDay = view.type === "smart" && view.id === "myday";
-  const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const isCalendar = view.type === "smart" && view.id === "calendar";
   const isTrash = view.type === "smart" && view.id === "trash";
   const isTags = view.type === "smart" && view.id === "tags";
@@ -379,9 +266,6 @@ export default function TaskListScreen() {
   };
   const vKey = viewKey(view);
   const today = todayISO();
-  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
-  const includeOverdue = db.settings.showOverdueInMyDay ?? false;
-
   const list = view.type === "list" ? listById(db, view.id) : undefined;
   const title =
     view.type === "smart"
@@ -397,11 +281,6 @@ export default function TaskListScreen() {
 
   const theme: ListTheme | undefined =
     view.type === "smart" ? smartTheme(db, view.id) : list?.theme;
-
-  // 切换视图时收起建议面板
-  useEffect(() => {
-    setSuggestOpen(false);
-  }, [view]);
 
   // 解析 PC 端同步过来的自定义图片壁纸
   useEffect(() => {
@@ -565,22 +444,6 @@ export default function TaskListScreen() {
     [title],
   );
 
-  const handleToggleMyDay = useCallback(
-    (task: Task) => {
-      const curToday = todayISO();
-      setMyDay(task.id, task.myDay === curToday ? null : curToday);
-    },
-    [setMyDay],
-  );
-
-  const handleToggleTomorrow = useCallback(
-    (task: Task) => {
-      const curTomorrow = tomorrowISO();
-      setMyDay(task.id, task.myDay === curTomorrow ? null : curTomorrow);
-    },
-    [setMyDay],
-  );
-
   const handleDelete = useCallback(
     (task: Task) => {
       if (!useMobileStore.getState().db.settings.confirmBeforeDelete) {
@@ -615,7 +478,6 @@ export default function TaskListScreen() {
   );
 
   const showListName = view.type === "smart" && view.id !== "all";
-  const showMyDay = !isMyDay && !isTomorrow;
 
   const explicitListAccentMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -637,13 +499,9 @@ export default function TaskListScreen() {
         today={today}
         listName={listNames.get(task.listId)}
         showListName={showListName}
-        showMyDay={showMyDay}
-        includeDueToday={includeDueToday}
-        includeOverdue={includeOverdue}
         onPress={handleOpenTask}
         onToggleComplete={toggleComplete}
         onToggleStar={toggleImportance}
-        onToggleMyDay={handleToggleMyDay}
         onMoveToList={setMoveTarget}
         onDelete={handleDelete}
       />
@@ -653,33 +511,18 @@ export default function TaskListScreen() {
       today,
       listNames,
       showListName,
-      showMyDay,
-      includeDueToday,
-      includeOverdue,
       handleOpenTask,
       toggleComplete,
       toggleImportance,
-      handleToggleMyDay,
       handleDelete,
     ],
   );
 
-  const visibleSections = useMemo(() => {
-    if (sections.length === 0) return null;
-    if (
-      view.type === "smart" &&
-      view.id === "planned" &&
-      plannedFilter !== "all"
-    ) {
-      return sections.filter((s) => s.key === plannedFilter);
-    }
-    return sections;
-  }, [sections, view, plannedFilter]);
+  const visibleSections = sections.length > 0 ? sections : null;
 
   const canReorderFlat =
     view.type === "list" ||
-    (view.type === "smart" &&
-      (view.id === "myday" || view.id === "tomorrow" || view.id === "important"));
+    (view.type === "smart" && view.id === "important");
   const canReorderSection = view.type === "smart" && view.id === "all";
 
   const handleReorderFlat = useCallback(
@@ -846,14 +689,10 @@ export default function TaskListScreen() {
           today={today}
           listName={listNames.get(item.task.listId)}
           showListName={showListName}
-          showMyDay={showMyDay}
-          includeDueToday={includeDueToday}
-          includeOverdue={includeOverdue}
           onPress={handleOpenTask}
           onLongPress={setMenuTask}
           onToggleComplete={toggleComplete}
           onToggleStar={toggleImportance}
-          onToggleMyDay={handleToggleMyDay}
           onMoveToList={setMoveTarget}
           onDelete={handleDelete}
         />
@@ -870,13 +709,9 @@ export default function TaskListScreen() {
       today,
       listNames,
       showListName,
-      showMyDay,
-      includeDueToday,
-      includeOverdue,
       handleOpenTask,
       toggleComplete,
       toggleImportance,
-      handleToggleMyDay,
       handleDelete,
     ],
   );
@@ -888,29 +723,11 @@ export default function TaskListScreen() {
   }>(() => {
     if (view.type === "smart") {
       switch (view.id) {
-        case "myday":
-          return {
-            kind: "myday",
-            title: t("task.emptyMyDayTitle"),
-            description: t("task.emptyMyDayDesc"),
-          };
-        case "tomorrow":
-          return {
-            kind: "tomorrow",
-            title: t("task.emptyTomorrowTitle"),
-            description: t("task.emptyTomorrowDesc"),
-          };
         case "important":
           return {
             kind: "important",
             title: t("empty.importantTitle"),
             description: t("task.emptyImportant"),
-          };
-        case "planned":
-          return {
-            kind: "planned",
-            title: t("empty.plannedTitle"),
-            description: t("task.emptyPlanned"),
           };
         case "completed":
           return {
@@ -970,16 +787,6 @@ export default function TaskListScreen() {
           </Pressable>
         ) : (
           <View style={styles.headerActions}>
-            {isMyDay || isTomorrow ? (
-              <Pressable
-                style={styles.headerIconBtn}
-                onPress={() => setSuggestOpen(true)}
-                hitSlop={10}
-                accessibilityLabel={t("task.suggestions")}
-              >
-                <Lightbulb size={21} color={headerFg} />
-              </Pressable>
-            ) : null}
             {isTrash && tasks.length > 0 ? (
               <Pressable
                 style={[styles.headerIconBtn, { paddingHorizontal: 10 }]}
@@ -1038,158 +845,6 @@ export default function TaskListScreen() {
             </Text>
           </View>
         </View>
-        {isMyDay || isTomorrow ? (
-          <View style={styles.myDaySubRow}>
-            <Text style={[styles.dateSubtitle, { color: headerFg }]}>
-              {formatDateHeader(
-                isMyDay ? new Date() : isoToDate(tomorrowISO()),
-                locale,
-              )}
-            </Text>
-            <View
-              style={[styles.daySwitch, { backgroundColor: pillBg }]}
-              onLayout={(e) => {
-                const w = e.nativeEvent.layout.width;
-                if (w > 0 && Math.abs(w - daySwitchWidth) > 0.5) {
-                  setDaySwitchWidth(w);
-                }
-              }}
-            >
-              {daySwitchWidth > 0 ? (
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.dayTabThumb,
-                    {
-                      backgroundColor: palette.card,
-                      width: (daySwitchWidth - 4) / 2,
-                      transform: [
-                        {
-                          translateX: dayTabAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0, (daySwitchWidth - 4) / 2],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              ) : null}
-              <Pressable
-                style={[
-                  styles.dayTab,
-                  daySwitchWidth === 0 &&
-                    isMyDay && { backgroundColor: palette.card },
-                ]}
-                onPress={() => handleSwitchDayTab("myday")}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isMyDay }}
-              >
-                <Text
-                  style={[
-                    styles.dayTabText,
-                    { color: isMyDay ? palette.text : headerFg },
-                  ]}
-                >
-                  {t("section.today")}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.dayTab,
-                  daySwitchWidth === 0 &&
-                    isTomorrow && { backgroundColor: palette.card },
-                ]}
-                onPress={() => handleSwitchDayTab("tomorrow")}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isTomorrow }}
-              >
-                <Text
-                  style={[
-                    styles.dayTabText,
-                    { color: isTomorrow ? palette.text : headerFg },
-                  ]}
-                >
-                  {t("view.tomorrow")}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-        {isMyDay && pendingRolloverTaskIds.length > 0 ? (
-          <View
-            style={[
-              styles.rolloverBanner,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.rolloverText, { color: palette.text }]}>
-              {t("task.rolloverPrompt", {
-                count: pendingRolloverTaskIds.length,
-              })}
-            </Text>
-            <View style={styles.rolloverActions}>
-              <Pressable
-                style={[
-                  styles.rolloverBtn,
-                  { backgroundColor: visual.accent },
-                ]}
-                onPress={() => acceptMyDayRollover()}
-              >
-                <Text style={styles.rolloverBtnPrimaryText}>
-                  {t("task.rolloverAccept")}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.rolloverBtn,
-                  { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
-                ]}
-                onPress={() => dismissMyDayRollover()}
-              >
-                <Text style={[styles.rolloverBtnText, { color: palette.textSecondary }]}>
-                  {t("task.rolloverDismiss")}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-        {view.type === "smart" && view.id === "planned" ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-          >
-            {PLANNED_FILTERS.map((f) => {
-              const active = plannedFilter === f.key;
-              return (
-                <Pressable
-                  key={f.key}
-                  style={[
-                    styles.filterPill,
-                    { backgroundColor: active ? visual.accent : pillBg },
-                  ]}
-                  onPress={() => setPlannedFilter(f.key)}
-                >
-                  {f.key === "all" ? (
-                    <SlidersHorizontal
-                      size={13}
-                      color={active ? "#ffffff" : headerFg}
-                    />
-                  ) : null}
-                  <Text
-                    style={[
-                      styles.filterText,
-                      { color: active ? "#ffffff" : headerFg },
-                    ]}
-                  >
-                    {t(f.labelKey)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : null}
       </View>
         </>
       ) : null}
@@ -1374,15 +1029,7 @@ export default function TaskListScreen() {
             onOpenTheme={() => setMenuOpen(true)}
           />
         ) : (
-        <Animated.View
-          style={[
-            styles.scroll,
-            {
-              opacity: dayListOpacity,
-              transform: [{ translateX: dayListShift }],
-            },
-          ]}
-        >
+        <View style={styles.scroll}>
         <FlatList
           data={listRows}
           keyExtractor={keyExtractor}
@@ -1396,19 +1043,6 @@ export default function TaskListScreen() {
               accentColor={visual.accent}
               title={emptySpec.title}
               description={emptySpec.description}
-              actionLabel={
-                (isMyDay || isTomorrow) && !quickOpen
-                  ? t("task.suggestions")
-                  : undefined
-              }
-              actionIcon={
-                isMyDay || isTomorrow ? (
-                  <Lightbulb size={16} color={visual.accent} />
-                ) : undefined
-              }
-              onAction={
-                isMyDay || isTomorrow ? () => setSuggestOpen(true) : undefined
-              }
             />
           }
           style={styles.scroll}
@@ -1447,7 +1081,7 @@ export default function TaskListScreen() {
             />
           }
         />
-        </Animated.View>
+        </View>
         )}
         {quickOpen ? (
           <Pressable
@@ -1480,8 +1114,6 @@ export default function TaskListScreen() {
         task={menuTask}
         listName={menuTask ? listNames.get(menuTask.listId) : undefined}
         onClose={() => setMenuTask(null)}
-        onToggleMyDay={handleToggleMyDay}
-        onToggleTomorrow={handleToggleTomorrow}
         onToggleStar={(target) => toggleImportance(target.id)}
         onToggleComplete={(target) => toggleComplete(target.id)}
         onSetDueDate={(target, dueDate) =>
@@ -1504,15 +1136,6 @@ export default function TaskListScreen() {
           if (dueEditTask) updateTask(dueEditTask.id, next);
         }}
       />
-      {isMyDay || isTomorrow ? (
-        <SuggestionSheet
-          visible={suggestOpen}
-          target={isTomorrow ? "tomorrow" : "myday"}
-          accentColor={visual.accent}
-          onClose={() => setSuggestOpen(false)}
-          onOpenTask={handleOpenTask}
-        />
-      ) : null}
       <ViewMenuSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -1654,112 +1277,6 @@ const styles = StyleSheet.create({
     fontSize: 30,
     fontWeight: "700",
     flexShrink: 1,
-  },
-  dateSubtitle: {
-    fontSize: 15,
-    fontWeight: "500",
-    opacity: 0.92,
-  },
-  myDaySubRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    marginTop: -4,
-  },
-  daySwitch: {
-    position: "relative",
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 2,
-    borderRadius: 8,
-  },
-  dayTabThumb: {
-    position: "absolute",
-    top: 2,
-    bottom: 2,
-    left: 2,
-    borderRadius: 6,
-  },
-  dayTab: {
-    minWidth: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  dayTabText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  rolloverBanner: {
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    gap: 10,
-  },
-  rolloverText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  rolloverActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  rolloverBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 7,
-  },
-  rolloverBtnPrimaryText: {
-    color: "#ffffff",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  rolloverBtnText: {
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  suggestFabWrap: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 14,
-    alignItems: "center",
-  },
-  suggestFab: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    elevation: 4,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-  },
-  suggestFabText: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  filterRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  filterPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  filterText: {
-    fontSize: 13.5,
-    fontWeight: "500",
   },
   listWrap: {
     flex: 1,

@@ -5,7 +5,7 @@ import {
   THEME_COLORS,
   THEME_PRESETS,
   addDaysISO,
-  buildMyDayWidgetSnapshot,
+  buildTodoWidgetSnapshot,
   createDB,
   createTask,
   dayLabel,
@@ -21,7 +21,6 @@ import {
   headerInfo,
   normalizeDb,
   normalizeLocaleTag,
-  plannedRangeTitle,
   reminderLabel,
   resolveLocale,
   sectionsForView,
@@ -104,8 +103,8 @@ describe("i18n: dictionary parity and interpolation", () => {
 
   it("interpolates placeholders and respects explicit locale argument", () => {
     setActiveLocale("en");
-    expect(t("view.myday")).toBe("My Day");
-    expect(t("view.myday", undefined, "zh-CN")).toBe("我的一天");
+    expect(t("view.calendar")).toBe("Calendar");
+    expect(t("view.calendar", undefined, "zh-CN")).toBe("日历");
     expect(t("list.deleteMessage", { name: "Work" }, "en")).toContain("Work");
     expect(t("list.deleteMessage", { name: "工作" }, "zh-CN")).toContain("工作");
   });
@@ -122,13 +121,6 @@ describe("i18n: core domain formatters in en and zh-CN", () => {
 
     expect(formatYearMonth(2026, 10, "en")).toBe("November 2026");
     expect(formatYearMonth(2026, 10, "zh-CN")).toBe("2026年11月");
-
-    expect(plannedRangeTitle(new Date(2026, 10, 28), new Date(2026, 11, 2), "en")).toBe(
-      "Sat, Nov 28 – Wed, Dec 2",
-    );
-    expect(plannedRangeTitle(new Date(2026, 10, 28), new Date(2026, 11, 2), "zh-CN")).toBe(
-      "11月28日 周六 – 12月2日 周三",
-    );
 
     const today = todayISO();
     const tomorrow = addDaysISO(today, 1);
@@ -193,14 +185,13 @@ describe("i18n: core domain formatters in en and zh-CN", () => {
         createTask("dev", {
           listId: DEFAULT_LIST_ID,
           title: "Write tests",
-          myDay: today,
           dueDate: today,
         }),
       ],
     };
 
     setActiveLocale("en");
-    expect(headerInfo(db, { type: "smart", id: "myday" }).title).toBe("My Day");
+    expect(headerInfo(db, { type: "smart", id: "calendar" }).title).toBe("Calendar");
     expect(headerInfo(db, { type: "list", id: DEFAULT_LIST_ID }).title).toBe("Uncategorized");
     const enSections = sectionsForView(
       db,
@@ -219,11 +210,11 @@ describe("i18n: core domain formatters in en and zh-CN", () => {
     expect(themePresetName(THEME_PRESETS[0], "en")).toBe("Dawn");
     expect(themePresetName(THEME_PRESETS[0], "zh-CN")).toBe("破晓");
 
-    const enSnap = buildMyDayWidgetSnapshot(db, { today, now: 1, locale: "en" });
+    const enSnap = buildTodoWidgetSnapshot(db, { today, now: 1, locale: "en" });
     expect(enSnap.items[0].listName).toBe("Uncategorized");
     expect(enSnap.items[0].dueLabel).toBe("Today");
 
-    const zhSnap = buildMyDayWidgetSnapshot(db, { today, now: 1, locale: "zh-CN" });
+    const zhSnap = buildTodoWidgetSnapshot(db, { today, now: 1, locale: "zh-CN" });
     expect(zhSnap.items[0].listName).toBe("未分类");
     expect(zhSnap.items[0].dueLabel).toBe("今天");
   });

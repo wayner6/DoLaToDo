@@ -18,19 +18,13 @@ import {
   resolveProfile,
   type DB,
 } from "@dolatodo/core";
-import { todayISO } from "@dolatodo/core";
 import {
-  completedTasksForView,
-  isSmartViewVisible,
-  myDaySuggestionGroups,
-  myDaySuggestions,
-  smartCounts,
   tasksForView,
 } from "@dolatodo/core";
 import { normalizeDb, useStore } from "../src/store/useStore";
 
 describe("normalizeDb settings backward compatibility", () => {
-  it("为旧版 todo-data.json 补齐新增默认设置和嵌套 smartListVisibility", () => {
+  it("为旧版 todo-data.json 补齐新增默认设置", () => {
     const legacy = {
       schemaVersion: 1 as const,
       deviceId: "dev_legacy",
@@ -57,32 +51,6 @@ describe("normalizeDb settings backward compatibility", () => {
     expect(db.settings.playCompletionSound).toBe(true);
     expect(db.settings.confirmBeforeDelete).toBe(true);
     expect(db.settings.weekStartsOn).toBe(1);
-    expect(db.settings.autoHideEmptySmartLists).toBe(false);
-    expect(db.settings.showDueTodayInMyDay).toBe(true);
-    expect(db.settings.smartListVisibility).toEqual(
-      DEFAULT_SETTINGS.smartListVisibility,
-    );
-  });
-
-  it("保留部分自定义的 smartListVisibility 并补齐缺失键", () => {
-    const partial = {
-      ...createDB("dev"),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        weekStartsOn: 0 as const,
-        smartListVisibility: { important: false } as DB["settings"]["smartListVisibility"],
-      },
-    };
-    const db = normalizeDb(partial);
-    expect(db.settings.weekStartsOn).toBe(0);
-    expect(db.settings.smartListVisibility).toEqual({
-      tomorrow: false,
-      important: false,
-      planned: true,
-      calendar: true,
-      all: true,
-      completed: true,
-    });
   });
 
   it("支持 weekStartsOn 设为系统默认或周日到周六任意一天", () => {
@@ -199,111 +167,6 @@ describe("confirmDelete", () => {
     });
     expect(fn).toHaveBeenCalledTimes(1);
     expect(useStore.getState().confirm).toBeNull();
-  });
-});
-
-describe("isSmartViewVisible", () => {
-  it("遵守单独显隐开关、自动隐藏空列表与当前视图保护", () => {
-    const db = createDB("dev");
-    const counts = {
-      myday: 0,
-      tomorrow: 0,
-      important: 0,
-      planned: 2,
-      calendar: 2,
-      tags: 0,
-      all: 2,
-      completed: 0,
-      trash: 0,
-    };
-
-    expect(isSmartViewVisible(db, "tomorrow", counts)).toBe(false);
-    expect(isSmartViewVisible(db, "important", counts)).toBe(true);
-
-    const hiddenDb: DB = {
-      ...db,
-      settings: {
-        ...db.settings,
-        smartListVisibility: { ...db.settings.smartListVisibility, planned: false },
-      },
-    };
-    expect(isSmartViewVisible(hiddenDb, "planned", counts)).toBe(false);
-
-    const autoHideDb: DB = {
-      ...db,
-      settings: { ...db.settings, autoHideEmptySmartLists: true },
-    };
-    expect(isSmartViewVisible(autoHideDb, "important", counts)).toBe(false);
-    expect(isSmartViewVisible(autoHideDb, "planned", counts)).toBe(true);
-    // 当前正停留在该智能列表时保持可见，避免突兀消失
-    expect(
-      isSmartViewVisible(autoHideDb, "important", counts, {
-        type: "smart",
-        id: "important",
-      }),
-    ).toBe(true);
-  });
-});
-
-describe("showDueTodayInMyDay", () => {
-  it("开启时今天截止的任务自动出现在我的一天且不重复出现在建议中；关闭时仅手动加入显示", () => {
-    const today = todayISO();
-    const base = createDB("dev");
-    const manual = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "手动加入",
-      myDay: today,
-      order: 0,
-    });
-    const dueToday = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "今天截止",
-      dueDate: today,
-      order: 1,
-    });
-    const dueTodayDone = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "今天截止已完成",
-      dueDate: today,
-      completed: true,
-      completedAt: 100,
-      order: 2,
-    });
-
-    const onDb: DB = {
-      ...base,
-      settings: { ...base.settings, showDueTodayInMyDay: true },
-      tasks: [manual, dueToday, dueTodayDone],
-    };
-    expect(
-      tasksForView(onDb, { type: "smart", id: "myday" }).map((t) => t.title),
-    ).toEqual(["手动加入", "今天截止"]);
-    expect(
-      completedTasksForView(onDb, { type: "smart", id: "myday" }).map(
-        (t) => t.title,
-      ),
-    ).toEqual(["今天截止已完成"]);
-    expect(smartCounts(onDb).myday).toBe(2);
-    expect(myDaySuggestions(onDb).map((t) => t.title)).toEqual([]);
-    expect(
-      myDaySuggestionGroups(onDb).flatMap((g) => g.tasks.map((t) => t.title)),
-    ).toEqual([]);
-
-    const offDb: DB = {
-      ...base,
-      settings: { ...base.settings, showDueTodayInMyDay: false },
-      tasks: [manual, dueToday, dueTodayDone],
-    };
-    expect(
-      tasksForView(offDb, { type: "smart", id: "myday" }).map((t) => t.title),
-    ).toEqual(["手动加入"]);
-    expect(
-      completedTasksForView(offDb, { type: "smart", id: "myday" }).map(
-        (t) => t.title,
-      ),
-    ).toEqual([]);
-    expect(smartCounts(offDb).myday).toBe(1);
-    expect(myDaySuggestions(offDb).map((t) => t.title)).toEqual(["今天截止"]);
   });
 });
 

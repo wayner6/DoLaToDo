@@ -113,21 +113,20 @@ describe("notifications: selectPendingReminders", () => {
 });
 
 describe("notifications: computeAppBadgeCount & settings", () => {
-  it("computes badge count for off, myday, and overdue_and_today modes", () => {
+  it("computes badge count for off, all, and overdue_and_today modes", () => {
     const today = "2026-11-29";
     const yesterday = addDaysISO(today, -1);
     const tomorrow = addDaysISO(today, 1);
 
     const base = createDB("dev");
     const tasks = [
-      createTask("dev", { listId: DEFAULT_LIST_ID, title: "MyDay manual", myDay: today }),
+      createTask("dev", { listId: DEFAULT_LIST_ID, title: "No date" }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "Due today", dueDate: today }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "Overdue", dueDate: yesterday }),
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "Tomorrow", dueDate: tomorrow }),
       createTask("dev", {
         listId: DEFAULT_LIST_ID,
         title: "Completed today",
-        myDay: today,
         dueDate: today,
         completed: true,
       }),
@@ -141,31 +140,20 @@ describe("notifications: computeAppBadgeCount & settings", () => {
       },
     ];
 
-    const db: DB = {
-      ...base,
-      settings: { ...base.settings, showDueTodayInMyDay: true },
-      tasks,
-    };
+    const db: DB = { ...base, tasks };
 
     expect(computeAppBadgeCount(db, { mode: "off", today })).toBe(0);
-    expect(computeAppBadgeCount(db, { mode: "myday", today })).toBe(4);
+    expect(computeAppBadgeCount(db, { mode: "all", today })).toBe(4);
     expect(computeAppBadgeCount(db, { mode: "overdue_and_today", today })).toBe(2);
-
-    const dbManualOnly: DB = {
-      ...db,
-      settings: { ...db.settings, showDueTodayInMyDay: false },
-    };
-    expect(computeAppBadgeCount(dbManualOnly, { mode: "myday", today })).toBe(4);
-    expect(computeAppBadgeCount(dbManualOnly, { mode: "overdue_and_today", today })).toBe(2);
   });
 
   it("localizes appBadgeModeLabel and normalizes settings.appBadgeMode safely", () => {
     expect(appBadgeModeLabel("off", "en")).toBe("Off");
-    expect(appBadgeModeLabel("myday", "en", true)).toBe("Incomplete");
+    expect(appBadgeModeLabel("all", "en", true)).toBe("Incomplete");
     expect(appBadgeModeLabel("overdue_and_today", "zh-CN", true)).toBe("今天及已逾期");
 
     const defaultDb = normalizeDb({ ...createDB("dev"), settings: undefined });
-    expect(defaultDb.settings.appBadgeMode).toBe("myday");
+    expect(defaultDb.settings.appBadgeMode).toBe("all");
 
     const invalidDb = normalizeDb({
       ...createDB("dev"),
@@ -174,7 +162,7 @@ describe("notifications: computeAppBadgeCount & settings", () => {
         appBadgeMode: "invalid" as unknown as DB["settings"]["appBadgeMode"],
       },
     });
-    expect(invalidDb.settings.appBadgeMode).toBe("myday");
+    expect(invalidDb.settings.appBadgeMode).toBe("all");
 
     const offDb = normalizeDb({
       ...createDB("dev"),

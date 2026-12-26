@@ -127,7 +127,7 @@ export function playMobileStepSound(): void {
  * 微软 Fluent 2 / Apple HIG 分级触觉反馈：
  * - task-complete：Notification.Success（确认双震，与完成音 0ms 同步）
  * - step-complete：Selection（更轻的小步骤勾选反馈）
- * - task-star / task-myday-add：Impact.Light（清脆轻按开关手感）
+ * - task-star：Impact.Light（清脆轻按开关手感）
  * - 取消/移除类操作：静默，不给正向奖赏震动
  */
 export function triggerMobileFeedback(
@@ -146,7 +146,6 @@ export function triggerMobileFeedback(
         void Haptics.selectionAsync().catch(() => {});
         break;
       case "task-star":
-      case "task-myday-add":
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
           () => {},
         );
@@ -154,7 +153,6 @@ export function triggerMobileFeedback(
       case "task-uncomplete":
       case "step-uncomplete":
       case "task-unstar":
-      case "task-myday-remove":
         break;
     }
   } catch (err) {

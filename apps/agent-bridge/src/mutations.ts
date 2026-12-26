@@ -45,7 +45,7 @@ export interface ChangeSummary {
   details?: Record<string, unknown>;
 }
 
-export type TaskFilterMode = "all" | "myDay" | "today" | "overdue" | "completed";
+export type TaskFilterMode = "all" | "today" | "overdue" | "completed";
 
 export interface TaskFilters {
   /** Defaults to `all` (active, incomplete tasks). */
@@ -68,11 +68,6 @@ export interface CreateTaskInput {
   /** Epoch milliseconds. Reminder scheduling itself follows the app's settings. */
   reminderAt?: number;
   importance?: "normal" | "high";
-  /**
-   * `true` adds the task to My Day for today, a `YYYY-MM-DD` string pins a
-   * specific day, and `null`/`false`/omitted leaves it out of My Day.
-   */
-  myDay?: string | boolean | null;
   steps?: Array<string | { title: string; completed?: boolean }>;
 }
 
@@ -86,7 +81,6 @@ export interface TaskPatch {
   reminders?: TaskReminder[] | null;
   reminderAt?: number | null;
   importance?: "normal" | "high";
-  myDay?: string | null;
 }
 
 export interface StepPatch {
@@ -120,7 +114,6 @@ const MUTABLE_TASK_FIELDS = [
   "reminders",
   "reminderAt",
   "importance",
-  "myDay",
 ] as const;
 
 function isMutableTaskField(key: string): boolean {
@@ -258,12 +251,6 @@ function replaceTask(db: DB, next: Task): DB {
   };
 }
 
-function resolveMyDay(value: CreateTaskInput["myDay"]): string | null {
-  if (value === true) return todayISO();
-  if (typeof value === "string") return requireDate(value, "myDay");
-  return null;
-}
-
 function buildSteps(
   input: CreateTaskInput["steps"],
   agentId: string,
@@ -355,9 +342,6 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
       patch.timeblock === null ? undefined : requireTimeblock(patch.timeblock);
   }
   if (patch.importance !== undefined) next.importance = requireImportance(patch.importance);
-  if (patch.myDay !== undefined) {
-    next.myDay = patch.myDay === null ? null : requireDate(patch.myDay, "myDay");
-  }
   return next;
 }
 
@@ -383,8 +367,6 @@ export function listGroups(db: DB): OperationResult<TaskGroup[]> {
 
 export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Task[]> {
   const today = todayISO();
-  const includeDueToday = db.settings.showDueTodayInMyDay !== false;
-  const includeOverdue = db.settings.showOverdueInMyDay === true;
   const mode = filters.filter ?? "all";
 
   let result = db.tasks.filter((task) => !task.deletedAt);
@@ -399,17 +381,6 @@ export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Ta
       result = result
         .filter((task) => task.completed)
         .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-      break;
-    case "myDay":
-      result = result
-        .filter(
-          (task) =>
-            !task.completed &&
-            (task.myDay === today ||
-              (includeDueToday && isTaskActiveOnDate(task, today)) ||
-              (includeOverdue && isTaskOverdueOnDate(task, today))),
-        )
-        .sort((a, b) => a.order - b.order);
       break;
     case "today":
       result = result
@@ -567,7 +538,6 @@ export function createTask(
   const importance = requireImportance(input.importance ?? "normal");
   const timeblock =
     input.timeblock !== undefined ? requireTimeblock(input.timeblock) : undefined;
-  const myDay = resolveMyDay(input.myDay);
 
   const normalizedSchedule = normalizeTaskSchedule({
     dueDate,
@@ -599,7 +569,6 @@ export function createTask(
     reminders: normalizedSchedule.reminders,
     reminderAt: normalizedSchedule.reminderAt,
     importance,
-    myDay,
     order,
     steps,
   });
@@ -685,26 +654,6 @@ export function deleteTask(db: DB, id: string, agentId: string): MutationOutcome
     db: replaceTask(db, updated),
     result: updated,
     summary: { action: "task.delete", taskIds: [updated.id] },
-  };
-}
-
-export function setMyDay(
-  db: DB,
-  id: string,
-  date: string | null,
-  agentId: string,
-): MutationOutcome<Task> {
-  const task = requireTask(db, id);
-  const myDay = date === null ? null : requireDate(date, "myDay");
-  const updated = touch({ ...task, myDay }, agentId);
-  return {
-    db: replaceTask(db, updated),
-    result: updated,
-    summary: {
-      action: "task.setMyDay",
-      taskIds: [updated.id],
-      details: { myDay },
-    },
   };
 }
 

@@ -12,8 +12,6 @@
  */
 import {
   DEFAULT_LIST_ID,
-  addDaysISO,
-  todayISO,
   type DB,
   type SyncTransport,
 } from "@dolatodo/core";
@@ -40,7 +38,6 @@ import {
   listLists,
   listTasks,
   moveTask,
-  setMyDay,
   toggleStep,
   updateTask,
   type ChangeSummary,
@@ -151,22 +148,8 @@ const timeblockSchema = z
   })
   .strict();
 
-const myDayDateSchema = z.union([
-  dateSchema("myDay"),
-  z.literal("today"),
-  z.literal("tomorrow"),
-  z.null(),
-]);
-
 function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
-}
-
-function resolveMyDayDate(value: string | null): string | null {
-  if (value === null) return null;
-  if (value === "today") return todayISO();
-  if (value === "tomorrow") return addDaysISO(todayISO(), 1);
-  return value;
 }
 
 function toResult(envelope: ToolEnvelope): ToolTextResult {
@@ -436,11 +419,11 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_list_tasks",
-      "List tasks. Defaults to active (incomplete) tasks; use filter for My Day, today, overdue or completed. Optionally restrict to a list and/or search text.",
+      "List tasks. Defaults to active (incomplete) tasks; use filter for today, overdue or completed. Optionally restrict to a list and/or search text.",
       z
         .object({
           filter: z
-            .enum(["all", "myDay", "today", "overdue", "completed"])
+            .enum(["all", "today", "overdue", "completed"])
             .optional(),
           listId: z.string().min(1).optional(),
           search: z.string().min(1).optional(),
@@ -488,7 +471,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_create_task",
-      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day. For something with a start and end time (a meeting, a work session), set timeblock; it places the task on the calendar without changing dueDate. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
+      "Create a task. Defaults to the app's default list when listId is omitted. For something with a start and end time (a meeting, a work session), set timeblock; it places the task on the calendar without changing dueDate. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
       z
         .object({
           title: z.string().min(1),
@@ -500,9 +483,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           timeblock: timeblockSchema.optional(),
           reminders: z.array(taskReminderSchema).optional(),
           importance: importanceSchema.optional(),
-          myDay: z
-            .union([z.boolean(), dateSchema("myDay")])
-            .optional(),
           steps: z.array(z.string().min(1)).optional(),
           reminderAt: reminderAtSchema.optional(),
           reminderInMinutes: reminderInMinutesSchema.optional(),
@@ -560,7 +540,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
                 reminders: args.reminders,
                 reminderAt,
                 importance: args.importance,
-                myDay: args.myDay,
                 steps: args.steps,
               },
               agentId,
@@ -573,7 +552,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_update_task",
-      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime, timeblock or myDay. Set reminderAt/reminderInMinutes to schedule a reminder, or clearReminder: true to remove it.",
+      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime or timeblock. Set reminderAt/reminderInMinutes to schedule a reminder, or clearReminder: true to remove it.",
       z
         .object({
           id: z.string().min(1),
@@ -585,7 +564,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           timeblock: timeblockSchema.nullable().optional(),
           reminders: z.array(taskReminderSchema).nullable().optional(),
           importance: importanceSchema.optional(),
-          myDay: myDayDateSchema.optional(),
           reminderAt: reminderAtSchema.optional(),
           reminderInMinutes: reminderInMinutesSchema.optional(),
           clearReminder: z.boolean().optional(),
@@ -607,9 +585,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             if (args.timeblock !== undefined) patch.timeblock = args.timeblock;
             if (args.reminders !== undefined) patch.reminders = args.reminders;
             if (args.importance !== undefined) patch.importance = args.importance;
-            if (args.myDay !== undefined) {
-              patch.myDay = resolveMyDayDate(args.myDay);
-            }
 
             const hasReminder =
               args.reminderAt !== undefined ||
@@ -637,7 +612,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             if (Object.keys(patch).length === 0) {
               throw new BridgeError(
                 "INVALID_INPUT",
-                "Nothing to update. Provide at least one of title, notes, dueDate, dueTime, importance, myDay, reminderAt, reminderInMinutes or clearReminder.",
+                "Nothing to update. Provide at least one of title, notes, dueDate, dueTime, importance, reminderAt, reminderInMinutes or clearReminder.",
               );
             }
             const outcome = updateTask(db, args.id, patch, agentId);
@@ -663,23 +638,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           (db, agentId) => completeTask(db, args.id, completed, agentId),
           (task) =>
             `${completed ? "Completed" : "Uncompleted"} task "${task.title}".`,
-        );
-      },
-    ),
-
-    makeSpec(
-      "todo_set_my_day",
-      "Add a task to My Day for a date, or pass date null to remove it from My Day. Relative values today and tomorrow are supported.",
-      z.object({ id: z.string().min(1), date: myDayDateSchema }).strict(),
-      async (args) => {
-        const date = resolveMyDayDate(args.date);
-        return withMutation(
-          deps,
-          (db, agentId) => setMyDay(db, args.id, date, agentId),
-          (task) =>
-            date === null
-              ? `Removed task "${task.title}" from My Day.`
-              : `Set My Day for "${task.title}" to ${date}.`,
         );
       },
     ),

@@ -20,7 +20,6 @@ function task(over: Partial<Task>): Task {
     updatedAt: now - 4000,
     updatedBy: "A",
     importance: "normal",
-    myDay: null,
     steps: [],
     attachments: [],
     order: 0,

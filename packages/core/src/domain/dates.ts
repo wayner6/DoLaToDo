@@ -168,7 +168,7 @@ export function reminderLabel(ts?: number, locale?: Locale): string {
   return `${day} ${format(d, "HH:mm")}`;
 }
 
-/** 「我的一天」顶部日期副标题：11月29日，星期日 / Sunday, November 29 */
+/** 完整日期：11月29日，星期日 / Sunday, November 29 */
 export function formatDateHeader(d: Date, locale?: Locale): string {
   const loc = locale ?? getActiveLocale();
   if (loc === "zh-CN") {

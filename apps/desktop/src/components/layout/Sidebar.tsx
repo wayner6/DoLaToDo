@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useSystemDark } from "../../hooks/useSystemDark";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -22,16 +21,12 @@ import {
   DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
-  displayListName,
   listAccentColor,
   profileDisplay,
-  type MessageKey,
   type TaskGroup,
   type TaskList,
-  type ToggleableSmartViewId,
 } from "@dolatodo/core";
 import {
-  isSmartViewVisible,
   listCounts,
   listSections,
   moveGroupId,
@@ -47,9 +42,7 @@ import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
 import { assetUrl } from "../../theme/themes";
 import {
-  AllIcon,
   CalendarDaysIcon,
-  CalendarIcon,
   CheckSmallIcon,
   ChevronRightIcon,
   CloudIcon,
@@ -57,7 +50,6 @@ import {
   EditIcon,
   FolderIcon,
   GroupIcon,
-  HomeIcon,
   ListLinesIcon,
   NewGroupIcon,
   PanelLeftCloseIcon,
@@ -67,51 +59,11 @@ import {
   SettingsIcon,
   StarOutlineIcon,
   SunIcon,
-  SunriseIcon,
   TagIcon,
   TrashIcon,
   UngroupIcon,
 } from "../ui/icons";
 import { GroupRow } from "./GroupRow";
-
-const SMART_ITEMS: readonly {
-  id: ToggleableSmartViewId;
-  labelKey: MessageKey;
-  Icon: typeof StarOutlineIcon;
-  color: string;
-}[] = [
-  {
-    id: "tomorrow",
-    labelKey: "view.tomorrow",
-    Icon: SunriseIcon,
-    color: "var(--accent)",
-  },
-  {
-    id: "important",
-    labelKey: "view.important",
-    Icon: StarOutlineIcon,
-    color: "var(--text-secondary)",
-  },
-  {
-    id: "planned",
-    labelKey: "view.planned",
-    Icon: CalendarIcon,
-    color: "var(--text-secondary)",
-  },
-  {
-    id: "calendar",
-    labelKey: "view.calendar",
-    Icon: CalendarDaysIcon,
-    color: "var(--accent)",
-  },
-  { id: "all", labelKey: "view.all", Icon: AllIcon, color: "var(--smart-red)" },
-  {
-    id: "completed",
-    labelKey: "view.completed",
-    Icon: CompletedIcon,
-    color: "var(--smart-red)",
-  },
-];
 
 const UNGROUPED_KEY = UNGROUPED_SECTION_KEY;
 
@@ -151,20 +103,6 @@ export function Sidebar({
     () => allLists.filter((l) => l.id !== DEFAULT_LIST_ID),
     [allLists],
   );
-  const defaultList = useMemo(
-    () => allLists.find((l) => l.id === DEFAULT_LIST_ID),
-    [allLists],
-  );
-  const systemDark = useSystemDark();
-  const isDark =
-    db.settings.theme === "dark" ||
-    (db.settings.theme === "system" && systemDark);
-  const defaultListAccent =
-    defaultList?.theme?.accent ||
-    defaultList?.theme?.color ||
-    defaultList?.theme?.preset
-      ? listAccentColor(defaultList.theme, isDark)
-      : undefined;
   const groups = useMemo(() => activeGroups(db), [db]);
   const collapsedGroups = db.settings.collapsedGroups ?? [];
   const counts = useMemo(() => smartCounts(db), [db]);
@@ -378,9 +316,6 @@ export function Sidebar({
   );
 
   if (collapsed) {
-    const defaultListName = defaultList
-      ? displayListName(defaultList, locale)
-      : t("list.defaultName");
     return (
       <aside
         className="sidebar sidebar-rail"

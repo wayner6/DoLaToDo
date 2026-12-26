@@ -16,7 +16,7 @@ const BADGE_OPTIONS: readonly {
   labelKey: MessageKey;
 }[] = [
   { value: "off", labelKey: "notifications.badgeOff" },
-  { value: "myday", labelKey: "notifications.badgeMyDay" },
+  { value: "all", labelKey: "notifications.badgeAll" },
   { value: "overdue_and_today", labelKey: "notifications.badgeOverdueToday" },
 ];
 

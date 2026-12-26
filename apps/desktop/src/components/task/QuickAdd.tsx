@@ -7,7 +7,6 @@ import {
   displayListName,
   formatTaskScheduleLabel,
   newTaskSchedule,
-  todayISO,
   type TaskPriority,
   type TaskScheduleFields,
 } from "@dolatodo/core";
@@ -23,16 +22,12 @@ import {
 
 export function QuickAdd({
   listId,
-  myDay,
   important,
-  dueToday,
   defaultDueDate,
   placeholder,
 }: {
   listId?: string;
-  myDay?: boolean | string;
   important?: boolean;
-  dueToday?: boolean;
   defaultDueDate?: string;
   placeholder?: string;
 }) {
@@ -44,7 +39,6 @@ export function QuickAdd({
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState(false);
   const [pickedListId, setPickedListId] = useState<string | undefined>(undefined);
-  const initialDueDate = defaultDueDate ?? (dueToday ? todayISO() : undefined);
   const [schedule, setSchedule] = useState<TaskScheduleFields>({});
   const [pickedPriority, setPickedPriority] = useState<TaskPriority>(
     important ? 3 : 0,
@@ -66,10 +60,10 @@ export function QuickAdd({
 
   useEffect(() => {
     setPickedListId(undefined);
-    setSchedule(newTaskSchedule(initialDueDate));
+    setSchedule(newTaskSchedule(defaultDueDate));
     setPickedPriority(important ? 3 : 0);
     setPickerOpen(false);
-  }, [listId, initialDueDate, important]);
+  }, [listId, defaultDueDate, important]);
 
   useEffect(() => {
     if (nonce > 0) setEditing(true);
@@ -143,7 +137,7 @@ export function QuickAdd({
 
   const resetDraft = () => {
     setValue("");
-    setSchedule(newTaskSchedule(initialDueDate));
+    setSchedule(newTaskSchedule(defaultDueDate));
     setPickedPriority(important ? 3 : 0);
     setPickerOpen(false);
   };
@@ -153,7 +147,6 @@ export function QuickAdd({
     const id = addTask({
       listId: effectiveListId,
       title: value,
-      myDay,
       importance: pickedPriority > 0 ? "high" : "normal",
       priority: pickedPriority,
       ...schedule,

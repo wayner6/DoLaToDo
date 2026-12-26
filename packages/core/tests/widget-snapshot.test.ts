@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
-  buildMyDayWidgetSnapshot,
+  buildTodoWidgetSnapshot,
   createDB,
   createTask,
   type DB,
 } from "@dolatodo/core";
 
-describe("buildMyDayWidgetSnapshot", () => {
-  it("aggregates myDay items, overdue count, step progress, and maxItems limit", () => {
+describe("buildTodoWidgetSnapshot", () => {
+  it("aggregates open items, overdue count, step progress, and maxItems limit", () => {
     const today = "2026-12-07";
     const base = createDB("dev");
     const workList = {
@@ -20,10 +20,9 @@ describe("buildMyDayWidgetSnapshot", () => {
       updatedBy: "dev",
     };
 
-    const myDayTask = createTask("dev", {
+    const firstTask = createTask("dev", {
       listId: "list_work",
-      title: "Manual My Day",
-      myDay: today,
+      title: "First",
       importance: "high",
       order: 0,
       steps: [
@@ -41,7 +40,7 @@ describe("buildMyDayWidgetSnapshot", () => {
       ],
     });
     const tasks = [
-      myDayTask,
+      firstTask,
       createTask("dev", {
         listId: DEFAULT_LIST_ID,
         title: "Due Today",
@@ -50,14 +49,13 @@ describe("buildMyDayWidgetSnapshot", () => {
       }),
       createTask("dev", {
         listId: DEFAULT_LIST_ID,
-        title: "Overdue not in My Day",
+        title: "Overdue",
         dueDate: "2026-12-01",
         order: 2,
       }),
       createTask("dev", {
         listId: DEFAULT_LIST_ID,
         title: "Completed today",
-        myDay: today,
         dueDate: "2026-12-01",
         completed: true,
         completedAt: 100,
@@ -71,7 +69,7 @@ describe("buildMyDayWidgetSnapshot", () => {
       tasks,
     };
 
-    const snap = buildMyDayWidgetSnapshot(db, {
+    const snap = buildTodoWidgetSnapshot(db, {
       today,
       maxItems: 1,
       now: 123456789,
@@ -81,7 +79,7 @@ describe("buildMyDayWidgetSnapshot", () => {
     expect(snap.version).toBe(1);
     expect(snap.dateISO).toBe(today);
     expect(snap.updatedAt).toBe(123456789);
-    expect(snap.myDayCount).toBe(3);
+    expect(snap.openCount).toBe(3);
     expect(snap.overdueCount).toBe(1);
     expect(snap.items).toHaveLength(1);
     expect(snap.stats.days).toHaveLength(30);
@@ -89,8 +87,8 @@ describe("buildMyDayWidgetSnapshot", () => {
     expect(snap.locale).toBe("en");
     expect(snap.lists.some((list) => list.id === "list_work")).toBe(true);
     expect(snap.items[0]).toMatchObject({
-      id: myDayTask.id,
-      title: "Manual My Day",
+      id: firstTask.id,
+      title: "First",
       listName: "Work",
       important: true,
       overdue: false,
@@ -99,10 +97,9 @@ describe("buildMyDayWidgetSnapshot", () => {
     });
   });
 
-  it("includes all active todos regardless of legacy myDay settings", () => {
+  it("includes todos with and without a due date", () => {
     const today = "2026-12-07";
     const db = createDB("dev");
-    db.settings.showDueTodayInMyDay = false;
     const dueTask = createTask("dev", {
       listId: DEFAULT_LIST_ID,
       title: "Due Today Only",
@@ -111,14 +108,13 @@ describe("buildMyDayWidgetSnapshot", () => {
     });
     const manualTask = createTask("dev", {
       listId: DEFAULT_LIST_ID,
-      title: "Manual",
-      myDay: today,
+      title: "No date",
       order: 1,
     });
     db.tasks = [dueTask, manualTask];
 
-    const snap = buildMyDayWidgetSnapshot(db, { today, locale: "zh-CN" });
-    expect(snap.myDayCount).toBe(2);
+    const snap = buildTodoWidgetSnapshot(db, { today, locale: "zh-CN" });
+    expect(snap.openCount).toBe(2);
     expect(snap.items.map((item) => item.id)).toEqual([dueTask.id, manualTask.id]);
     expect(snap.items[0].listName).toBe("未分类");
   });

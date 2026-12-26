@@ -260,8 +260,8 @@ export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'
 export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 
-todo tasks --myday --json
-todo add "Review Q4 roadmap" --due tomorrow --importance high --myday
+todo tasks --today --json
+todo add "Review Q4 roadmap" --due tomorrow --importance high
 todo add "Call Mom" --remind-in 30m`,
   };
 

@@ -32,7 +32,6 @@ function makeTask(overrides: Partial<Task> & { id: string }): Task {
     createdAt: 1,
     updatedAt: 1,
     importance: "normal",
-    myDay: null,
     steps: [],
     order: 0,
     ...overrides,
@@ -185,7 +184,6 @@ describe("tool matrix", () => {
       "todo_create_task",
       "todo_update_task",
       "todo_complete_task",
-      "todo_set_my_day",
       "todo_add_step",
       "todo_toggle_step",
       "todo_delete_step",
@@ -236,7 +234,6 @@ describe("read tools", () => {
     expect(await ids({})).toEqual(["task_overdue", "task_today", "task_work"]);
     expect(await ids({ filter: "overdue" })).toEqual(["task_overdue"]);
     expect(await ids({ filter: "today" })).toEqual(["task_today"]);
-    expect(await ids({ filter: "myDay" })).toEqual(["task_today"]);
     expect(await ids({ filter: "completed" })).toEqual(["task_done"]);
     expect(await ids({ listId: WORK_LIST_ID })).toEqual(["task_work"]);
     expect(await ids({ search: "rent" })).toEqual(["task_overdue"]);
@@ -275,7 +272,6 @@ describe("write tools", () => {
         dueDate: addDaysISO(todayISO(), 1),
         dueTime: "15:00",
         importance: "high",
-        myDay: true,
         notes: "include metrics",
         steps: ["Draft outline", "Send email"],
       },
@@ -290,7 +286,6 @@ describe("write tools", () => {
         listId: DEFAULT_LIST_ID,
         dueTime: "15:00",
         importance: "high",
-        myDay: todayISO(),
         updatedBy: "agent:test",
       }),
     );
@@ -306,16 +301,16 @@ describe("write tools", () => {
     expect(server.puts).toBe(1);
   });
 
-  it("creates in an explicit list and pins a myDay date", async () => {
+  it("creates in an explicit list", async () => {
     const server = serverWithTasks();
     const result = await call(
       "todo_create_task",
-      { title: "Plan sprint", listId: WORK_LIST_ID, myDay: "2026-12-05" },
+      { title: "Plan sprint", listId: WORK_LIST_ID },
       server,
     );
     expectOk(result);
     expect(result.envelope.data).toEqual(
-      expect.objectContaining({ listId: WORK_LIST_ID, myDay: "2026-12-05" }),
+      expect.objectContaining({ listId: WORK_LIST_ID }),
     );
   });
 
@@ -367,35 +362,6 @@ describe("write tools", () => {
     );
     expectOk(uncompleted);
     expect((uncompleted.envelope.data as Task).completed).toBe(false);
-  });
-
-  it("sets, changes and clears My Day", async () => {
-    const server = serverWithTasks();
-
-    const tomorrow = addDaysISO(todayISO(), 1);
-    const set = await call(
-      "todo_set_my_day",
-      { id: "task_overdue", date: "tomorrow" },
-      server,
-    );
-    expectOk(set);
-    expect((set.envelope.data as Task).myDay).toBe(tomorrow);
-
-    const today = await call(
-      "todo_set_my_day",
-      { id: "task_overdue", date: "today" },
-      server,
-    );
-    expectOk(today);
-    expect((today.envelope.data as Task).myDay).toBe(todayISO());
-
-    const cleared = await call(
-      "todo_set_my_day",
-      { id: "task_overdue", date: null },
-      server,
-    );
-    expectOk(cleared);
-    expect((cleared.envelope.data as Task).myDay).toBeNull();
   });
 
   it("adds, toggles and deletes steps", async () => {
@@ -748,7 +714,6 @@ describe("missing configuration", () => {
       todo_create_task: { title: "Hi" },
       todo_update_task: { id: "task_x", title: "Hi" },
       todo_complete_task: { id: "task_x" },
-      todo_set_my_day: { id: "task_x", date: null },
       todo_add_step: { taskId: "task_x", title: "Step" },
       todo_toggle_step: { taskId: "task_x", stepId: "step_x" },
       todo_delete_step: { taskId: "task_x", stepId: "step_x" },

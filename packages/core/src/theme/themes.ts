@@ -1,8 +1,6 @@
 import { t, type Locale, type MessageKey } from "../i18n";
 import type { DB, ListTheme, SmartViewId } from "../domain/model";
 
-export const MYDAY_THEME_KEY = "mydayTheme";
-
 export interface ThemePreset {
   id: string;
   name: string;
@@ -68,25 +66,13 @@ export function presetUrl(id: string): string {
   return `/backgrounds/${id}.svg`;
 }
 
-/** 智能视图主题在 db.shared 中的键：我的一天沿用旧键，其余为 `theme:<id>` */
+/** 智能视图主题在 db.shared 中的键 */
 export function smartThemeKey(id: SmartViewId): string {
-  return id === "myday" ? MYDAY_THEME_KEY : `theme:${id}`;
+  return `theme:${id}`;
 }
 
 export function smartTheme(db: DB, id: SmartViewId): ListTheme | undefined {
-  const value = db.shared[smartThemeKey(id)]?.value;
-  if (value !== undefined && value !== null) {
-    return value as ListTheme;
-  }
-  if (id === "tomorrow") {
-    const fallback = db.shared[smartThemeKey("myday")]?.value;
-    return (fallback ?? undefined) as ListTheme | undefined;
-  }
-  return undefined;
-}
-
-export function myDayTheme(db: DB): ListTheme | undefined {
-  return smartTheme(db, "myday");
+  return (db.shared[smartThemeKey(id)]?.value ?? undefined) as ListTheme | undefined;
 }
 
 function darkenHex(hex: string, amount: number): string {

@@ -29,7 +29,7 @@ data class StatsDay(
 data class WidgetSnapshot(
     val dateISO: String,
     val locale: String,
-    val myDayCount: Int,
+    val openCount: Int,
     val overdueCount: Int,
     val accentColor: String,
     val items: List<SnapshotItem>,
@@ -99,7 +99,7 @@ object WidgetSnapshotStore {
             WidgetSnapshot(
                 dateISO = root.optString("dateISO"),
                 locale = root.optString("locale", "zh-CN"),
-                myDayCount = root.optInt("myDayCount"),
+                openCount = root.optInt("openCount"),
                 overdueCount = root.optInt("overdueCount"),
                 accentColor = root.optString("accentColor", "#2564cf"),
                 items = items,

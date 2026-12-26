@@ -29,10 +29,8 @@ import {
   type GlassIntensity,
   type LanguageSetting,
   type MessageKey,
-  type MyDayRolloverMode,
   type StartupViewMode,
   formatFileSize,
-  type ToggleableSmartViewId,
   type UiDensity,
   type WeekStartsOnSetting,
 } from "@dolatodo/core";
@@ -49,17 +47,12 @@ import {
 } from "../../utils/updater";
 import { playCompletionChime } from "../../utils/sound";
 import {
-  AllIcon,
-  BackIcon,
   BellIcon,
   BotIcon,
-  CalendarDaysIcon,
-  CalendarIcon,
   ChevronRightIcon,
   ClockIcon,
   CloseIcon,
   CloudIcon,
-  CompletedIcon,
   CopyIcon,
   DownloadIcon,
   EditIcon,
@@ -72,9 +65,6 @@ import {
   SlidersIcon,
   SparklesIcon,
   StarFilledIcon,
-  StarOutlineIcon,
-  SunIcon,
-  SunriseIcon,
   TrashIcon,
   UploadIcon,
 } from "../ui/icons";
@@ -108,50 +98,6 @@ const SETTINGS_NAV: readonly {
   { id: "syncData", labelKey: "settings.section.syncData", Icon: CloudIcon },
   { id: "shortcuts", labelKey: "settings.section.shortcuts", Icon: Keyboard },
   { id: "about", labelKey: "settings.section.about", Icon: InfoIcon },
-];
-
-const SMART_LIST_SETTINGS: {
-  id: ToggleableSmartViewId;
-  labelKey: MessageKey;
-  Icon: typeof StarOutlineIcon;
-  color: string;
-}[] = [
-  {
-    id: "tomorrow",
-    labelKey: "view.tomorrow",
-    Icon: SunriseIcon,
-    color: "var(--accent)",
-  },
-  {
-    id: "important",
-    labelKey: "view.important",
-    Icon: StarOutlineIcon,
-    color: "var(--text-secondary)",
-  },
-  {
-    id: "planned",
-    labelKey: "view.planned",
-    Icon: CalendarIcon,
-    color: "var(--text-secondary)",
-  },
-  {
-    id: "calendar",
-    labelKey: "view.calendar",
-    Icon: CalendarDaysIcon,
-    color: "var(--accent)",
-  },
-  {
-    id: "completed",
-    labelKey: "view.completed",
-    Icon: CompletedIcon,
-    color: "var(--smart-red)",
-  },
-  {
-    id: "all",
-    labelKey: "view.all",
-    Icon: AllIcon,
-    color: "var(--smart-red)",
-  },
 ];
 
 const THEME_OPTIONS: readonly {
@@ -252,7 +198,7 @@ const APP_BADGE_OPTIONS: readonly {
   labelKey: MessageKey;
 }[] = [
   { value: "off", labelKey: "notifications.badgeOff" },
-  { value: "myday", labelKey: "notifications.badgeMyDay" },
+  { value: "all", labelKey: "notifications.badgeAll" },
   { value: "overdue_and_today", labelKey: "notifications.badgeOverdueToday" },
 ];
 
@@ -267,8 +213,6 @@ const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml
 export function SettingsPage() {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
-  const view = useStore((s) => s.view);
-  const setView = useStore((s) => s.setView);
   const closeSettings = useStore((s) => s.closeSettings);
   const openDialog = useStore((s) => s.openDialog);
   const updateSettings = useStore((s) => s.updateSettings);
@@ -299,7 +243,6 @@ export function SettingsPage() {
   const [copiedAbout, setCopiedAbout] = useState(false);
   const [starBannerVisible, setStarBannerVisible] = useState(true);
   const [editingProfile, setEditingProfile] = useState(false);
-  const [nameDraft, setNameDraft] = useState("");
   const [subtitleDraft, setSubtitleDraft] = useState("");
   const [message, setMessage] = useState<
     { kind: "ok" | "err" | "info"; text: string } | null
@@ -394,7 +337,6 @@ export function SettingsPage() {
   };
 
   const startEditProfile = () => {
-    setNameDraft(rawProfile.name ?? "");
     setSubtitleDraft(rawProfile.subtitle ?? "");
     setEditingProfile(true);
   };
@@ -417,18 +359,6 @@ export function SettingsPage() {
         kind: "err",
         text: t("settings.autostartFailed", { err: String(err) }),
       });
-    }
-  };
-
-  const toggleSmartList = (id: ToggleableSmartViewId, visible: boolean) => {
-    updateSettings({
-      smartListVisibility: {
-        ...settings.smartListVisibility,
-        [id]: visible,
-      },
-    });
-    if (!visible && view.type === "smart" && view.id === id) {
-      setView({ type: "smart", id: "all" });
     }
   };
 
@@ -1153,78 +1083,6 @@ export function SettingsPage() {
                   checked={autostart}
                   onChange={(checked) => void toggleAutostart(checked)}
                 />
-              </SettingGroup>
-            </>
-          ) : null}
-
-          {activeTab === "views" ? (
-            <>
-              <SettingGroup title={t("settings.section.smartLists")}>
-                {SMART_LIST_SETTINGS.map(({ id, labelKey, Icon, color }) => {
-                  const checked = settings.smartListVisibility?.[id] !== false;
-                  const label = t(labelKey);
-                  return (
-                    <SettingRow
-                      key={id}
-                      label={label}
-                      icon={
-                        <span style={{ color, display: "inline-flex" }}>
-                          <Icon size={16} strokeWidth={1.5} />
-                        </span>
-                      }
-                    >
-                      <ToggleSwitch
-                        checked={checked}
-                        ariaLabel={t("settings.smartListToggleAria", { label })}
-                        onChange={(next) => toggleSmartList(id, next)}
-                      />
-                    </SettingRow>
-                  );
-                })}
-                <SettingToggleRow
-                  label={t("settings.autoHideEmptySmartLists")}
-                  checked={settings.autoHideEmptySmartLists}
-                  onChange={(checked) =>
-                    updateSettings({ autoHideEmptySmartLists: checked })
-                  }
-                />
-              </SettingGroup>
-
-              <SettingGroup title={t("settings.group.myDayRules")}>
-                <SettingToggleRow
-                  label={t("settings.showDueTodayInMyDay")}
-                  checked={settings.showDueTodayInMyDay}
-                  onChange={(checked) =>
-                    updateSettings({ showDueTodayInMyDay: checked })
-                  }
-                />
-                <SettingToggleRow
-                  label={t("settings.showOverdueInMyDay")}
-                  checked={settings.showOverdueInMyDay}
-                  onChange={(checked) =>
-                    updateSettings({ showOverdueInMyDay: checked })
-                  }
-                />
-                <SettingRow
-                  label={t("settings.myDayRollover")}
-                  htmlFor="myday-rollover-select"
-                >
-                  <GlassSelect
-                    id="myday-rollover-select"
-                    value={settings.myDayRollover}
-                    ariaLabel={t("settings.myDayRollover")}
-                    options={[
-                      { value: "off", label: t("settings.myDayRolloverOff") },
-                      { value: "prompt", label: t("settings.myDayRolloverPrompt") },
-                      { value: "auto", label: t("settings.myDayRolloverAuto") },
-                    ]}
-                    onChange={(v) =>
-                      updateSettings({
-                        myDayRollover: v as MyDayRolloverMode,
-                      })
-                    }
-                  />
-                </SettingRow>
               </SettingGroup>
             </>
           ) : null}

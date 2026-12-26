@@ -467,23 +467,6 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [sidebarOpen, narrow]);
 
-  // 跨天或窗口恢复可见时检查「我的一天」未完成顺延（不依赖 db，避免写回循环）
-  useEffect(() => {
-    if (!ready) return;
-    const checkRollover = () => {
-      useStore.getState().checkMyDayRollover();
-    };
-    const onVis = () => {
-      if (document.visibilityState === "visible") checkRollover();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    const rolloverTimer = setInterval(checkRollover, 60 * 1000);
-    return () => {
-      document.removeEventListener("visibilitychange", onVis);
-      clearInterval(rolloverTimer);
-    };
-  }, [ready]);
-
   // PC 桌面悬浮小组件：主窗口作为唯一写者，统一协调打开/关闭/状态广播/动作执行
   useEffect(() => {
     if (!ready) return;
@@ -555,7 +538,6 @@ export default function App() {
                 st.addTask({
                   listId: action.listId,
                   title: action.title,
-                  myDay: action.myDay,
                   importance:
                     action.important || (action.priority ?? 0) > 0
                       ? "high"
@@ -779,8 +761,6 @@ export default function App() {
     ready,
     db.tasks,
     db.settings.appBadgeMode,
-    db.settings.showDueTodayInMyDay,
-    db.settings.showOverdueInMyDay,
   ]);
 
   // 定时自动同步

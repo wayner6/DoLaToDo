@@ -38,7 +38,7 @@ body:
     attributes:
       label: 复现步骤
       placeholder: |
-        1. 打开「计划内」视图
+        1. 打开「日历」
         2. 右键点击某条任务...
     validations:
       required: false

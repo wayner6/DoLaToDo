@@ -2,7 +2,7 @@
 
 **English** · [简体中文](ai-setup.zh-CN.md) · [MCP Setup & Full Reference →](mcp-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
 
-Want your AI assistant (**Claude Code**, **Cursor**, **Claude Desktop**, **Cherry Studio**, or a cloud agent) to read your tasks, break down subtasks, set reminders, or organize *My Day* for you?
+Want your AI assistant (**Claude Code**, **Cursor**, **Claude Desktop**, **Cherry Studio**, or a cloud agent) to read your tasks, break down subtasks, set reminders, or reschedule things for you?
 
 You don't need to clone any source code or manually edit JSON databases. Follow the **3 steps** below — it takes about 3 minutes.
 
@@ -88,7 +88,7 @@ If you want to run commands from a terminal or a cloud agent (like OpenClaw / He
 npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
-Then paste the environment variables copied from the **CLI / Environment Variables** tab, fill in your App Password, and run `todo tasks --myday`.
+Then paste the environment variables copied from the **CLI / Environment Variables** tab, fill in your App Password, and run `todo tasks --today`.
 
 > Need HTTP MCP mode, custom timezones, all 15 MCP tool parameters, or error-code troubleshooting? See the [**MCP Setup & Full Reference**](mcp-setup.md).
 
@@ -100,11 +100,11 @@ Once connected, just talk to your AI normally:
 
 | What You Can Ask | What the AI Will Do |
 | --- | --- |
-| *"What's on my My Day list today? Anything overdue?"* | Reads your live tasks via `todo_list_tasks` and summarizes them |
-| *"Add 'Prepare Q4 review slides' due tomorrow at 3 PM, mark as important, and put it in My Day."* | Creates the task with due date, time, star, and My Day flag |
+| *"What's due today? Anything overdue?"* | Reads your live tasks via `todo_list_tasks` and summarizes them |
+| *"Add 'Prepare Q4 review slides' due tomorrow at 3 PM and mark it as important."* | Creates the task with due date, time and star |
 | *"Break my 'Move apartment' task into 3 steps: call landlord, pack books, book movers."* | Adds subtasks under the existing task |
 | *"Remind me to submit the expense report in 2 hours."* | Sets a local reminder notification (synced to PC & phone) |
-| *"Move all overdue tasks into My Day."* | Updates each overdue task one by one |
+| *"Move all overdue tasks to today."* | Updates each overdue task one by one |
 
 ### Built-In Safety & Sync Timing
 

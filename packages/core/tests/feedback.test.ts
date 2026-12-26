@@ -5,7 +5,6 @@ import {
   createTask,
   createTodoStore,
   normalizeDb,
-  todayISO,
   type DB,
   type FeedbackEvent,
   type PlatformAdapter,
@@ -98,7 +97,7 @@ describe("completion sound and tiered feedback adapter contract", () => {
     ]);
   });
 
-  it("emits step, star, and My Day feedback events with sound gating", async () => {
+  it("emits step and star feedback events with sound gating", async () => {
     const db = createDB("dev_steps");
     const todo = createTask(db.deviceId, {
       listId: DEFAULT_LIST_ID,
@@ -132,19 +131,11 @@ describe("completion sound and tiered feedback adapter contract", () => {
     store.getState().toggleImportance(todo.id);
     store.getState().toggleImportance(todo.id);
 
-    // 加入 / 重复加入（幂等不重发）/ 移出「我的一天」
-    const today = todayISO();
-    store.getState().setMyDay(todo.id, today);
-    store.getState().setMyDay(todo.id, today);
-    store.getState().setMyDay(todo.id, null);
-
     expect(feedbackEvents.map((e) => e.event)).toEqual([
       "step-complete",
       "step-uncomplete",
       "task-star",
       "task-unstar",
-      "task-myday-add",
-      "task-myday-remove",
     ]);
   });
 

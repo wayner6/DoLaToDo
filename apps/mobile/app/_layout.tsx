@@ -159,7 +159,6 @@ export default function RootLayout() {
       if (state !== "active") return;
       applyMobileSystemLocale();
       const st = useMobileStore.getState();
-      st.checkMyDayRollover();
       void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
       if (Date.now() - (st.db.settings.lastSyncAt ?? 0) > 60 * 1000) {
         void st.autoSync();

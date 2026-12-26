@@ -17,13 +17,11 @@ import {
   hasTaskTimeblock,
   isTaskActiveOnDate,
   isTaskAllDay,
-  isTaskInMyDay,
   isTaskOverdueOnDate,
   isRecurringOverdueOnDate,
   nextOccurrenceForTask,
   normalizeDb,
   normalizeTaskSchedule,
-  plannedBucketKey,
   primaryReminderAt,
   resizeTaskTimeblock,
   resolveTaskReminderTimestamps,
@@ -328,17 +326,13 @@ describe("recurrence & completion basis", () => {
   });
 });
 
-describe("cross-day My Day inclusion, progress, Planned buckets & Calendar layout", () => {
+describe("due dates, progress & Calendar layout", () => {
   it("shows a task only on its due date and marks it overdue afterwards", () => {
     const deadline = makeTask({ dueDate: "2026-09-08" });
     expect(isTaskActiveOnDate(deadline, "2026-09-07")).toBe(false);
     expect(isTaskActiveOnDate(deadline, "2026-09-08")).toBe(true);
-    expect(isTaskInMyDay(deadline, "2026-09-08", { includeDueToday: true })).toBe(true);
     expect(isTaskOverdueOnDate(deadline, "2026-09-08", "23:59")).toBe(false);
     expect(isTaskOverdueOnDate(deadline, "2026-09-09", "00:01")).toBe(true);
-    expect(plannedBucketKey(deadline, "2026-09-08", "2026-09-09", "2026-09-14")).toBe("today");
-    expect(plannedBucketKey(deadline, "2026-09-07", "2026-09-08", "2026-09-13")).toBe("tomorrow");
-    expect(plannedBucketKey(deadline, "2026-09-09", "2026-09-10", "2026-09-15")).toBe("overdue");
   });
 
   it("formats schedule labels with and without a time", () => {

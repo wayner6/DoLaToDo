@@ -15,22 +15,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LiquidGlassSurface } from "../src/components/LiquidGlassSurface";
 import {
   AlertTriangle,
-  Calendar,
   CalendarDays,
   CheckCircle2,
   Cloud,
   Edit3,
   FolderMinus,
   FolderPlus,
-  Home,
-  Infinity as InfinityIcon,
   Plus,
   RefreshCw,
   Search,
   Settings,
   Star,
   Sun,
-  Sunrise,
   Tag,
   Trash2,
   X,
@@ -39,19 +35,13 @@ import {
   DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
-  displayListName,
-  isSmartViewVisible,
-  listAccentColor,
   listCounts,
   listSections,
   moveGroupId,
   profileDisplay,
   smartCounts,
   type ListSection,
-  type MessageKey,
-  type SmartViewId,
   type TaskGroup,
-  type ToggleableSmartViewId,
   syncStatusView,
 } from "@dolatodo/core";
 import { ActionSheet } from "../src/components/ActionSheet";
@@ -64,46 +54,10 @@ import { useAvatar } from "../src/hooks/useAvatar";
 import { APP_LOGO } from "../src/theme/backgrounds";
 import { usePalette } from "../src/theme/colors";
 
-const SMART_ITEMS: {
-  id: SmartViewId;
-  labelKey: MessageKey;
-  color: string;
-  toggleable?: ToggleableSmartViewId;
-}[] = [
-  { id: "myday", labelKey: "view.myday", color: "#d9534f" },
-  { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf", toggleable: "tomorrow" },
-  { id: "important", labelKey: "view.important", color: "#c239b3", toggleable: "important" },
-  { id: "planned", labelKey: "view.planned", color: "#0f766e", toggleable: "planned" },
-  { id: "calendar", labelKey: "view.calendar", color: "#2564cf", toggleable: "calendar" },
-  { id: "all", labelKey: "view.all", color: "#4f46e5", toggleable: "all" },
-  { id: "completed", labelKey: "view.completed", color: "#64748b", toggleable: "completed" },
-];
-
-function SmartIcon({ id, color }: { id: SmartViewId; color: string }) {
-  switch (id) {
-    case "myday":
-      return <Sun size={21} color={color} />;
-    case "tomorrow":
-      return <Sunrise size={21} color={color} />;
-    case "important":
-      return <Star size={21} color={color} />;
-    case "planned":
-      return <Calendar size={21} color={color} />;
-    case "calendar":
-      return <CalendarDays size={21} color={color} />;
-    case "all":
-      return <InfinityIcon size={21} color={color} />;
-    case "completed":
-      return <CheckCircle2 size={21} color={color} />;
-    case "trash":
-      return <Trash2 size={21} color={color} />;
-  }
-}
-
 export default function ListsHomeScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const sync = useMobileStore((s) => s.sync);
   const syncPending = useMobileStore((s) => s.syncPending);
@@ -140,10 +94,6 @@ export default function ListsHomeScreen() {
     return new Map<string, number>(Object.entries(counts));
   }, [db]);
 
-  const defaultList = useMemo(
-    () => activeLists(db).find((l) => l.id === DEFAULT_LIST_ID),
-    [db],
-  );
   const customLists = useMemo(
     () => activeLists(db).filter((l) => l.id !== DEFAULT_LIST_ID),
     [db],

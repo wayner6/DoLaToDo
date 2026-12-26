@@ -25,7 +25,6 @@ function makeTask(overrides: Partial<Task> & { id: string }): Task {
     createdAt: 1,
     updatedAt: 1,
     importance: "normal",
-    myDay: null,
     steps: [],
     order: 0,
     ...overrides,
@@ -173,14 +172,11 @@ describe("read commands", () => {
     expect(server.puts).toBe(0);
   });
 
-  it("filters by my day, today, completed, list and search", async () => {
+  it("filters by today, completed, list and search", async () => {
     const server = serverWithTasks();
 
     const today = parseJson(await run(["tasks", "--today", "--json"], server));
     expect((today.data as Task[]).map((task) => task.id)).toEqual(["task_today"]);
-
-    const myDay = parseJson(await run(["tasks", "--myday", "--json"], server));
-    expect((myDay.data as Task[]).map((task) => task.id)).toEqual(["task_today"]);
 
     const completed = parseJson(await run(["tasks", "--completed", "--json"], server));
     expect((completed.data as Task[]).map((task) => task.id)).toEqual(["task_done"]);
@@ -248,7 +244,6 @@ describe("write commands", () => {
         "15:00",
         "--importance",
         "high",
-        "--myday",
         "--notes",
         "include metrics",
         "--step",
@@ -271,7 +266,6 @@ describe("write commands", () => {
         dueDate: addDaysISO(todayISO(), 1),
         dueTime: "15:00",
         importance: "high",
-        myDay: todayISO(),
         notes: "include metrics",
       }),
     );
@@ -385,18 +379,6 @@ describe("write commands", () => {
     expect(uncompleted.data).toEqual(
       expect.objectContaining({ id: "task_today", completed: false }),
     );
-  });
-
-  it("sets and removes My Day", async () => {
-    const server = serverWithTasks();
-
-    const set = parseJson(await run(["myday", "task_work", "--json"], server));
-    expect((set.data as Task).myDay).toBe(todayISO());
-
-    const removed = parseJson(
-      await run(["myday", "task_work", "--remove", "--json"], server),
-    );
-    expect((removed.data as Task).myDay).toBeNull();
   });
 
   it("adds, toggles and deletes a step on one task", async () => {
@@ -608,7 +590,6 @@ describe("safety", () => {
       ["update", "task_x", "--title", "Y"],
       ["complete", "task_x"],
       ["uncomplete", "task_x"],
-      ["myday", "task_x"],
       ["step", "add", "task_x", "Step"],
       ["step", "toggle", "task_x", "step_x"],
       ["step", "delete", "task_x", "step_x"],
@@ -890,7 +871,6 @@ describe("help and output shape", () => {
       ["add", "Envelope task", "--json"],
       ["update", "task_today", "--title", "Renamed", "--json"],
       ["complete", "task_today", "--json"],
-      ["myday", "task_today", "--json"],
     ];
 
     for (const args of cases) {

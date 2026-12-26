@@ -1,7 +1,7 @@
 import { dueDateLabel, isOverdue, todayISO } from "../domain/dates";
 import { resolveLocale, type Locale } from "../i18n";
 import { activeLists, activeTasks, displayListName, type DB } from "../domain/model";
-import { myDayTheme, themeAccent } from "../theme/themes";
+import { smartTheme, themeAccent } from "../theme/themes";
 import { sortTasks } from "../domain/views";
 import {
   buildCompletionStats,
@@ -26,14 +26,14 @@ export interface WidgetListOption {
   name: string;
 }
 
-/** 供 Android / iOS「我的一天」桌面小组件直接渲染的轻量快照 */
-export interface MyDayWidgetSnapshot {
+/** 供 Android / iOS桌面小组件直接渲染的轻量快照 */
+export interface TodoWidgetSnapshot {
   version: 1;
   dateISO: string;
   updatedAt: number;
   accentColor: string;
   locale: Locale;
-  myDayCount: number;
+  openCount: number;
   overdueCount: number;
   items: WidgetTaskItem[];
   /** 供组件配置页选择目标清单 */
@@ -42,10 +42,10 @@ export interface MyDayWidgetSnapshot {
   stats: WidgetCompletionStats;
 }
 
-export function buildMyDayWidgetSnapshot(
+export function buildTodoWidgetSnapshot(
   db: DB,
   options?: { today?: string; maxItems?: number; now?: number; locale?: Locale },
-): MyDayWidgetSnapshot {
+): TodoWidgetSnapshot {
   const today = options?.today ?? todayISO();
   const maxItems = options?.maxItems ?? 8;
   const locale = options?.locale ?? resolveLocale(db.settings.language);
@@ -56,7 +56,7 @@ export function buildMyDayWidgetSnapshot(
     .sort((a, b) => a.order - b.order);
 
   const sort = db.settings.sortBy?.["smart:all"] ?? "manual";
-  const sortedMyDay = sortTasks(active, sort);
+  const sorted = sortTasks(active, sort);
 
   const isTaskOverdue = (dueDate?: string, dueTime?: string): boolean => {
     if (!dueDate) return false;
@@ -68,7 +68,7 @@ export function buildMyDayWidgetSnapshot(
     isTaskOverdue(t.dueDate, t.dueTime),
   ).length;
 
-  const accent = themeAccent(myDayTheme(db))?.base ?? "#2564cf";
+  const accent = themeAccent(smartTheme(db, "all"))?.base ?? "#2564cf";
   const now = options?.now ?? Date.now();
 
   return {
@@ -77,13 +77,13 @@ export function buildMyDayWidgetSnapshot(
     updatedAt: now,
     accentColor: accent,
     locale,
-    myDayCount: sortedMyDay.length,
+    openCount: sorted.length,
     overdueCount,
     lists: activeLists(db).map((list) => ({
       id: list.id,
       name: displayListName(list, locale),
     })),
-    items: sortedMyDay.slice(0, maxItems).map((t) => {
+    items: sorted.slice(0, maxItems).map((t) => {
       const steps = t.steps.filter((s) => !s.deletedAt);
       const label = dueDateLabel(t.dueDate, locale);
       const overdue = isTaskOverdue(t.dueDate, t.dueTime);

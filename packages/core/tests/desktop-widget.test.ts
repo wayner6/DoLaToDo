@@ -207,24 +207,6 @@ describe("Desktop widget list sections", () => {
       widgetTaskSections(db, { type: "smart", id: "completed" }, db.tasks),
     ).toEqual([]);
   });
-
-  it("buckets My Day tasks without due dates under today", () => {
-    const myDayDb = normalizeDb({
-      deviceId: "dev_myday_sections",
-      tasks: [
-        makeTask({ id: "manual", myDay: today, order: 0 }),
-        makeTask({ id: "dated", dueDate: addDaysISO(today, 2), order: 1 }),
-      ],
-    });
-    const sections = widgetTaskSections(
-      myDayDb,
-      { type: "smart", id: "myday" },
-      myDayDb.tasks,
-      "zh-CN",
-    );
-    expect(sections.map((section) => section.key)).toEqual(["today", "later"]);
-    expect(sections[0].tasks.map((task) => task.id)).toEqual(["manual"]);
-  });
 });
 
 describe("Desktop widget timeline & completion stats", () => {

@@ -21,7 +21,6 @@ export interface MobilePalette {
   accent: string;
   accentSoft: string;
   danger: string;
-  swipeMyDay: string;
   swipeMove: string;
   swipeDelete: string;
   warnBg: string;
@@ -178,7 +177,6 @@ export function usePalette(): MobilePalette {
       accent: ac.main,
       accentSoft: ac.soft,
       danger: isDark ? "#fb7185" : "#e11d48",
-      swipeMyDay: ac.main,
       swipeMove: isDark ? "#f59e0b" : "#f59e0b",
       swipeDelete: isDark ? "#fb7185" : "#e11d48",
       warnBg: isDark ? "rgba(120, 88, 20, 0.35)" : "rgba(254, 243, 199, 0.86)",

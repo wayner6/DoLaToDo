@@ -13,7 +13,7 @@ import android.widget.RemoteViews
 import com.dolatodo.app.MainActivity
 import com.dolatodo.app.R
 
-/** 桌面「我的一天」小组件：按组件高度展示 2–6 条今日任务，点击任务行直达任务详情。 */
+/** 桌面待办小组件：按组件高度展示 2–6 条未完成任务，点击任务行直达任务详情。 */
 class TodoWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -81,8 +81,8 @@ class TodoWidgetProvider : AppWidgetProvider() {
                     R.id.widget_count,
                     context.resources.getQuantityString(
                         R.plurals.widget_task_count,
-                        snapshot.myDayCount,
-                        snapshot.myDayCount,
+                        snapshot.openCount,
+                        snapshot.openCount,
                     ),
                 )
 

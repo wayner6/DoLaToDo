@@ -29,8 +29,6 @@ import {
   MoveToListIcon,
   StarOffIcon,
   StarOutlineIcon,
-  SunIcon,
-  SunriseIcon,
   TrashIcon,
 } from "../ui/icons";
 
@@ -49,7 +47,6 @@ export function TaskContextMenu({
 }) {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
-  const setMyDay = useStore((s) => s.setMyDay);
   const toggleImportance = useStore((s) => s.toggleImportance);
   const toggleComplete = useStore((s) => s.toggleComplete);
   const updateTask = useStore((s) => s.updateTask);
@@ -130,15 +127,13 @@ export function TaskContextMenu({
   }, [onClose, task.id, task.title]);
 
   const menuWidth = 264;
-  const estHeight = task.dueDate ? 468 : 430;
+  const estHeight = task.dueDate ? 396 : 358;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - estHeight - 8));
   const flipLeft = left + menuWidth + 216 > window.innerWidth;
 
   const today = todayISO();
   const tomorrow = addDaysISO(today, 1);
-  const inMyDay = task.myDay === today;
-  const inTomorrow = task.myDay === tomorrow;
   const isImportant = task.importance === "high";
 
   return createPortal(
@@ -153,29 +148,6 @@ export function TaskContextMenu({
         e.stopPropagation();
       }}
     >
-      <button
-        role="menuitem"
-        onClick={() => {
-          setMyDay(task.id, inMyDay ? null : today);
-          onClose();
-        }}
-      >
-        <SunIcon size={18} strokeWidth={1.4} />
-        <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
-      </button>
-      <button
-        role="menuitem"
-        onClick={() => {
-          setMyDay(task.id, inTomorrow ? null : tomorrow);
-          onClose();
-        }}
-      >
-        <SunriseIcon size={18} strokeWidth={1.4} />
-        <span>
-          {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
-        </span>
-      </button>
-
       <button
         role="menuitem"
         onClick={() => {

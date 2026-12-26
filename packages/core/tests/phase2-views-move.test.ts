@@ -30,7 +30,7 @@ describe("2.5 sidebar counts match what the pages show", () => {
       createTask("dev", { listId: DEFAULT_LIST_ID, title: "done", completed: true }),
     );
     const counts = smartCounts(db);
-    for (const id of ["all", "important", "planned", "completed"] as const) {
+    for (const id of ["all", "important", "completed"] as const) {
       expect(counts[id], id).toBe(tasksForView(db, { type: "smart", id }).length);
     }
     expect(listCounts(db)[DEFAULT_LIST_ID]).toBe(1);
@@ -70,7 +70,7 @@ describe("2.6 batchMoveToList", () => {
   });
 });
 
-describe("2.10 removed My Day view", () => {
+describe("2.10 startup page", () => {
   const all = { type: "smart", id: "all" };
 
   it("starts on the to-do page", () => {
@@ -92,7 +92,7 @@ describe("2.10 removed My Day view", () => {
     expect(resolve("last", "list:live")).toEqual({ type: "list", id: "live" });
     expect(resolve("last", "smart:completed")).toEqual({ type: "smart", id: "completed" });
     expect(resolve("calendar")).toEqual({ type: "smart", id: "calendar" });
-    expect(resolve("myday")).toEqual(all);
+    expect(resolve("myday" as never)).toEqual(all);
     expect(resolve(undefined)).toEqual(all);
   });
 });

@@ -36,7 +36,6 @@ export type WidgetActionPayload =
       type: "addTask";
       listId: string;
       title: string;
-      myDay?: boolean | string;
       important?: boolean;
       priority?: TaskPriority;
       dueDate?: string;

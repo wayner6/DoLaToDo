@@ -260,13 +260,6 @@ export function DesktopWidget() {
   const lists = useMemo(() => (db ? activeLists(db) : []), [db]);
   const effectiveViewKey = useMemo(() => {
     if (!db) return "smart:all";
-    if (
-      prefs.viewKey === "smart:myday" ||
-      prefs.viewKey === "smart:tomorrow" ||
-      prefs.viewKey === "smart:planned"
-    ) {
-      return "smart:all";
-    }
     if (prefs.viewKey.startsWith("list:")) {
       const id = prefs.viewKey.slice(5);
       if (!lists.some((l) => l.id === id)) return "smart:all";
@@ -516,22 +509,6 @@ export function DesktopWidget() {
       : mode === "timeline"
         ? timelineBuckets.timed.length + timelineBuckets.allDay.length
         : listTasks.length;
-
-  const modeLabel = (value: DesktopWidgetDisplayMode) => {
-    switch (value) {
-      case "calendar":
-        return t("widget.modeCalendarShort", undefined, locale);
-      case "timeline":
-        return t("widget.modeTimelineShort", undefined, locale);
-      case "stats":
-        return t("widget.modeStatsShort", undefined, locale);
-      case "quickadd":
-        return t("widget.modeQuickAddShort", undefined, locale);
-      case "list":
-      default:
-        return t("widget.modeListShort", undefined, locale);
-    }
-  };
 
   const sizeLabel = (value: DesktopWidgetSizePreset) => {
     switch (value) {

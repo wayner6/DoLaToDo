@@ -54,23 +54,20 @@ import {
   formatShortMonthDayWeekday,
   formatTaskScheduleLabel,
   hhmmToMinutes,
-  isTaskInMyDay,
-  isTaskInTomorrow,
   isTaskOverdueOnDate,
   minutesToHHmm,
   sanitizeTaskTimeblock,
   formatFileSize,
   listById,
-  myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
   primaryReminderAt,
   taskById,
   taskToScheduleFields,
   taskPriority,
   todayISO,
+  tomorrowISO,
   type TaskPriority,
   type Task,
-  tomorrowISO,
   type Attachment,
 } from "@dolatodo/core";
 import {
@@ -99,10 +96,8 @@ export default function TaskDetailScreen() {
   const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
-  const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setTaskPriority = useMobileStore((s) => s.setTaskPriority);
   const updateTask = useMobileStore((s) => s.updateTask);
-  const setMyDay = useMobileStore((s) => s.setMyDay);
   const setTaskTimeblock = useMobileStore((s) => s.setTaskTimeblock);
   const deleteTask = useMobileStore((s) => s.deleteTask);
   const addTask = useMobileStore((s) => s.addTask);
@@ -180,19 +175,6 @@ export default function TaskDetailScreen() {
   }
 
   const today = todayISO();
-  const tomorrow = tomorrowISO(today);
-  const manuallyInMyDay = task.myDay === today;
-  const inMyDay = isTaskInMyDay(
-    task,
-    today,
-    myDayOptionsFromSettings(db.settings),
-  );
-  const manuallyInTomorrow = task.myDay === tomorrow;
-  const inTomorrow = isTaskInTomorrow(
-    task,
-    tomorrow,
-    db.settings.showDueTodayInMyDay ?? true,
-  );
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
   const scheduleColor = overdue
@@ -1096,7 +1078,7 @@ export default function TaskDetailScreen() {
               <View style={styles.tbChipRow}>
                 {[
                   { label: t("date.today"), iso: today },
-                  { label: t("date.tomorrow"), iso: tomorrow },
+                  { label: t("date.tomorrow"), iso: tomorrowISO(today) },
                   { label: "+2d", iso: addDaysISO(today, 2) },
                 ].map((opt) => {
                   const active = (tbDate || today) === opt.iso;
@@ -1539,12 +1521,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  eventIcon: {
-    width: 26,
-    height: 26,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   titleInput: {
     flex: 1,
     fontSize: 20,
@@ -1553,26 +1529,6 @@ const styles = StyleSheet.create({
   },
   titleDone: {
     textDecorationLine: "line-through",
-  },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 11,
-    paddingLeft: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  stepCheck: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepTitle: {
-    flex: 1,
-    fontSize: 15,
   },
   stepInput: {
     flex: 1,
@@ -1727,10 +1683,6 @@ const styles = StyleSheet.create({
   notesPreviewBox: {
     paddingVertical: 16,
     gap: 10,
-  },
-  notesPreviewText: {
-    fontSize: 15.5,
-    lineHeight: 24,
   },
   notesOpenRow: {
     alignItems: "flex-end",

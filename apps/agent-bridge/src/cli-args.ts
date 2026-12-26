@@ -13,7 +13,6 @@ const OPTIONS = {
   "dry-run": { type: "boolean" },
   agent: { type: "string" },
   help: { type: "boolean", short: "h" },
-  myday: { type: "boolean" },
   today: { type: "boolean" },
   overdue: { type: "boolean" },
   completed: { type: "boolean" },
@@ -29,8 +28,6 @@ const OPTIONS = {
   notes: { type: "string" },
   step: { type: "string", multiple: true },
   title: { type: "string" },
-  date: { type: "string" },
-  remove: { type: "boolean" },
   yes: { type: "boolean" },
   remind: { type: "string" },
   "remind-in": { type: "string" },
@@ -43,7 +40,6 @@ export interface CliFlags {
   dryRun: boolean;
   help: boolean;
   agent: string | undefined;
-  myday: boolean;
   today: boolean;
   overdue: boolean;
   completed: boolean;
@@ -59,8 +55,6 @@ export interface CliFlags {
   notes: string | undefined;
   steps: string[];
   title: string | undefined;
-  date: string | undefined;
-  remove: boolean;
   yes: boolean;
   remind: string | undefined;
   remindIn: string | undefined;
@@ -81,7 +75,6 @@ interface ParsedValues {
   "dry-run"?: boolean;
   agent?: string;
   help?: boolean;
-  myday?: boolean;
   today?: boolean;
   overdue?: boolean;
   completed?: boolean;
@@ -97,8 +90,6 @@ interface ParsedValues {
   notes?: string;
   step?: string[];
   title?: string;
-  date?: string;
-  remove?: boolean;
   yes?: boolean;
   remind?: string;
   "remind-in"?: string;
@@ -135,7 +126,6 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       dryRun: values["dry-run"] === true,
       help: values.help === true,
       agent: values.agent,
-      myday: values.myday === true,
       today: values.today === true,
       overdue: values.overdue === true,
       completed: values.completed === true,
@@ -151,8 +141,6 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       notes: values.notes,
       steps: Array.isArray(values.step) ? values.step : [],
       title: values.title,
-      date: values.date,
-      remove: values.remove === true,
       yes: values.yes === true,
       remind: values.remind,
       remindIn: values["remind-in"],

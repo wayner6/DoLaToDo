@@ -20,7 +20,6 @@ import {
   stepProgress,
   taskPriority,
   todayISO,
-  tomorrowISO,
 } from "@dolatodo/core";
 import { StarRating } from "../ui/StarRating";
 import { useI18n } from "../../hooks/useI18n";
@@ -36,8 +35,6 @@ import {
   RepeatIcon,
   StarFilledIcon,
   StarOutlineIcon,
-  SunIcon,
-  SunriseIcon,
 } from "../ui/icons";
 
 export interface TaskRowProps {
@@ -45,7 +42,6 @@ export interface TaskRowProps {
   selected: boolean;
   listName?: string;
   rowAccent?: string;
-  hideMyDay?: boolean;
   onSelect: () => void;
   onToggle: () => void;
   onToggleStar: () => void;
@@ -102,7 +98,6 @@ const TaskRowView = memo(function TaskRowView({
   selected,
   listName,
   rowAccent,
-  hideMyDay,
   onSelect,
   onToggle,
   onToggleStar,
@@ -121,7 +116,6 @@ const TaskRowView = memo(function TaskRowView({
   today,
 }: TaskRowProps & { today: string }) {
   const { locale, t } = useI18n();
-  const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const dueToday =
@@ -136,27 +130,6 @@ const TaskRowView = memo(function TaskRowView({
   const hasNotes = Boolean(task.notes?.trim());
 
   const meta: { key: string; node: ReactNode }[] = [];
-  if (!hideMyDay && task.myDay === today) {
-    meta.push({
-      key: "myday",
-      node: (
-        <span className="meta" title={t("view.myday")}>
-          <SunIcon strokeWidth={1.6} />
-          {t("view.myday")}
-        </span>
-      ),
-    });
-  } else if (!hideMyDay && task.myDay === tomorrow) {
-    meta.push({
-      key: "tomorrow",
-      node: (
-        <span className="meta" title={t("view.tomorrow")}>
-          <SunriseIcon strokeWidth={1.6} />
-          {t("view.tomorrow")}
-        </span>
-      ),
-    });
-  }
   if (listName) {
     meta.push({
       key: "list",

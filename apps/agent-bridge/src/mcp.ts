@@ -19,7 +19,6 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
-import type { SyncTransport } from "@dolatodo/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";

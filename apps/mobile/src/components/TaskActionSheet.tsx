@@ -4,8 +4,6 @@ import {
   Copy,
   FolderInput,
   Star,
-  Sun,
-  Sunrise,
   Trash2,
   X,
 } from "lucide-react-native";
@@ -18,8 +16,6 @@ interface TaskActionSheetProps {
   task: Task | null;
   listName?: string;
   onClose: () => void;
-  onToggleMyDay: (task: Task) => void;
-  onToggleTomorrow?: (task: Task) => void;
   onToggleStar: (task: Task) => void;
   onToggleComplete: (task: Task) => void;
   onSetDueDate: (task: Task, dueDate: string) => void;
@@ -35,8 +31,6 @@ export function TaskActionSheet({
   task,
   listName,
   onClose,
-  onToggleMyDay,
-  onToggleTomorrow,
   onToggleStar,
   onToggleComplete,
   onSetDueDate,
@@ -53,48 +47,6 @@ export function TaskActionSheet({
 
   const items: ActionSheetItem[] = task
     ? [
-        {
-          key: "myday",
-          label:
-            task.myDay === today
-              ? t("task.removeFromMyDay")
-              : t("task.addToMyDay"),
-          icon: (
-            <Sun
-              size={19}
-              color={
-                task.myDay === today
-                  ? palette.accent
-                  : palette.textSecondary
-              }
-            />
-          ),
-          accent: task.myDay === today,
-          onPress: () => onToggleMyDay(task),
-        },
-        ...(onToggleTomorrow
-          ? [
-              {
-                key: "tomorrow",
-                label:
-                  task.myDay === tomorrow
-                    ? t("task.removeFromTomorrow")
-                    : t("task.addToTomorrow"),
-                icon: (
-                  <Sunrise
-                    size={19}
-                    color={
-                      task.myDay === tomorrow
-                        ? palette.accent
-                        : palette.textSecondary
-                    }
-                  />
-                ),
-                accent: task.myDay === tomorrow,
-                onPress: () => onToggleTomorrow(task),
-              },
-            ]
-          : []),
         {
           key: "complete",
           label: task.completed ? t("task.uncomplete") : t("task.complete"),
@@ -125,7 +77,7 @@ export function TaskActionSheet({
         },
         {
           key: "due-pick",
-          label: t("date.pickDate"),
+          label: t("schedule.title"),
           icon: <Calendar size={19} color={palette.textSecondary} />,
           onPress: () => onPickDueDate(task),
         },

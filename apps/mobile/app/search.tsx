@@ -19,7 +19,6 @@ import {
   displayListName,
   searchTasks,
   todayISO,
-  tomorrowISO,
   type Task,
   clearTaskSchedule,
   taskToScheduleFields,
@@ -40,7 +39,6 @@ export default function SearchScreen() {
   const db = useMobileStore((s) => s.db);
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
-  const setMyDay = useMobileStore((s) => s.setMyDay);
   const updateTask = useMobileStore((s) => s.updateTask);
   const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
@@ -51,9 +49,6 @@ export default function SearchScreen() {
   const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
 
   const today = todayISO();
-  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
-  const includeOverdue = db.settings.showOverdueInMyDay ?? false;
-
   const handleDelete = useCallback(
     (task: Task) => {
       if (!useMobileStore.getState().db.settings.confirmBeforeDelete) {
@@ -86,22 +81,6 @@ export default function SearchScreen() {
     [t],
   );
 
-  const handleToggleMyDay = useCallback(
-    (task: Task) => {
-      const curToday = todayISO();
-      setMyDay(task.id, task.myDay === curToday ? null : curToday);
-    },
-    [setMyDay],
-  );
-
-  const handleToggleTomorrow = useCallback(
-    (task: Task) => {
-      const curTomorrow = tomorrowISO(todayISO());
-      setMyDay(task.id, task.myDay === curTomorrow ? null : curTomorrow);
-    },
-    [setMyDay],
-  );
-
   const listNames = useMemo(
     () =>
       new Map(
@@ -122,14 +101,10 @@ export default function SearchScreen() {
         today={today}
         listName={listNames.get(task.listId)}
         showListName
-        showMyDay
-        includeDueToday={includeDueToday}
-        includeOverdue={includeOverdue}
         onPress={handlePressTask}
         onLongPress={setMenuTask}
         onToggleComplete={toggleComplete}
         onToggleStar={toggleImportance}
-        onToggleMyDay={handleToggleMyDay}
         onMoveToList={setMoveTarget}
         onDelete={handleDelete}
       />
@@ -138,12 +113,9 @@ export default function SearchScreen() {
       palette.accent,
       today,
       listNames,
-      includeDueToday,
-      includeOverdue,
       handlePressTask,
       toggleComplete,
       toggleImportance,
-      handleToggleMyDay,
       handleDelete,
     ],
   );
@@ -210,8 +182,6 @@ export default function SearchScreen() {
         task={menuTask}
         listName={menuTask ? listNames.get(menuTask.listId) : undefined}
         onClose={() => setMenuTask(null)}
-        onToggleMyDay={handleToggleMyDay}
-        onToggleTomorrow={handleToggleTomorrow}
         onToggleStar={(t) => toggleImportance(t.id)}
         onToggleComplete={(t) => toggleComplete(t.id)}
         onSetDueDate={(target, dueDate) =>

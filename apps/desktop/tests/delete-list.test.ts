@@ -36,7 +36,6 @@ describe("deleteList", () => {
         order: 1,
         completed: true,
         completedAt: 7,
-        myDay: "2026-11-26",
       }),
     ];
     useStore.setState({
@@ -61,7 +60,6 @@ describe("deleteList", () => {
     const movedCompleted = moved.find((t) => t.title === "待移动二")!;
     expect(movedCompleted.completed).toBe(true);
     expect(movedCompleted.completedAt).toBe(7);
-    expect(movedCompleted.myDay).toBe("2026-11-26");
 
     expect(next.lists.find((l) => l.id === "list_x")!.deletedAt).toBeDefined();
     expect(useStore.getState().view).toEqual({
@@ -87,7 +85,7 @@ describe("deleteList", () => {
     };
     useStore.setState({
       db: { ...db, lists: [...db.lists, temp], tasks: [alive, gone] },
-      view: { type: "smart", id: "myday" },
+      view: { type: "smart", id: "important" },
     });
 
     useStore.getState().deleteList("list_x");

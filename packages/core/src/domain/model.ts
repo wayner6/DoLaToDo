@@ -1,5 +1,5 @@
 import { t, type LanguageSetting, type Locale, type MessageKey } from "../i18n";
-import { convertLegacyEvent } from "./legacyEvent";
+import { convertLegacyTask } from "./legacyTask";
 
 export type ID = string;
 
@@ -7,10 +7,7 @@ export type ID = string;
 export type SortKey = "manual" | "importance" | "due" | "added" | "alpha";
 
 export const SMART_VIEWS = [
-  "myday",
-  "tomorrow",
   "important",
-  "planned",
   "calendar",
   "tags",
   "all",
@@ -20,14 +17,6 @@ export const SMART_VIEWS = [
 export type SmartViewId = (typeof SMART_VIEWS)[number];
 export type TaskPriority = 0 | 1 | 2 | 3 | 4 | 5;
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-export type ToggleableSmartViewId =
-  | "tomorrow"
-  | "important"
-  | "planned"
-  | "calendar"
-  | "all"
-  | "completed";
-
 /** 固定默认清单：不属于任何清单的新任务都进入这里 */
 export const DEFAULT_LIST_ID = "list_default";
 
@@ -103,7 +92,7 @@ export interface Task {
   id: string;
   listId: string;
   title: string;
-  /** 固定为 "todo"：v0.8.1 及以前还有“日程”，留着这个字段与旧版数据一致，见 legacyEvent.ts */
+  /** 固定为 "todo"：v0.8.1 及以前还有“日程”，留着这个字段与旧版数据一致，见 legacyTask.ts */
   kind?: "todo";
   notes?: string;
   completed: boolean;
@@ -128,7 +117,6 @@ export interface Task {
   importance: "normal" | "high";
   /** 0~5 颗星优先级（0 为无星，1~5 颗星自动同步 importance="high"） */
   priority?: TaskPriority;
-  myDay?: string | null;
   steps: Step[];
   recurrence?: RecurrenceRule;
   tags?: string[];
@@ -151,7 +139,7 @@ export interface ThemeImage {
   size: number;
 }
 
-/** 列表 / 我的一天的主题：预设背景、自定义图片、emoji、独立标识色 */
+/** 列表 / 智能视图的主题：预设背景、自定义图片、emoji、独立标识色 */
 export interface ListTheme {
   preset?: string;
   image?: ThemeImage;
@@ -306,17 +294,10 @@ export function displayListName(
 }
 
 /** 移动端应用图标角标计数模式（仅本地保存） */
-export type AppBadgeMode = "off" | "myday" | "overdue_and_today";
+export type AppBadgeMode = "off" | "all" | "overdue_and_today";
 
 export function isValidAppBadgeMode(value: unknown): value is AppBadgeMode {
-  return value === "off" || value === "myday" || value === "overdue_and_today";
-}
-
-/** 「我的一天」未完成任务次日顺延策略（仅本地保存） */
-export type MyDayRolloverMode = "off" | "prompt" | "auto";
-
-export function isValidMyDayRolloverMode(value: unknown): value is MyDayRolloverMode {
-  return value === "off" || value === "prompt" || value === "auto";
+  return value === "off" || value === "all" || value === "overdue_and_today";
 }
 
 /** PC 桌面小组件窗口层级：普通 / 置顶 / 贴靠桌面 */
@@ -422,7 +403,7 @@ export function resolveDesktopWidgetTheme(
 /** PC 桌面小组件本地配置（仅本地保存，不跨设备同步） */
 export interface DesktopWidgetSettings {
   enabled: boolean;
-  /** `smart:myday` | `smart:tomorrow` | `smart:important` | `smart:planned` | `list:<id>` */
+  /** `smart:all` | `smart:important` | `smart:calendar` | `list:<id>` */
   viewKey: string;
   /** 显示模式：list / calendar / timeline / stats / quickadd */
   displayMode: DesktopWidgetDisplayMode;
@@ -503,12 +484,9 @@ export function normalizeDesktopWidgetSettings(
         : DEFAULT_DESKTOP_WIDGET_SETTINGS.enabled,
     viewKey:
       typeof raw?.viewKey === "string" &&
-      (raw.viewKey.startsWith("smart:") || raw.viewKey.startsWith("list:"))
-        ? raw.viewKey === "smart:myday" ||
-          raw.viewKey === "smart:tomorrow" ||
-          raw.viewKey === "smart:planned"
-          ? "smart:all"
-          : raw.viewKey
+      (raw.viewKey.startsWith("list:") ||
+        SMART_VIEWS.some((id) => raw.viewKey === `smart:${id}`))
+        ? raw.viewKey
         : DEFAULT_DESKTOP_WIDGET_SETTINGS.viewKey,
     displayMode: isValidDesktopWidgetDisplayMode(raw?.displayMode)
       ? raw.displayMode
@@ -562,8 +540,6 @@ export type AccentColorPreset =
 export type FontSizePreset = "small" | "medium" | "large";
 export type CloseBehavior = "tray" | "quit";
 export type StartupViewMode =
-  | "myday"
-  | "planned"
   | "calendar"
   | "all"
   | "important"
@@ -576,7 +552,7 @@ export interface Settings {
   language: LanguageSetting;
   autoPurgeCompletedDays: number;
   reminderEnabled: boolean;
-  /** 移动端应用图标角标模式：off | myday | overdue_and_today */
+  /** 移动端应用图标角标模式：off | all | overdue_and_today */
   appBadgeMode: AppBadgeMode;
   startMinimized: boolean;
   globalShortcutEnabled: boolean;
@@ -615,18 +591,6 @@ export interface Settings {
   recurrenceCatchUp?: boolean;
   /** 一周的开始：系统默认 或 0 = 周日 … 6 = 周六 */
   weekStartsOn: WeekStartsOnSetting;
-  /** 侧栏智能列表显隐（我的一天固定显示） */
-  smartListVisibility: Record<ToggleableSmartViewId, boolean>;
-  /** 自动隐藏空的智能列表 */
-  autoHideEmptySmartLists: boolean;
-  /** 在「我的一天」中自动显示今天截止的任务 */
-  showDueTodayInMyDay: boolean;
-  /** 在「我的一天」中自动显示已逾期的未完成任务 */
-  showOverdueInMyDay: boolean;
-  /** 「我的一天」未完成任务顺延策略：off | prompt | auto */
-  myDayRollover: MyDayRolloverMode;
-  /** 顺延水位线（YYYY-MM-DD，仅本地保存）：用于跨周末/休假顺延并防止反复提示或拉出陈旧任务 */
-  myDayRolloverWatermark?: string;
   /** PC 桌面悬浮小组件配置（仅本地保存） */
   desktopWidget?: DesktopWidgetSettings;
   /** 启动时自动检查应用更新（默认 true，每 24 小时最多一次，仅本地保存） */
@@ -762,7 +726,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "system",
   autoPurgeCompletedDays: 0,
   reminderEnabled: true,
-  appBadgeMode: "myday",
+  appBadgeMode: "all",
   startMinimized: false,
   globalShortcutEnabled: true,
   webdavEncrypt: false,
@@ -776,18 +740,6 @@ export const DEFAULT_SETTINGS: Settings = {
   hapticsEnabled: true,
   confirmBeforeDelete: true,
   weekStartsOn: 1,
-  smartListVisibility: {
-    tomorrow: false,
-    important: true,
-    planned: true,
-    calendar: true,
-    all: true,
-    completed: true,
-  },
-  autoHideEmptySmartLists: false,
-  showDueTodayInMyDay: true,
-  showOverdueInMyDay: false,
-  myDayRollover: "off",
   autoCheckUpdates: true,
 };
 
@@ -864,10 +816,7 @@ export function createDB(deviceId: string): DB {
     groups: [],
     tasks: [],
     shared: {},
-    settings: {
-      ...DEFAULT_SETTINGS,
-      smartListVisibility: { ...DEFAULT_SETTINGS.smartListVisibility },
-    },
+    settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -903,7 +852,6 @@ export function createTask(
         : input.importance === "high"
           ? 3
           : 0,
-    myDay: input.myDay ?? null,
     steps: input.steps ?? [],
     recurrence: input.recurrence,
     tags: input.tags,
@@ -993,7 +941,7 @@ export function repairOrphans(db: DB): DB {
 
   let tasksChanged = false;
   const tasks = db.tasks.map((raw) => {
-    const task = convertLegacyEvent(raw);
+    const task = convertLegacyTask(raw);
     if (task !== raw) tasksChanged = true;
     if (!task.deletedAt && !activeListIds.has(task.listId)) {
       tasksChanged = true;

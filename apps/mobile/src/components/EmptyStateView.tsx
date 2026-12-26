@@ -12,10 +12,7 @@ import { usePalette } from "../theme/colors";
 
 export type EmptyIllustrationKind =
   | "calendar"
-  | "myday"
-  | "tomorrow"
   | "important"
-  | "planned"
   | "completed"
   | "all"
   | "list";
@@ -123,87 +120,6 @@ function FluentSpotIllustration({
           <Circle cx="15" cy="27" r="2" fill={colors.accent} opacity={0.55} />
           <Circle cx="73" cy="34" r="1.6" fill={colors.accent} opacity={0.4} />
         </>
-      ) : kind === "myday" ? (
-        <>
-          {/* 顶部太阳（我的一天标志语义） */}
-          <Circle cx="55" cy="28" r="11" fill="url(#warmGrad)" />
-          <Path
-            d="M55 12V14.5M55 41.5V44M39 28H41.5M68.5 28H71M43.7 16.7L45.5 18.5M64.5 37.5L66.3 39.3M66.3 16.7L64.5 18.5"
-            stroke={colors.warm}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            opacity={0.85}
-          />
-          {/* 前景待办卡片 */}
-          <Rect
-            x="18"
-            y="31"
-            width="46"
-            height="38"
-            rx="8"
-            fill={colors.paperBg}
-            stroke={colors.paperStroke}
-            strokeWidth="1.5"
-          />
-          <Circle
-            cx="28"
-            cy="44"
-            r="4"
-            stroke={colors.accent}
-            strokeWidth="2"
-          />
-          <Rect x="36" y="42" width="20" height="4" rx="2" fill={colors.line} />
-          <Circle
-            cx="28"
-            cy="56"
-            r="4"
-            stroke={colors.line}
-            strokeWidth="1.8"
-          />
-          <Rect
-            x="36"
-            y="54"
-            width="14"
-            height="4"
-            rx="2"
-            fill={colors.line}
-            opacity={0.75}
-          />
-          <Circle cx="72" cy="52" r="2" fill={colors.accent} opacity={0.5} />
-        </>
-      ) : kind === "tomorrow" ? (
-        <>
-          {/* 地平线晨曦弧 */}
-          <Path
-            d="M26 38C26 28.0589 34.0589 20 44 20C53.9411 20 62 28.0589 62 38"
-            fill={colors.warmSoft}
-          />
-          <Path
-            d="M32 38C32 31.3726 37.3726 26 44 26C50.6274 26 56 31.3726 56 38"
-            fill="url(#warmGrad)"
-          />
-          <Path
-            d="M44 13V16M27 21L29.5 23.5M61 21L58.5 23.5"
-            stroke={colors.warm}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            opacity={0.85}
-          />
-          {/* 明日规划卡 */}
-          <Rect
-            x="19"
-            y="38"
-            width="50"
-            height="31"
-            rx="8"
-            fill={colors.paperBg}
-            stroke={colors.paperStroke}
-            strokeWidth="1.5"
-          />
-          <Rect x="27" y="48" width="24" height="4" rx="2" fill={colors.accent} opacity={0.75} />
-          <Rect x="27" y="56" width="32" height="3.5" rx="1.75" fill={colors.line} />
-          <Circle cx="73" cy="31" r="2" fill={colors.accent} opacity={0.45} />
-        </>
       ) : kind === "important" ? (
         <>
           <Rect
@@ -222,30 +138,6 @@ function FluentSpotIllustration({
           />
           <Circle cx="18" cy="33" r="2" fill={colors.accent} opacity={0.5} />
           <Circle cx="71" cy="54" r="2.2" fill={colors.warm} opacity={0.7} />
-        </>
-      ) : kind === "planned" ? (
-        <>
-          <Rect
-            x="20"
-            y="22"
-            width="46"
-            height="44"
-            rx="8"
-            fill={colors.paperBg}
-            stroke={colors.paperStroke}
-            strokeWidth="1.5"
-          />
-          <Rect x="28" y="32" width="16" height="4" rx="2" fill={colors.accent} opacity={0.8} />
-          <Rect x="28" y="41" width="28" height="3.5" rx="1.75" fill={colors.line} />
-          <Rect x="28" y="49" width="20" height="3.5" rx="1.75" fill={colors.line} opacity={0.75} />
-          <Circle cx="61" cy="58" r="10" fill="url(#accentGrad)" />
-          <Path
-            d="M61 53.5V58L64.2 60"
-            stroke={colors.onAccent}
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
         </>
       ) : kind === "completed" ? (
         <>

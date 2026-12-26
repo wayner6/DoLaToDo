@@ -16,9 +16,9 @@ Pure logic only; no platform APIs. Every behavior change needs a Vitest case in 
   - notification identifier is deterministic: `task:<taskId>`
 - `computeAppBadgeCount(db)` modes
   - `off` → `0`
-  - `myday` → incomplete tasks in My Day, honoring `settings.showDueTodayInMyDay`
+  - `all` → all incomplete tasks
   - `overdue_and_today` → incomplete tasks with `dueDate <= today`
-- `settings.appBadgeMode` is device-local. `normalizeDb` must fall back to `"myday"` for invalid values.
+- `settings.appBadgeMode` is device-local. `normalizeDb` must fall back to `"all"` for invalid values.
 
 ---
 

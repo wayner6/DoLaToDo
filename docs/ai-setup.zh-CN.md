@@ -2,7 +2,7 @@
 
 [English](ai-setup.md) · **简体中文** · [MCP 完整配置与参考 →](mcp-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
 
-想让你的 AI 助手（**Claude Code**、**Cursor**、**Claude Desktop**、**Cherry Studio** 或云端 Agent）直接帮你查今天要做的事、拆分任务子步骤、设置提醒或整理「我的一天」？
+想让你的 AI 助手（**Claude Code**、**Cursor**、**Claude Desktop**、**Cherry Studio** 或云端 Agent）直接帮你查今天要做的事、拆分任务子步骤、设置提醒或调整日期？
 
 无需下载源码、也无需手写复杂配置，跟着下面 **3 步**，大约 3 分钟即可完成接入。
 
@@ -88,9 +88,9 @@ DoLaToDo 坚持本地优先，AI 工具不会经过任何第三方中转服务�
 npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dolatodo-mcp.tgz
 ```
 
-然后粘贴从 **「CLI / 环境变量」** 标签页复制的环境变量、填入应用密码，即可运行 `todo tasks --myday` 查看待办。
+然后粘贴从 **「CLI / 环境变量」** 标签页复制的环境变量、填入应用密码，即可运行 `todo tasks --today` 查看今天到期的待办。
 
-> 需要配置 HTTP 模式 MCP、指定时区、查看全部 15 个 MCP 工具参数或错误码排查？请查看 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。
+> 需要配置 HTTP 模式 MCP、指定时区、查看全部 14 个 MCP 工具参数或错误码排查？请查看 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。
 
 ---
 
@@ -100,11 +100,11 @@ npm install -g https://github.com/wayner6/DoLaToDo/releases/latest/download/dola
 
 | 你可以这样对 AI 说 | AI 会帮你做什么 |
 | --- | --- |
-| “帮我看看今天「我的一天」还有哪些没做，有没有逾期的？” | 调用查询工具读取最新任务并整理汇报 |
-| “记一个待办：明天下午 3 点交 Q4 复盘 PPT，标为重要并加到我的一天。” | 自动创建任务并设置截止时间、星标与我的一天 |
+| “帮我看看今天到期的还有哪些没做，有没有逾期的？” | 调用查询工具读取最新任务并整理汇报 |
+| “记一个待办：明天下午 3 点交 Q4 复盘 PPT，标为重要。” | 自动创建任务并设置截止时间和星标 |
 | “把「搬家准备」拆成 3 个子步骤：联系物业、打包书籍、约搬家公司。” | 在对应任务下自动添加子步骤 |
 | “2 小时后提醒我提交报销单。” | 写入提醒时间，桌面与手机同步后触发本地通知 |
-| “把已逾期的任务全部整理进我的一天。” | 逐条更新任务状态并回报变更摘要 |
+| “把已逾期的任务全部改到今天。” | 逐条更新截止日期并回报变更摘要 |
 
 ### 安全保障与同步延迟说明
 

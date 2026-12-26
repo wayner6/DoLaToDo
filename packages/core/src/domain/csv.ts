@@ -15,7 +15,7 @@ import {
   type TaskReminder,
 } from "./model";
 import { dateToISO } from "./dates";
-import { convertLegacyEvent } from "./legacyEvent";
+import { convertLegacyTask } from "./legacyTask";
 import { fromRRule, toRRule } from "./recurrence";
 import {
   isValidISODate,
@@ -210,7 +210,7 @@ export function planCsvImport(
       tags: tags.length > 0 ? tags : undefined,
     });
     const converted = isEvent
-      ? convertLegacyEvent({
+      ? convertLegacyTask({
           ...base,
           kind: "event",
           startDate: startDate ?? dueDate,

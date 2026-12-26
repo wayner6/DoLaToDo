@@ -3,7 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
 import { NativeModules, Platform } from "react-native";
 import {
-  buildMyDayWidgetSnapshot,
+  buildTodoWidgetSnapshot,
   createLogger,
   formatLogError,
   t,
@@ -439,7 +439,7 @@ export const mobileAdapter: PlatformAdapter = {
 
   onDbSaved: (db) => {
     scheduleNotificationSync(db);
-    const snapshot = buildMyDayWidgetSnapshot(db);
+    const snapshot = buildTodoWidgetSnapshot(db);
     const run = async () => {
       await ensureDirs();
       await writeAtomicFile(WIDGET_SNAPSHOT_PATH, JSON.stringify(snapshot));

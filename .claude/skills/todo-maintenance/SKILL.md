@@ -1,6 +1,6 @@
 ---
 name: todo-maintenance
-description: "Use when the user asks to add, update, complete, reschedule, plan, organize, or delete todos/tasks in DoLaToDo, or to plan My Day. Drives the `todo` CLI or the dolatodo MCP tools against the WebDAV-backed remote document."
+description: "Use when the user asks to add, update, complete, reschedule, plan, organize, or delete todos/tasks in DoLaToDo. Drives the `todo` CLI or the dolatodo MCP tools against the WebDAV-backed remote document."
 ---
 
 # Todo maintenance
@@ -31,9 +31,9 @@ If `dist/` is missing, build once with `npm --prefix apps/agent-bridge run build
 
 ```bash
 todo lists --json
-todo tasks --myday --json        # all | --myday | --today | --overdue | --completed
+todo tasks --today --json        # all | --today | --overdue | --completed
 todo task <id> --json
-todo add "Title" --due tomorrow --time 15:00 --importance high --myday --step "Step"
+todo add "Title" --due tomorrow --time 15:00 --importance high --step "Step"
 todo add "Title" --remind-in 30m            # or --remind <ISO|epoch|YYYY-MM-DD HH:mm> --timezone <IANA>
 todo update <id> --due 2026-12-03 --notes ""
 todo update <id> --remind 2026-12-05T09:00:00+08:00
@@ -41,7 +41,6 @@ todo update <id> --no-remind                # clear the reminder
 todo add "Meeting" --block "tomorrow 14:00-15:00"  # start-end time; --block "" clears it (MCP: timeblock)
 todo complete <id>
 todo uncomplete <id>
-todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
 todo step add <taskId> "Title"
 todo step toggle <taskId> <stepId>
 todo step delete <taskId> <stepId>

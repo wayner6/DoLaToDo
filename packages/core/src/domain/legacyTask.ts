@@ -8,11 +8,18 @@ type LegacyTask = Omit<Task, "kind"> & { kind?: string; startDate?: string; star
 /** 在这之前就结束的日程视为已完成，否则升级后会全部变成逾期待办。用固定日期，各设备转换结果才一致 */
 const EVENTS_RETIRED_ON = "2026-12-26";
 
+/** 读入旧数据时的转换：日程变成待办，去掉已取消的“我的一天”标记 */
+export function convertLegacyTask(task: Task): Task {
+  if (!("myDay" in task)) return convertLegacyEvent(task);
+  const { myDay: _removed, ...rest } = task as Task & { myDay?: unknown };
+  return convertLegacyEvent(rest);
+}
+
 /**
  * 把旧日程转成待办。结果只取决于输入，也不改 updatedAt：
  * 每台设备各自转换后内容相同，不会来回上传。
  */
-export function convertLegacyEvent(task: Task): Task {
+function convertLegacyEvent(task: Task): Task {
   const { startDate, startTime, ...rest } = task as LegacyTask;
   if (rest.kind !== "event" && !startDate && !startTime) return task;
   const start = isValidISODate(startDate) ? startDate : rest.dueDate;

@@ -1,7 +1,6 @@
 import {
   CURRENT_SCHEMA_VERSION,
   DEFAULT_LIST_ID,
-  ensureDefaultList,
   isExpiredTrash,
   preserveUnknownTopLevelFields,
   repairOrphans,
@@ -246,7 +245,9 @@ export function fingerprint(db: DB): string {
     groups: [...(db.groups ?? [])].sort((a, b) => a.id.localeCompare(b.id)),
     tasks: [...db.tasks]
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map(({ steps, attachments, ...rest }) => ({
+      // 旧版给每条任务都写了 myDay；不忽略它，新旧版本同时使用时会反复互相上传
+      .map((task) => task as Task & { myDay?: unknown })
+      .map(({ steps, attachments, myDay: _removed, ...rest }) => ({
         ...rest,
         steps: [...(steps ?? [])].sort((x, y) => x.id.localeCompare(y.id)),
         attachments: [...(attachments ?? [])].sort((x, y) => x.id.localeCompare(y.id)),

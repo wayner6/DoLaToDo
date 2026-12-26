@@ -20,21 +20,17 @@ import {
   Paperclip,
   Repeat,
   Star,
-  Sun,
-  Sunrise,
   Trash2,
 } from "lucide-react-native";
 import {
   dateToISO,
   dueDateLabel,
   formatTaskScheduleLabel,
-  isTaskInMyDay,
   isTaskOverdueOnDate,
   primaryReminderAt,
   resolveTaskReminderTimestamps,
   taskPriority,
   todayISO,
-  tomorrowISO,
   type Task,
 } from "@dolatodo/core";
 import { useI18n } from "../hooks/useI18n";
@@ -69,14 +65,10 @@ interface SwipeableTaskCardProps {
   today?: string;
   listName?: string;
   showListName?: boolean;
-  showMyDay?: boolean;
-  includeDueToday?: boolean;
-  includeOverdue?: boolean;
   onPress: (task: Task) => void;
   onLongPress?: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
   onToggleStar: (taskId: string) => void;
-  onToggleMyDay: (task: Task) => void;
   onMoveToList: (task: Task) => void;
   onDelete: (task: Task) => void;
 }
@@ -88,14 +80,10 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   today: todayProp,
   listName,
   showListName,
-  showMyDay = true,
-  includeDueToday = true,
-  includeOverdue = false,
   onPress,
   onLongPress,
   onToggleComplete,
   onToggleStar,
-  onToggleMyDay,
   onMoveToList,
   onDelete,
 }: SwipeableTaskCardProps) {
@@ -138,14 +126,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   const overdue = !task.completed && pastDue;
   const isDueToday = !task.completed && task.dueDate === today;
   const recurringOverdue = overdue && Boolean(task.recurrence);
-  const manuallyInMyDay = task.myDay === today;
-  const inMyDay = isTaskInMyDay(task, today, {
-    includeDueToday,
-    includeOverdue,
-  });
-  const tomorrow = tomorrowISO(today);
-  const inTomorrow = task.myDay === tomorrow;
-
   const handlePress = useCallback(() => onPress(task), [onPress, task]);
   const handleLongPress = useMemo(
     () =>
@@ -168,11 +148,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     [onToggleStar, task.id],
   );
 
-  const handleSwipeMyDay = useCallback(() => {
-    swipeRef.current?.close();
-    onToggleMyDay(task);
-  }, [onToggleMyDay, task]);
-
   const handleSwipeMove = useCallback(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     swipeRef.current?.close();
@@ -190,21 +165,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       <SwipeActionFade progress={progress}>
         <View style={styles.leftActions}>
           <RectButton
-              style={[
-                styles.actionBox,
-                { backgroundColor: palette.swipeMyDay },
-              ]}
-              onPress={handleSwipeMyDay}
-              accessibilityLabel={
-                manuallyInMyDay ? t("task.removeFromMyDayShort") : t("task.addToMyDay")
-              }
-            >
-              <Sun size={20} color="#ffffff" />
-              <Text style={styles.actionLabel}>
-                {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
-              </Text>
-            </RectButton>
-          <RectButton
             style={[
               styles.actionBox,
               { backgroundColor: palette.swipeMove },
@@ -219,10 +179,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       </SwipeActionFade>
     ),
     [
-      palette.swipeMyDay,
       palette.swipeMove,
-      manuallyInMyDay,
-      handleSwipeMyDay,
       handleSwipeMove,
       t,
     ],
@@ -249,32 +206,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   );
 
   const metaItems: { key: string; node: ReactNode }[] = [];
-
-  if (showMyDay && inMyDay) {
-    metaItems.push({
-      key: "myday",
-      node: (
-        <View style={styles.metaChip}>
-          <Sun size={12} color={palette.textSecondary} />
-          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-            {t("view.myday")}
-          </Text>
-        </View>
-      ),
-    });
-  } else if (showMyDay && inTomorrow) {
-    metaItems.push({
-      key: "tomorrow",
-      node: (
-        <View style={styles.metaChip}>
-          <Sunrise size={12} color={palette.textSecondary} />
-          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-            {t("view.tomorrow")}
-          </Text>
-        </View>
-      ),
-    });
-  }
 
   if (showListName && listName) {
     metaItems.push({
@@ -544,12 +475,6 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eventIcon: {
-    width: 24,
-    height: 24,
     alignItems: "center",
     justifyContent: "center",
   },

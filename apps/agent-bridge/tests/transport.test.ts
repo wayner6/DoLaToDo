@@ -9,7 +9,6 @@ import {
   deleteStep,
   deleteTask,
   moveTask,
-  setMyDay,
   toggleStep,
   updateStep,
   updateTask,
@@ -396,10 +395,6 @@ describe("mutateRemote", () => {
       {
         name: "complete",
         run: (db) => completeTask(db, taskId, true, AGENT_ID),
-      },
-      {
-        name: "setMyDay",
-        run: (db) => setMyDay(db, taskId, "2026-12-01", AGENT_ID),
       },
       {
         name: "move",

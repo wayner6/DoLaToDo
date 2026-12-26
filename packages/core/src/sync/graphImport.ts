@@ -1,8 +1,6 @@
 import { t } from "../i18n";
 import {
   activeLists,
-  createStep,
-  createTask,
   nowMs,
   uid,
   type DB,
@@ -183,7 +181,6 @@ export function mapGraphTask(
     dueTime: due.time,
     reminderAt: parseGraphDateTime(raw.reminderDateTime),
     importance: raw.importance === "high" ? "high" : "normal",
-    myDay: null,
     steps,
     recurrence: mapRecurrence(raw.recurrence),
     seriesId: raw.seriesMasterId,

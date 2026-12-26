@@ -16,7 +16,6 @@ function task(over: Partial<Task> & { id: string }): Task {
     createdAt: base,
     updatedAt: base,
     importance: "normal",
-    myDay: null,
     steps: [],
     order: 0,
     ...over,
@@ -24,9 +23,9 @@ function task(over: Partial<Task> & { id: string }): Task {
 }
 
 describe("viewKey", () => {
-  it("区分列表与我的一天等智能视图", () => {
+  it("区分列表与智能视图", () => {
     expect(viewKey({ type: "list", id: "l1" })).toBe("list:l1");
-    expect(viewKey({ type: "smart", id: "myday" })).toBe("smart:myday");
+    expect(viewKey({ type: "smart", id: "all" })).toBe("smart:all");
   });
 });
 

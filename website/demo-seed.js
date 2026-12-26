@@ -125,7 +125,6 @@
         dueDate: today,
         reminderAt: reminderToday.getTime(),
         importance: "high",
-        myDay: today,
         tags: isZh ? ["试玩", "开源"] : ["demo", "open-source"],
         steps: [
           {
@@ -202,7 +201,6 @@
         updatedBy: deviceId,
         dueDate: today,
         importance: "normal",
-        myDay: today,
         recurrence: isZh
           ? { freq: "cn_workday", interval: 1 }
           : { freq: "weekly", interval: 1, byWeekday: [1, 2, 3, 4, 5] },
@@ -238,7 +236,6 @@
         updatedBy: deviceId,
         dueDate: tomorrow,
         importance: "high",
-        myDay: today,
         steps: [],
         order: 4,
       },
@@ -255,7 +252,6 @@
         updatedBy: deviceId,
         dueDate: in3Days,
         importance: "normal",
-        myDay: today,
         steps: [],
         order: 5,
       },
@@ -270,7 +266,6 @@
         updatedAt: now - 7200_000,
         updatedBy: deviceId,
         importance: "normal",
-        myDay: today,
         steps: [],
         order: 6,
       },
@@ -292,13 +287,12 @@
         id: "task_tomorrow",
         kind: "todo",
         listId: "list_product",
-        title: isZh ? "整理明天「我的一天」优先事项" : "Plan priorities for Tomorrow's My Day",
+        title: isZh ? "整理明天的优先事项" : "Plan priorities for tomorrow",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: yesterdayTs,
         updatedBy: deviceId,
         dueDate: tomorrow,
-        myDay: tomorrow,
         importance: "high",
         steps: [],
         order: 8,
@@ -307,11 +301,6 @@
     shared: {
       profile: {
         value: { name: "DoLaToDo", subtitle: isZh ? "在线交互演示" : "Interactive Web Demo" },
-        updatedAt: now,
-        updatedBy: deviceId,
-      },
-      mydayTheme: {
-        value: { preset: "alpine" },
         updatedAt: now,
         updatedBy: deviceId,
       },
@@ -325,20 +314,8 @@
       addTasksOnTop: true,
       moveStarredToTop: true,
       weekStartsOn: 1,
-      smartListVisibility: {
-        tomorrow: true,
-        important: true,
-        planned: true,
-        calendar: true,
-        all: true,
-        completed: true,
-      },
-      autoHideEmptySmartLists: false,
-      showDueTodayInMyDay: false,
-      myDayRollover: "prompt",
-      showOverdueInMyDay: false,
       reminderEnabled: true,
-      appBadgeMode: "myday",
+      appBadgeMode: "all",
       autoPurgeCompletedDays: 0,
       webdavUrl: isZh
         ? "https://dav.jianguoyun.com/dav/DoLaToDo"

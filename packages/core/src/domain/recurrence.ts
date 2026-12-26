@@ -194,7 +194,6 @@ export function buildNextTask(
     timeblock: undefined,
     reminders: nextReminders,
     reminderAt,
-    myDay: null,
     steps,
     // 附件沿用同一份文件，避免重复占用空间
     seriesId,

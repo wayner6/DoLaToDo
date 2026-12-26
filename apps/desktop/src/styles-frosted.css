@@ -303,11 +303,6 @@ body {
   gap: 10px;
 }
 
-.app-shell.settings-mode {
-  padding: 6px 12px 12px 12px;
-  gap: 0;
-}
-
 /* ---------------- Frosted Glass Sidebar ---------------- */
 
 .sidebar {
@@ -460,12 +455,6 @@ body {
   letter-spacing: -0.025em;
 }
 
-.main-subtitle {
-  font-size: 13px;
-  letter-spacing: -0.005em;
-  margin-top: 2px;
-}
-
 .icon-btn {
   border-radius: 10px;
   transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
@@ -478,37 +467,6 @@ body {
 
 .icon-btn:active {
   transform: scale(0.95);
-}
-
-/* Segmented Switcher (Todo / Event & My Day / Tomorrow) */
-.myday-day-switch,
-.kind-switch {
-  padding: 3px;
-  border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.055);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(12px);
-}
-
-:root[data-theme="dark"] .myday-day-switch,
-:root[data-theme="dark"] .kind-switch {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.myday-day-tab,
-.kind-switch-tab {
-  border-radius: 9999px;
-  padding: 4px 12px;
-  font-weight: 500;
-  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.myday-day-tab.active,
-.kind-switch-tab.active {
-  background: var(--glass-card-active);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10);
 }
 
 /* ---------------- Glass Quick-Add Input Card ---------------- */
@@ -585,24 +543,6 @@ body {
   background: var(--accent-soft);
   border-color: rgba(10, 132, 255, 0.35);
   color: var(--accent);
-}
-
-.quick-add-select,
-.quick-add-date-input {
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  outline: none;
-  cursor: pointer;
-  padding: 0;
-  max-width: 150px;
-}
-
-.quick-add-select option {
-  background: var(--surface);
-  color: var(--text);
 }
 
 .quick-add-clear {
@@ -686,11 +626,6 @@ body {
   border-color: rgba(96, 165, 250, 0.78);
 }
 
-.task-row .row-title {
-  font-weight: 500;
-  letter-spacing: -0.006em;
-}
-
 /* Refined Circular Checkbox */
 .checkbox {
   border-width: 1.75px;
@@ -744,19 +679,6 @@ body {
 .detail-footer {
   border-top-color: var(--border);
   background: transparent;
-}
-
-/* Side panels (Suggestions / Week Timeline) */
-.suggest-panel,
-.suggestion-panel,
-.week-timeline-panel {
-  background: var(--glass-panel-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-panel-border);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--glass-panel-shadow);
-  overflow: hidden;
 }
 
 /* ---------------- Refined Buttons & Inputs ---------------- */
@@ -827,13 +749,8 @@ body {
   box-shadow: var(--glass-popover-shadow);
 }
 
-.context-menu,
-.view-menu,
 .account-menu,
-.detail-menu,
-.popover,
-.date-popover,
-.sort-menu {
+.detail-menu {
   background: var(--glass-popover-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -888,16 +805,6 @@ body {
   background: var(--nav-selected);
   color: var(--accent);
   font-weight: 600;
-}
-
-/* ---------------- Calendar View Glass Surfaces ---------------- */
-
-.cal-grid-wrap,
-.cal-day-card,
-.cal-agenda-card {
-  background: var(--glass-card-bg);
-  border-color: var(--glass-card-border);
-  border-radius: var(--radius-card);
 }
 
 /* ---------------- Narrow / Mobile-Width Responsive Drawer ---------------- */
@@ -1191,8 +1098,7 @@ body {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
-.settings-segmented button,
-.settings-segmented .settings-seg-btn {
+.settings-segmented button {
   border: none;
   border-radius: 8px;
   padding: 5px 13px;
@@ -1205,20 +1111,17 @@ body {
   transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.settings-segmented button:hover:not(.active):not([aria-checked="true"]),
-.settings-segmented .settings-seg-btn:hover:not(.active):not([aria-checked="true"]) {
+.settings-segmented button:hover:not(.active):not([aria-checked="true"]) {
   color: var(--text);
   background: rgba(255, 255, 255, 0.42);
 }
 
-:root[data-theme="dark"] .settings-segmented button:hover:not(.active):not([aria-checked="true"]),
-:root[data-theme="dark"] .settings-segmented .settings-seg-btn:hover:not(.active):not([aria-checked="true"]) {
+:root[data-theme="dark"] .settings-segmented button:hover:not(.active):not([aria-checked="true"]) {
   background: rgba(255, 255, 255, 0.07);
 }
 
 .settings-segmented button.active,
-.settings-segmented button[aria-checked="true"],
-.settings-segmented .settings-seg-btn.active {
+.settings-segmented button[aria-checked="true"] {
   background: rgba(255, 255, 255, 0.96);
   color: var(--text);
   font-weight: 600;
@@ -1228,8 +1131,7 @@ body {
 }
 
 :root[data-theme="dark"] .settings-segmented button.active,
-:root[data-theme="dark"] .settings-segmented button[aria-checked="true"],
-:root[data-theme="dark"] .settings-segmented .settings-seg-btn.active {
+:root[data-theme="dark"] .settings-segmented button[aria-checked="true"] {
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   box-shadow:
@@ -1699,16 +1601,6 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.batch-bar-select {
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid var(--glass-card-border);
-  background: var(--glass-surface);
-  color: var(--text);
-  font-size: 12px;
 }
 
 .backup-auto-section {
@@ -2257,24 +2149,6 @@ body {
   flex-wrap: wrap;
 }
 
-.widget-add-date-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-size: 11px;
-  color: var(--text-secondary);
-  background: var(--hover);
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.widget-add-date-btn:hover,
-.widget-add-date-btn.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .widget-add-submit {
   margin-left: auto;
   padding: 3px 10px;
@@ -2290,28 +2164,6 @@ body {
   opacity: 0.9;
 }
 
-.widget-date-popover {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: calc(100% + 6px);
-  z-index: 60;
-  display: flex;
-  justify-content: center;
-}
-
-.widget-date-popover .date-picker {
-  position: static !important;
-  width: 100%;
-  max-width: 280px;
-  border-radius: 14px;
-  background: var(--glass-popover-bg);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
-  border: 1px solid var(--glass-popover-border);
-  box-shadow: var(--glass-popover-shadow);
-}
-
 /* Full-Window View Theme / Wallpaper Backdrop Behind All 3 Frosted Panes */
 :root[data-has-view-bg="true"] .app-frame {
   background: var(--view-bg);
@@ -2320,15 +2172,13 @@ body {
   background-repeat: no-repeat;
 }
 
-:root[data-has-view-bg="true"] .sidebar,
-:root[data-has-view-bg="true"] .detail-pane {
+:root[data-has-view-bg="true"] .sidebar {
   background: rgba(255, 255, 255, 0.56);
   backdrop-filter: blur(28px) saturate(185%);
   -webkit-backdrop-filter: blur(28px) saturate(185%);
 }
 
-:root[data-has-view-bg="true"][data-theme="dark"] .sidebar,
-:root[data-has-view-bg="true"][data-theme="dark"] .detail-pane {
+:root[data-has-view-bg="true"][data-theme="dark"] .sidebar {
   background: rgba(18, 25, 40, 0.62);
 }
 
@@ -2725,8 +2575,7 @@ body {
 }
 
 .cal-tool-btn,
-.cal-today-btn,
-.cal-filter-btn {
+.cal-today-btn {
   border-radius: 9px;
   background: var(--glass-card-bg);
   border: 1px solid var(--glass-card-border);
@@ -2736,8 +2585,7 @@ body {
 }
 
 .cal-tool-btn:hover,
-.cal-today-btn:hover,
-.cal-filter-btn:hover {
+.cal-today-btn:hover {
   background: var(--glass-card-hover);
 }
 
@@ -2779,8 +2627,7 @@ body {
   border-radius: 9px;
 }
 
-.cal-month-picker,
-.cal-filter-menu {
+.cal-month-picker {
   border-radius: 14px;
   background: var(--glass-popover-bg);
   backdrop-filter: blur(26px) saturate(185%);
@@ -2790,10 +2637,7 @@ body {
 }
 
 .cal-mp-nav,
-.cal-mp-item,
-.cal-filter-item,
-.cal-filter-all-btn,
-.cal-toggle-chip {
+.cal-mp-item {
   border-radius: 8px;
 }
 
@@ -2819,8 +2663,7 @@ body {
 }
 
 /* Remove duplicate dark outer borders on Calendar grid left/right/bottom edges */
-.calendar-surface .cal-month-rows,
-.calendar-surface .cal-month-grid {
+.calendar-surface .cal-month-rows {
   border: none !important;
 }
 
@@ -3203,8 +3046,7 @@ body {
 .cal-week-allday-drop-cols,
 .cal-week-allday-lanes,
 .cal-week-time-cols,
-.cal-month-week-cells,
-.cal-month-span-layer {
+.cal-month-week-cells {
   grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
 }
 
@@ -3278,7 +3120,6 @@ body {
 }
 
 /* Global Unified 34px Height for All Segmented Switchers Across App */
-.settings-segment,
 .cal-mode-switch,
 .tags-mode-seg {
   height: 34px !important;
@@ -3288,7 +3129,6 @@ body {
   align-items: center !important;
 }
 
-.settings-segment-btn,
 .cal-mode-tab,
 .tags-mode-btn {
   height: 28px !important;
@@ -3304,14 +3144,6 @@ body {
 
 .cal-ended-btn {
   height: 34px !important;
-}
-
-
-
-
-.settings-modal-backdrop .settings-main-inner {
-  max-width: 100%;
-  margin: 0;
 }
 
 .settings-modal-close {

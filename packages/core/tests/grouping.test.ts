@@ -9,12 +9,9 @@ import {
   type TaskGroup,
   type TaskList,
 } from "@dolatodo/core";
-import { addDaysISO, isoToDate, todayISO } from "@dolatodo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
-  plannedBucketKey,
-  plannedRangeTitle,
   searchTasks,
   sectionsForView,
   tasksForView,
@@ -58,7 +55,6 @@ function task(over: Partial<Task> & { listId: string; title: string }): Task {
   return createTask("dev", over);
 }
 
-const planned: View = { type: "smart", id: "planned" };
 const allView: View = { type: "smart", id: "all" };
 const completedView: View = { type: "smart", id: "completed" };
 
@@ -67,156 +63,9 @@ describe("defaultCollapsedSections", () => {
     expect(defaultCollapsedSections(`list:${DEFAULT_LIST_ID}`)).toEqual([
       "completed",
     ]);
-    expect(defaultCollapsedSections("smart:myday")).toEqual(["completed"]);
     expect(defaultCollapsedSections("smart:important")).toEqual(["completed"]);
-    expect(defaultCollapsedSections("smart:planned")).toEqual([]);
     expect(defaultCollapsedSections("smart:all")).toEqual([]);
     expect(defaultCollapsedSections("smart:completed")).toEqual([]);
-  });
-});
-
-describe("plannedBucketKey", () => {
-  const today = "2026-11-26";
-  const tomorrow = "2026-11-27";
-  const next5End = "2026-12-02";
-
-  const bucket = (over: Partial<Task>) =>
-    plannedBucketKey(
-      task({ listId: DEFAULT_LIST_ID, title: "t", ...over }),
-      today,
-      tomorrow,
-      next5End,
-    );
-
-  it("按日期边界划分五个桶（逾期按日期比较）", () => {
-    expect(bucket({ dueDate: "2026-11-25" })).toBe("overdue");
-    expect(bucket({ dueDate: today })).toBe("today");
-    expect(bucket({ dueDate: tomorrow })).toBe("tomorrow");
-    expect(bucket({ dueDate: "2026-11-28" })).toBe("next5");
-    expect(bucket({ dueDate: next5End })).toBe("next5");
-    expect(bucket({ dueDate: "2026-12-03" })).toBe("later");
-  });
-
-  it("今天已过截止时间仍归入今天", () => {
-    expect(bucket({ dueDate: today, dueTime: "00:01" })).toBe("today");
-  });
-
-  it("只有提醒时间时使用提醒日期", () => {
-    const noon = new Date(2026, 10, 26, 9, 0).getTime();
-    expect(bucket({ reminderAt: noon })).toBe("today");
-  });
-
-  it("截止日期优先于提醒时间", () => {
-    const weekday = new Date(2026, 10, 28, 9, 0).getTime();
-    expect(bucket({ dueDate: today, reminderAt: weekday })).toBe("today");
-  });
-});
-
-describe("plannedRangeTitle", () => {
-  it("输出 M月d日 周X – M月d日 周X", () => {
-    expect(
-      plannedRangeTitle(new Date(2026, 10, 28), new Date(2026, 11, 2)),
-    ).toBe("11月28日 周六 – 12月2日 周三");
-  });
-});
-
-describe("sectionsForView: 计划内", () => {
-  const today = todayISO();
-  const tomorrow = addDaysISO(today, 1);
-
-  it("按日期桶分组，只包含未完成任务（不把历史已完成任务算入已逾期）", () => {
-    const db: DB = {
-      ...createDB("dev"),
-      tasks: [
-        task({ listId: DEFAULT_LIST_ID, title: "逾期", dueDate: addDaysISO(today, -1) }),
-        task({
-          listId: DEFAULT_LIST_ID,
-          title: "历史已完成",
-          dueDate: addDaysISO(today, -5),
-          completed: true,
-          completedAt: 1,
-        }),
-        task({ listId: DEFAULT_LIST_ID, title: "今天", dueDate: today, order: 0 }),
-        task({
-          listId: DEFAULT_LIST_ID,
-          title: "今天已完成",
-          dueDate: today,
-          order: 1,
-          completed: true,
-          completedAt: 2,
-        }),
-        task({
-          listId: DEFAULT_LIST_ID,
-          title: "明天",
-          dueDate: tomorrow,
-          reminderAt: isoToDate(tomorrow).getTime(),
-        }),
-        task({ listId: DEFAULT_LIST_ID, title: "第2天", dueDate: addDaysISO(today, 2) }),
-        task({ listId: DEFAULT_LIST_ID, title: "第6天", dueDate: addDaysISO(today, 6) }),
-        task({ listId: DEFAULT_LIST_ID, title: "第7天", dueDate: addDaysISO(today, 7) }),
-      ],
-    };
-    const sections = sectionsForView(
-      db,
-      planned,
-      tasksForView(db, planned),
-    );
-
-    expect(sections.map((s) => s.key)).toEqual([
-      "overdue",
-      "today",
-      "tomorrow",
-      "next5",
-      "later",
-    ]);
-    expect(sections.find((s) => s.key === "overdue")!.tasks.map((t) => t.title)).toEqual([
-      "逾期",
-    ]);
-    expect(sections.find((s) => s.key === "today")!.tasks.map((t) => t.title)).toEqual([
-      "今天",
-    ]);
-    expect(sections.find((s) => s.key === "next5")!.tasks.map((t) => t.title)).toEqual([
-      "第2天",
-      "第6天",
-    ]);
-    expect(sections.find((s) => s.key === "later")!.tasks.map((t) => t.title)).toEqual([
-      "第7天",
-    ]);
-  });
-
-  it("空桶不渲染，标题显示数量所需的任务数", () => {
-    const db: DB = {
-      ...createDB("dev"),
-      tasks: [
-        task({ listId: DEFAULT_LIST_ID, title: "a", dueDate: today }),
-        task({ listId: DEFAULT_LIST_ID, title: "b", dueDate: today }),
-      ],
-    };
-    const sections = sectionsForView(db, planned, tasksForView(db, planned));
-    expect(sections.map((s) => s.key)).toEqual(["today"]);
-    expect(sections[0].tasks).toHaveLength(2);
-  });
-
-  it("组内按当前视图排序（重要优先）", () => {
-    const db: DB = {
-      ...createDB("dev"),
-      settings: {
-        ...createDB("dev").settings,
-        sortBy: { "smart:planned": "importance" },
-      },
-      tasks: [
-        task({ listId: DEFAULT_LIST_ID, title: "普通", dueDate: today, order: 0 }),
-        task({
-          listId: DEFAULT_LIST_ID,
-          title: "重要",
-          dueDate: today,
-          order: 1,
-          importance: "high",
-        }),
-      ],
-    };
-    const sections = sectionsForView(db, planned, tasksForView(db, planned));
-    expect(sections[0].tasks.map((t) => t.title)).toEqual(["重要", "普通"]);
   });
 });
 
@@ -342,7 +191,7 @@ describe("sectionsForView: 已完成", () => {
 
   it("平铺视图不返回分组", () => {
     const db = fixture();
-    expect(sectionsForView(db, { type: "smart", id: "myday" }, [])).toEqual([]);
+    expect(sectionsForView(db, { type: "smart", id: "important" }, [])).toEqual([]);
     expect(
       sectionsForView(db, { type: "list", id: DEFAULT_LIST_ID }, []),
     ).toEqual([]);
@@ -350,7 +199,6 @@ describe("sectionsForView: 已完成", () => {
 });
 
 describe("completedTasksForView", () => {
-  const today = todayISO();
 
   function fixture(): DB {
     const db = createDB("dev");
@@ -371,13 +219,6 @@ describe("completedTasksForView", () => {
           completedAt: 20,
         }),
         task({ listId: DEFAULT_LIST_ID, title: "未完成" }),
-        task({
-          listId: "list_x",
-          title: "我的一天完成",
-          completed: true,
-          completedAt: 5,
-          myDay: today,
-        }),
         task({
           listId: "list_x",
           title: "重要完成",
@@ -404,21 +245,14 @@ describe("completedTasksForView", () => {
     expect(done.map((t) => t.title)).toEqual(["列表完成晚", "列表完成早"]);
   });
 
-  it("我的一天只统计今天加入且已完成的任务", () => {
-    const db = fixture();
-    const done = completedTasksForView(db, { type: "smart", id: "myday" });
-    expect(done.map((t) => t.title)).toEqual(["我的一天完成"]);
-  });
-
   it("重要只统计重要且已完成的任务", () => {
     const db = fixture();
     const done = completedTasksForView(db, { type: "smart", id: "important" });
     expect(done.map((t) => t.title)).toEqual(["重要完成"]);
   });
 
-  it("计划内 / 全部 / 已完成没有底部已完成区", () => {
+  it("待办 / 已完成没有底部已完成区", () => {
     const db = fixture();
-    expect(completedTasksForView(db, planned)).toEqual([]);
     expect(completedTasksForView(db, allView)).toEqual([]);
     expect(completedTasksForView(db, completedView)).toEqual([]);
   });

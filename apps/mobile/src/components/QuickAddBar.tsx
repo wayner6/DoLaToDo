@@ -25,7 +25,6 @@ import {
   Plus,
   Repeat,
   Star,
-  Sun,
   X,
 } from "lucide-react-native";
 import {
@@ -34,7 +33,6 @@ import {
   formatTaskScheduleLabel,
   newTaskSchedule,
   todayISO,
-  tomorrowISO,
   type RecurrenceRule,
   type TaskScheduleFields,
   type View as TodoView,
@@ -81,7 +79,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
     const palette = usePalette();
     const { locale, t } = useI18n();
     const addTask = useMobileStore((s) => s.addTask);
-    const updateTask = useMobileStore((s) => s.updateTask);
     const weekStartsOn = useMobileStore((s) => s.db.settings.weekStartsOn);
 
     const quickInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -92,7 +89,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
 
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const [quickTitle, setQuickTitle] = useState("");
-    const [quickMyDay, setQuickMyDay] = useState(false);
     const [quickImportant, setQuickImportant] = useState(false);
     const [quickSchedule, setQuickSchedule] = useState<TaskScheduleFields>({});
     const [quickRecurrence, setQuickRecurrence] = useState<
@@ -128,7 +124,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
 
     // 切换视图或日历选中日期时重置快速添加默认属性
     useEffect(() => {
-      setQuickMyDay(view.type === "smart" && view.id === "myday");
       setQuickImportant(view.type === "smart" && view.id === "important");
       setQuickSchedule(newTaskSchedule(defaultDueDate, defaultDueTime));
       setQuickRecurrence(undefined);
@@ -238,12 +233,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       addTask({
         listId: targetListId,
         title: trimmed,
-        myDay:
-          view.type === "smart" && view.id === "tomorrow"
-            ? quickMyDay
-              ? todayISO()
-              : tomorrowISO()
-            : quickMyDay,
         importance: quickImportant ? "high" : "normal",
         ...quickSchedule,
         dueDate: todoDueDate,
@@ -317,28 +306,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                 keyboardShouldPersistTaps="always"
                 contentContainerStyle={styles.composerToolRow}
               >
-              <Pressable
-                style={[
-                  styles.toolBtn,
-                  quickMyDay && {
-                    backgroundColor: palette.bgGrouped,
-                    paddingHorizontal: 10,
-                  },
-                ]}
-                onPress={() => setQuickMyDay((v) => !v)}
-                accessibilityLabel={t("task.addToMyDay")}
-              >
-                <Sun
-                  size={23}
-                  color={quickMyDay ? accentColor : palette.textSecondary}
-                />
-                {quickMyDay ? (
-                  <Text style={[styles.toolChipText, { color: accentColor }]}>
-                    {t("view.myday")}
-                  </Text>
-                ) : null}
-              </Pressable>
-
               <Pressable
                 style={[
                   styles.toolBtn,
@@ -579,23 +546,5 @@ const styles = StyleSheet.create({
   toolChipText: {
     fontSize: 14,
     fontWeight: "500",
-  },
-  daySwitch: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 2,
-    borderRadius: 8,
-  },
-  dayTab: {
-    minWidth: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  dayTabText: {
-    fontSize: 13,
-    fontWeight: "600",
   },
 });

@@ -43,7 +43,6 @@ export {
   listLists,
   listTasks,
   moveTask,
-  setMyDay,
   toggleStep,
   updateStep,
   updateTask,

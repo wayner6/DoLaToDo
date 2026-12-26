@@ -8,8 +8,7 @@ export type FeedbackEvent =
   | "step-uncomplete"
   | "task-star"
   | "task-unstar"
-  | "task-myday-add"
-  | "task-myday-remove";
+;
 
 export type LoadStatus = "ok" | "not_found" | "corrupt";
 

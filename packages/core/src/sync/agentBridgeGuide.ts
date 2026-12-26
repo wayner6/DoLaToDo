@@ -108,6 +108,6 @@ export function buildAgentEnvSnippet(
     scriptsDir
       ? `todo() { node '${escapeSingleQuote(scriptPath(scriptsDir, "cli.mjs"))}' "$@"; }`
       : `npm install -g ${AGENT_PACKAGE_URL}`,
-    "todo tasks --myday",
+    "todo tasks --today",
   ].join("\n");
 }

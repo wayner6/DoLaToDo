@@ -8,7 +8,7 @@
 
 A single Zustand store factory (`packages/core/src/store.ts` → `createTodoStore(adapter)`) owns the whole application document across both desktop (`apps/desktop/src/store/useStore.ts`) and mobile (`apps/mobile/src/store/useMobileStore.ts`). The persisted unit is one JSON document (`DB`) written via `PlatformAdapter.saveDb`; the same document is the sync unit for WebDAV.
 
-After every successful `saveDb`, the store invokes the optional `adapter.onDbSaved?.(db)` hook (used on mobile to write a lightweight `widget-snapshot.json` via `buildMyDayWidgetSnapshot(db)` for home-screen widgets).
+After every successful `saveDb`, the store invokes the optional `adapter.onDbSaved?.(db)` hook (used on mobile to write a lightweight `widget-snapshot.json` via `buildTodoWidgetSnapshot(db)` for home-screen widgets).
 
 ```ts
 type DB = {
@@ -30,7 +30,7 @@ type DB = {
 |---|---|---|
 | Lists, tasks, steps, attachments | `db.lists` / `db.tasks` | Yes (entity LWW merge) |
 | List groups | `db.groups`, referenced by `TaskList.groupId` | Yes (entity LWW merge + tombstones) |
-| Cross-device preferences (view themes for My Day and other smart views) | `db.shared[key]` | Yes (per-key LWW) |
+| Cross-device preferences (profile, smart-view themes) | `db.shared[key]` | Yes (per-key LWW) |
 | Device/UI preferences (theme mode, purge days, WebDAV config, per-view sort, collapsed groups/sections, sidebar width/collapsed, avatar, task ordering/sound/confirm/week-start/smart-list preferences) | `db.settings` | No |
 | Transient UI (search open, suggestion panel, editors, dialogs, full-window `settingsOpen`, delete `confirm`) | component `useState` / store UI fields | No |
 | Current view / selected task / query | store (`view`, `selectedTaskId`, `query`) | No |
@@ -66,7 +66,7 @@ const commit = (fn: (db: DB) => DB, immediate = false) => {
 
 Compute, never store:
 
-- Views/counts/suggestions: `src/lib/views.ts` (`tasksForView`, `smartCounts`, `myDaySuggestionGroups`).
+- Views/counts: `src/lib/views.ts` (`tasksForView`, `smartCounts`).
 - Sort order: `sortTasks(tasks, sort)` in `src/lib/views.ts`, keyed per view with `viewKey(view)` and stored in `settings.sortBy`.
 - The fixed default list uses `DEFAULT_LIST_ID`; `ensureDefaultList` adds/revives it on load. The sidebar renders it separately from custom lists, and QuickAdd from smart views targets it.
 - Sidebar sections: `listSections(lists, groups)` and `moveList(sections, activeId, overId)` in `src/lib/views.ts`; rendering computes them with `useMemo`, never stores them.

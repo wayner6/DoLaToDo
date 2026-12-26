@@ -44,7 +44,6 @@ import {
   listLists,
   listTasks,
   moveTask,
-  setMyDay,
   toggleStep,
   updateTask,
   type ChangeSummary,
@@ -99,7 +98,6 @@ const COMMANDS = new Set([
   "update",
   "complete",
   "uncomplete",
-  "myday",
   "step",
   "move",
   "delete",
@@ -127,19 +125,18 @@ Environment (required):
 Read commands:
   todo lists [--json]
   todo groups [--json]
-  todo tasks [--myday] [--today] [--overdue] [--completed] [--list <id>] [--search <text>] [--json]
+  todo tasks [--today] [--overdue] [--completed] [--list <id>] [--search <text>] [--json]
   todo task <id> [--json]
 
 Write commands:
   todo add <title> [--list <id>] [--due today|tomorrow|YYYY-MM-DD] [--time HH:mm] [--all-day]
                    [--block "<date> HH:mm-HH:mm"]
                    [--remind <value>] [--remind-in <30m|2h|1d>] [--timezone <IANA>]
-                   [--importance normal|high] [--myday] [--notes <text>] [--step <title>]...
+                   [--importance normal|high] [--notes <text>] [--step <title>]...
   todo update <id> [--title <text>] [--due <date>] [--time <time>] [--all-day]
                    [--block "<date> HH:mm-HH:mm"] [--importance <level>] [--notes <text>] [--remind <value>] [--remind-in <duration>] [--no-remind] [--timezone <IANA>]
   todo complete <id>
   todo uncomplete <id>
-  todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
   todo step add <taskId> <title>
   todo step toggle <taskId> <stepId>
   todo step delete <taskId> <stepId>
@@ -151,7 +148,7 @@ Write commands:
 Examples:
   todo lists --json
   todo tasks --overdue --json
-  todo add "Submit weekly report" --due tomorrow --time 15:00 --importance high --myday
+  todo add "Submit weekly report" --due tomorrow --time 15:00 --importance high
   todo add "Groceries" --list list_default --step "Milk" --step "Eggs"
   todo add "Call mom" --remind-in 30m --json
   todo add "Flight" --remind "2026-12-02 09:00" --timezone Asia/Shanghai --json
@@ -159,7 +156,6 @@ Examples:
   todo update task_abc --no-remind
   todo update task_abc --due 2026-12-03 --notes ""
   todo complete task_abc
-  todo myday task_abc --remove
   todo step toggle task_abc step_xyz
   todo move task_abc --list list_work
   todo delete task_abc --yes
@@ -223,7 +219,6 @@ function formatTaskLine(task: Task): string {
     parts.push(`due=${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
   if (task.timeblock) parts.push(`block=${formatTimeblock(task.timeblock)}`);
-  if (task.myDay) parts.push(`myday=${task.myDay}`);
   if (task.importance === "high") parts.push("importance=high");
   return parts.join("  ");
 }
@@ -246,7 +241,6 @@ function formatTaskDetail(task: Task): string {
     lines.push(`  reminder: ${new Date(task.reminderAt).toISOString()}`);
   }
   lines.push(`  importance: ${task.importance}`);
-  if (task.myDay !== undefined) lines.push(`  my day: ${task.myDay ?? "no"}`);
   if (task.notes) lines.push(`  notes: ${task.notes}`);
   if (task.steps.length > 0) {
     lines.push("  steps:");
@@ -369,7 +363,6 @@ async function runGroups(ctx: CommandContext): Promise<CommandSuccess<TaskGroup[
 function buildTaskFilters(flags: CliFlags): TaskFilters {
   const selected: Array<[boolean, TaskFilterMode]> = [
     [flags.completed, "completed"],
-    [flags.myday, "myDay"],
     [flags.today, "today"],
     [flags.overdue, "overdue"],
   ];
@@ -377,7 +370,7 @@ function buildTaskFilters(flags: CliFlags): TaskFilters {
   if (active.length > 1) {
     throw new BridgeError(
       "INVALID_INPUT",
-      "Use only one of --myday, --today, --overdue or --completed.",
+      "Use only one of --today, --overdue or --completed.",
     );
   }
   return {
@@ -455,7 +448,6 @@ async function runAdd(
     isAllDay: flags.allDay,
     timeblock: flags.block ? parseTimeblock(flags.block, resolveDateArg) : undefined,
     importance: flags.importance ? parseImportance(flags.importance) : ("normal" as const),
-    myDay: flags.myday ? true : undefined,
     steps: flags.steps.length > 0 ? flags.steps : undefined,
   };
 
@@ -589,43 +581,6 @@ async function runSetCompleted(
           `would ${verb} task "${task.title}"`,
         ),
         human: `${ctx.dryRun ? `Would ${verb}` : past} task "${task.title}".`,
-      };
-    },
-  );
-}
-
-async function runMyDay(
-  ctx: CommandContext,
-  args: string[],
-): Promise<CommandSuccess<Task>> {
-  const id = requireArg(args[0], "task id");
-  const flags = ctx.flags;
-  if (flags.remove && flags.date !== undefined) {
-    throw new BridgeError(
-      "INVALID_INPUT",
-      "Use either --date or --remove, not both.",
-    );
-  }
-  const date = flags.remove ? null : resolveDateArg(flags.date ?? "today");
-
-  return withMutation(
-    ctx,
-    (db) => setMyDay(db, id, date, ctx.config.agentId),
-    (task) => {
-      const done =
-        date === null
-          ? `Removed task "${task.title}" from My Day.`
-          : `Set My Day for "${task.title}" to ${date}.`;
-      const preview =
-        date === null
-          ? `would remove task "${task.title}" from My Day`
-          : `would set My Day for "${task.title}" to ${date}`;
-      return {
-        message: describeWrite(ctx, done, preview),
-        human:
-          date === null
-            ? `${ctx.dryRun ? "Would remove" : "Removed"} task "${task.title}" from My Day.`
-            : `${ctx.dryRun ? "Would set" : "Set"} My Day for "${task.title}" to ${date}.`,
       };
     },
   );
@@ -857,8 +812,6 @@ async function execute(
       return runSetCompleted(ctx, parsed.args, true);
     case "uncomplete":
       return runSetCompleted(ctx, parsed.args, false);
-    case "myday":
-      return runMyDay(ctx, parsed.args);
     case "step":
       return runStep(ctx, parsed.args);
     case "move":

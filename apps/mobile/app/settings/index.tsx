@@ -25,10 +25,7 @@ import {
   BellDot,
   BellOff,
   Bot,
-  Calendar,
-  CalendarDays,
   Check,
-  CheckCircle2,
   ChevronRight,
   Clock,
   Cloud,
@@ -36,13 +33,11 @@ import {
   Download,
   History,
   ExternalLink,
-  Infinity as InfinityIcon,
   Info,
   Lightbulb,
   RefreshCw,
   Sparkles,
   Star,
-  Sunrise,
   Upload,
   X,
 } from "lucide-react-native";
@@ -60,9 +55,7 @@ import {
   type GlassBackdrop,
   type GlassIntensity,
   type MessageKey,
-  type MyDayRolloverMode,
   type StartupViewMode,
-  type ToggleableSmartViewId,
   type UiDensity,
 } from "@dolatodo/core";
 import { ActionSheet } from "../../src/components/ActionSheet";
@@ -159,47 +152,11 @@ const STARTUP_VIEW_OPTIONS: readonly {
   { value: "last", labelKey: "settings.startupView.last" },
 ];
 
-const SMART_LIST_ITEMS: {
-  id: ToggleableSmartViewId;
-  labelKey: MessageKey;
-  color: string;
-}[] = [
-  { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf" },
-  { id: "important", labelKey: "view.important", color: "#c239b3" },
-  { id: "planned", labelKey: "view.planned", color: "#0f766e" },
-  { id: "calendar", labelKey: "view.calendar", color: "#2564cf" },
-  { id: "completed", labelKey: "view.completed", color: "#64748b" },
-  { id: "all", labelKey: "view.all", color: "#4f46e5" },
-];
-
 const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 const REPO_URL = "https://github.com/wayner6/DoLaToDo";
 const CHANGELOG_URL = `${REPO_URL}/blob/master/CHANGELOG.md`;
 const BUG_REPORT_URL = `${REPO_URL}/issues/new?template=bug_report.yml`;
 const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml`;
-
-function SmartListIcon({
-  id,
-  color,
-}: {
-  id: ToggleableSmartViewId;
-  color: string;
-}) {
-  switch (id) {
-    case "tomorrow":
-      return <Sunrise size={18} color={color} />;
-    case "important":
-      return <Star size={18} color={color} />;
-    case "planned":
-      return <Calendar size={18} color={color} />;
-    case "calendar":
-      return <CalendarDays size={18} color={color} />;
-    case "completed":
-      return <CheckCircle2 size={18} color={color} />;
-    case "all":
-      return <InfinityIcon size={18} color={color} />;
-  }
-}
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -390,16 +347,8 @@ export default function SettingsScreen() {
       setCheckingUpdate(false);
     }
   };
-  const [rolloverSheetOpen, setRolloverSheetOpen] = useState(false);
   const [notifPerm, setNotifPerm] =
     useState<NotificationPermissionState>("undetermined");
-
-  const rolloverLabel =
-    settings.myDayRollover === "auto"
-      ? t("settings.myDayRolloverAuto")
-      : settings.myDayRollover === "prompt"
-        ? t("settings.myDayRolloverPrompt")
-        : t("settings.myDayRolloverOff");
 
   useEffect(() => {
     let alive = true;
@@ -889,55 +838,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* 4. 智能列表 */}
-        <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          {t("settings.section.smartLists")}
-        </Text>
-        <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
-          {SMART_LIST_ITEMS.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.switchRow,
-                {
-                  borderBottomColor: palette.border,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                },
-              ]}
-            >
-              <View style={styles.iconRowLeft}>
-                <SmartListIcon id={item.id} color={item.color} />
-                <Text style={[styles.rowLabel, { color: palette.text }]}>
-                  {t(item.labelKey)}
-                </Text>
-              </View>
-              <Switch
-                value={settings.smartListVisibility?.[item.id] !== false}
-                onValueChange={(v) =>
-                  updateSettings({
-                    smartListVisibility: {
-                      ...settings.smartListVisibility,
-                      [item.id]: v,
-                    },
-                  })
-                }
-                trackColor={{
-                  false: palette.dark ? "#48484c" : "#c7c7cc",
-                  true: palette.accent,
-                }}
-                thumbColor="#ffffff"
-              />
-            </View>
-          ))}
-          <SwitchRow
-            label={t("settings.autoHideEmptySmartLists")}
-            value={settings.autoHideEmptySmartLists}
-            onValueChange={(v) => updateSettings({ autoHideEmptySmartLists: v })}
-            last
-          />
-        </View>
-
-        {/* 5. 通知 */}
+        {/* 4. 通知 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
           {t("settings.section.notifications")}
         </Text>
@@ -991,7 +892,7 @@ export default function SettingsScreen() {
           ) : null}
         </View>
 
-        {/* 6. 同步与数据 */}
+        {/* 5. 同步与数据 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
           {t("settings.section.syncData")}
         </Text>
@@ -1156,7 +1057,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* 7. 关于 */}
+        {/* 6. 关于 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
           {t("settings.section.about")}
         </Text>
@@ -1324,22 +1225,6 @@ export default function SettingsScreen() {
         </View>
       </ScrollView>
 
-      <ActionSheet
-        visible={rolloverSheetOpen}
-        title={t("settings.myDayRollover")}
-        items={(["off", "prompt", "auto"] as MyDayRolloverMode[]).map((mode) => ({
-          key: mode,
-          label:
-            mode === "auto"
-              ? t("settings.myDayRolloverAuto")
-              : mode === "prompt"
-                ? t("settings.myDayRolloverPrompt")
-                : t("settings.myDayRolloverOff"),
-          accent: settings.myDayRollover === mode,
-          onPress: () => updateSettings({ myDayRollover: mode }),
-        }))}
-        onClose={() => setRolloverSheetOpen(false)}
-      />
       <ActionSheet
         visible={startupSheetOpen}
         title={t("settings.startupView")}

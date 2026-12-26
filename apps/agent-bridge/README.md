@@ -62,8 +62,8 @@ export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
 export TODO_WEBDAV_USER='you@example.com'
 export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 
-todo tasks --myday --json
-todo add "Review Q4 roadmap" --due tomorrow --importance high --myday
+todo tasks --today --json
+todo add "Review Q4 roadmap" --due tomorrow --importance high
 todo add "Call Mom" --remind-in 30m
 todo --help
 ```
@@ -83,6 +83,6 @@ todo --help
 ## Documentation & Source
 
 - Beginner onboarding guide: [docs/ai-setup.md](https://github.com/wayner6/DoLaToDo/blob/master/docs/ai-setup.md) ([简体中文](https://github.com/wayner6/DoLaToDo/blob/master/docs/ai-setup.zh-CN.md))
-- Full MCP & CLI reference (all 15 tools, confirmation policies, error codes): [docs/mcp-setup.md](https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.md) ([简体中文](https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.zh-CN.md))
+- Full MCP & CLI reference (all 14 tools, confirmation policies, error codes): [docs/mcp-setup.md](https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.md) ([简体中文](https://github.com/wayner6/DoLaToDo/blob/master/docs/mcp-setup.zh-CN.md))
 - Desktop & Mobile downloads: [GitHub Releases](https://github.com/wayner6/DoLaToDo/releases)
 - License: MIT

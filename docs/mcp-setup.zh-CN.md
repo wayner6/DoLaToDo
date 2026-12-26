@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph Bridge["dolatodo-mcp（Node 20+）"]
-        MCP["MCP 服务器<br/>（15 个 todo_* 工具）"]
+        MCP["MCP 服务器<br/>（14 个 todo_* 工具）"]
         CLI["todo 命令行<br/>（JSON / 人类可读输出）"]
         Core["共享 LWW 合并 +<br/>If-Match 冲突重试"]
         MCP --> Core
@@ -181,7 +181,7 @@ sequenceDiagram
 
 ---
 
-## 6. MCP 工具清单（共 15 个）
+## 6. MCP 工具清单（共 14 个）
 
 | 工具名 | 参数 | 说明 |
 | --- | --- | --- |
@@ -189,12 +189,11 @@ sequenceDiagram
 | `todo_list_groups` | 无 | 获取全部有效分组及 ID |
 | `todo_create_list` | `name`、`groupId?` | 新建列表（先通过 elicitation 向用户确认） |
 | `todo_create_group` | `name` | 新建分组（先通过 elicitation 向用户确认） |
-| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`、`listId?`、`search?` | 查询任务（默认 `all` 为全部未完成任务） |
+| `todo_list_tasks` | `filter?: "all" \| "today" \| "overdue" \| "completed"`、`listId?`、`search?` | 查询任务（默认 `all` 为全部未完成任务） |
 | `todo_get_task` | `id` | 获取单个任务详情（含子步骤） |
-| `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?: number`、`timeZone?: string` | 创建新任务 |
-| `todo_update_task` | `id` 及 `title?`、`notes?`、`dueDate?`、`dueTime?`、`importance?`、`myDay?`、`reminderAt?`、`reminderInMinutes?`、`clearReminder?`、`timeZone?` | 更新任务字段（传 `null` 清空对应可空字段） |
+| `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?: number`、`timeZone?: string` | 创建新任务 |
+| `todo_update_task` | `id` 及 `title?`、`notes?`、`dueDate?`、`dueTime?`、`importance?`、`reminderAt?`、`reminderInMinutes?`、`clearReminder?`、`timeZone?` | 更新任务字段（传 `null` 清空对应可空字段） |
 | `todo_complete_task` | `id`、`completed?: boolean` | 标记完成/未完成（重复任务自动生成下一周期） |
-| `todo_set_my_day` | `id`、`date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` | 添加到或移出「我的一天」 |
 | `todo_add_step` | `taskId`、`title` | 添加子步骤 |
 | `todo_toggle_step` | `taskId`、`stepId` | 切换子步骤勾选状态 |
 | `todo_delete_step` | `taskId`、`stepId` | 删除子步骤 |
@@ -238,19 +237,18 @@ export TODO_AGENT_ID='agent:cli'
 # 读取
 todo lists --json
 todo groups --json
-todo tasks --myday --json            # all | --myday | --today | --overdue | --completed
+todo tasks --today --json            # all | --today | --overdue | --completed
 todo tasks --search "周报" --json
 todo task <taskId> --json
 
 # 创建与更新
-todo add "交周报" --due tomorrow --time 15:00 --importance high --myday --step "整理数据"
+todo add "交周报" --due tomorrow --time 15:00 --importance high --step "整理数据"
 todo add "给妈妈打电话" --remind-in 30m
 todo add "赶飞机" --remind "2026-12-10 09:00" --timezone Asia/Shanghai
 todo update <taskId> --due 2026-12-12 --notes "补充会议纪要"
 todo update <taskId> --no-remind
 todo add "开会" --block "tomorrow 14:00-15:00"   # 安排时段，--block "" 清除
 todo complete <taskId>
-todo myday <taskId> --remove
 
 # 步骤、移动、删除与新建清单
 todo step add <taskId> "确认时间"

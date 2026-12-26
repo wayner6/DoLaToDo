@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph Bridge["dolatodo-mcp (Node 20+)"]
-        MCP["MCP Server<br/>(15 todo_* tools)"]
+        MCP["MCP Server<br/>(14 todo_* tools)"]
         CLI["todo CLI<br/>(JSON & human output)"]
         Core["Shared LWW Merge +<br/>If-Match Conflict Retry"]
         MCP --> Core
@@ -181,7 +181,7 @@ sequenceDiagram
 
 ---
 
-## 6. MCP Tools Reference (15 Tools)
+## 6. MCP Tools Reference (14 Tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -189,12 +189,11 @@ sequenceDiagram
 | `todo_list_groups` | *(none)* | List all active list groups and IDs |
 | `todo_create_list` | `name`, `groupId?` | Create a list (prompts user via elicitation first) |
 | `todo_create_group` | `name` | Create a list group (prompts user via elicitation first) |
-| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`, `listId?`, `search?` | Query tasks (default `all` = incomplete tasks) |
+| `todo_list_tasks` | `filter?: "all" \| "today" \| "overdue" \| "completed"`, `listId?`, `search?` | Query tasks (default `all` = incomplete tasks) |
 | `todo_get_task` | `id` | Fetch full task details including steps |
-| `todo_create_task` | `title`, `listId?`, `notes?`, `dueDate?`, `dueTime?`, `importance?: "normal" \| "high"`, `myDay?: boolean \| "YYYY-MM-DD"`, `steps?: string[]`, `reminderAt?: string \| number`, `reminderInMinutes?: number`, `timeZone?: string` | Create a new task |
-| `todo_update_task` | `id`, `title?`, `notes?`, `dueDate?`, `dueTime?`, `importance?`, `myDay?`, `reminderAt?`, `reminderInMinutes?`, `clearReminder?`, `timeZone?` | Update task fields (`null` clears nullable fields) |
+| `todo_create_task` | `title`, `listId?`, `notes?`, `dueDate?`, `dueTime?`, `importance?: "normal" \| "high"`, `steps?: string[]`, `reminderAt?: string \| number`, `reminderInMinutes?: number`, `timeZone?: string` | Create a new task |
+| `todo_update_task` | `id`, `title?`, `notes?`, `dueDate?`, `dueTime?`, `importance?`, `reminderAt?`, `reminderInMinutes?`, `clearReminder?`, `timeZone?` | Update task fields (`null` clears nullable fields) |
 | `todo_complete_task` | `id`, `completed?: boolean` | Mark task completed/incomplete (auto-spawns next recurrence) |
-| `todo_set_my_day` | `id`, `date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` | Add to or remove from *My Day* |
 | `todo_add_step` | `taskId`, `title` | Add a subtask step |
 | `todo_toggle_step` | `taskId`, `stepId` | Toggle subtask completion |
 | `todo_delete_step` | `taskId`, `stepId` | Delete a subtask step |
@@ -238,19 +237,18 @@ Common commands (all support `--json`, `--dry-run`, `--agent <name>`):
 # Read
 todo lists --json
 todo groups --json
-todo tasks --myday --json            # all | --myday | --today | --overdue | --completed
+todo tasks --today --json            # all | --today | --overdue | --completed
 todo tasks --search "roadmap" --json
 todo task <taskId> --json
 
 # Create & Update
-todo add "Review Q4 roadmap" --due tomorrow --time 15:00 --importance high --myday --step "Draft outline"
+todo add "Review Q4 roadmap" --due tomorrow --time 15:00 --importance high --step "Draft outline"
 todo add "Call Mom" --remind-in 30m
 todo add "Catch flight" --remind "2026-12-10 09:00" --timezone Asia/Shanghai
 todo update <taskId> --due 2026-12-12 --notes "Updated scope"
 todo update <taskId> --no-remind
 todo add "Meeting" --block "tomorrow 14:00-15:00"   # time block; --block "" clears it
 todo complete <taskId>
-todo myday <taskId> --remove
 
 # Steps, Move, Delete & Structure
 todo step add <taskId> "Confirm venue"

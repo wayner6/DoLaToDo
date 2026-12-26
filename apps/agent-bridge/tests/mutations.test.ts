@@ -13,7 +13,6 @@ import {
   listLists,
   listTasks,
   moveTask,
-  setMyDay,
   toggleStep,
   updateStep,
   updateTask,
@@ -51,7 +50,7 @@ describe("read operations", () => {
     const today = todayISO();
     const alpha = createTask(
       db,
-      { listId: DEFAULT_LIST_ID, title: "Alpha report", dueDate: today, myDay: true },
+      { listId: DEFAULT_LIST_ID, title: "Alpha report", dueDate: today },
       AGENT_ID,
     );
     const beta = createTask(
@@ -66,9 +65,6 @@ describe("read operations", () => {
     expect(listTasks(beta.db, { filter: "overdue" }).result.map((task) => task.id)).toEqual([
       beta.result.id,
     ]);
-    expect(
-      listTasks(beta.db, { filter: "myDay" }).result.map((task) => task.id),
-    ).toContain(alpha.result.id);
     expect(listTasks(beta.db, { search: "alpha" }).result.map((task) => task.id)).toEqual([
       alpha.result.id,
     ]);
@@ -94,7 +90,6 @@ describe("task mutations", () => {
     expect(first.result.updatedBy).toBe(AGENT_ID);
     expect(first.result.completed).toBe(false);
     expect(first.result.importance).toBe("normal");
-    expect(first.result.myDay).toBeNull();
     expect(first.result.order).toBe(0);
 
     const second = createTask(first.db, { listId: DEFAULT_LIST_ID, title: "Second" }, AGENT_ID);
@@ -114,7 +109,7 @@ describe("task mutations", () => {
     expect(second.result.order).toBe(1);
   });
 
-  it("supports due date, time, importance, my day, notes and initial steps", () => {
+  it("supports due date, time, importance, notes and initial steps", () => {
     const db = seedDb();
     const created = createTask(
       db,
@@ -125,7 +120,6 @@ describe("task mutations", () => {
         dueDate: "2026-12-25",
         dueTime: "09:30",
         importance: "high",
-        myDay: true,
         steps: ["draft", { title: "review", completed: true }],
       },
       AGENT_ID,
@@ -133,7 +127,6 @@ describe("task mutations", () => {
     expect(created.result.dueDate).toBe("2026-12-25");
     expect(created.result.dueTime).toBe("09:30");
     expect(created.result.importance).toBe("high");
-    expect(created.result.myDay).toBe(todayISO());
     expect(created.result.notes).toBe("keep it short");
     expect(created.result.steps.map((step) => step.title)).toEqual(["draft", "review"]);
     expect(created.result.steps[1]?.completed).toBe(true);
@@ -251,7 +244,6 @@ describe("task mutations", () => {
         title: "daily",
         dueDate: "2026-12-01",
         steps: ["one"],
-        myDay: true,
       },
       AGENT_ID,
     );
@@ -271,7 +263,6 @@ describe("task mutations", () => {
     expect(next).toBeDefined();
     expect(next?.completed).toBe(false);
     expect(next?.dueDate).toBe("2026-12-02");
-    expect(next?.myDay).toBeNull();
     expect(next?.occurrenceKey).toBe(`${created.result.id}:2026-12-02`);
     expect(next?.steps).toHaveLength(1);
     expect(next?.steps[0]?.id).not.toBe(created.result.steps[0]?.id);
@@ -380,24 +371,6 @@ describe("task mutations", () => {
     expect(listTasks(deleted.db).result).toHaveLength(0);
     expectCode(() => getTask(deleted.db, created.result.id), "NOT_FOUND");
     expectPreserved(db, deleted.db);
-  });
-
-  it("sets and clears my day", () => {
-    const db = seedDb();
-    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
-
-    const set = setMyDay(created.db, created.result.id, "2026-12-01", AGENT_ID);
-    expect(set.result.myDay).toBe("2026-12-01");
-
-    const cleared = setMyDay(set.db, created.result.id, null, AGENT_ID);
-    expect(cleared.result.myDay).toBeNull();
-    expect(cleared.result.updatedBy).toBe(AGENT_ID);
-    expectPreserved(db, set.db);
-    expectPreserved(db, cleared.db);
-    expectCode(
-      () => setMyDay(created.db, created.result.id, "01-12-2026", AGENT_ID),
-      "INVALID_INPUT",
-    );
   });
 
   it("moves a task to another list", () => {

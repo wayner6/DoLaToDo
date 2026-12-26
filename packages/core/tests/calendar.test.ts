@@ -13,7 +13,6 @@ import {
   groupTasksByCalendarDate,
   headerInfo,
   listAccentColor,
-  normalizeDb,
   partitionWeekCalendarTasks,
   setActiveLocale,
   smartCounts,
@@ -166,14 +165,11 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     });
   });
 
-  it("exposes Chinese holiday/makeup badges and defaults smartListVisibility.calendar to true", () => {
+  it("exposes Chinese holiday/makeup badges", () => {
     expect(getChineseDayBadge("2026-02-15")).toBe("holiday");
     expect(getChineseDayBadge("2026-02-14")).toBe("makeup");
     expect(getChineseDayBadge("2026-02-24")).toBeNull();
     expect(getChineseDayBadge("2030-05-01")).toBeNull();
-
-    const db = normalizeDb({ deviceId: "dev_old" });
-    expect(db.settings.smartListVisibility.calendar).toBe(true);
   });
 
   it("formats calendar week range cleanly without weekday commas", () => {

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -11,8 +9,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import * as ImagePicker from "expo-image-picker";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LiquidGlassSurface } from "./LiquidGlassSurface";
 import {
@@ -23,34 +19,18 @@ import {
   Edit3,
   Folder,
   FolderMinus,
-  ImagePlus,
   Palette,
-  RotateCcw,
   Trash2,
-  X,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
   LIST_ACCENT_COLORS,
-  THEME_COLORS,
-  THEME_PRESETS,
-  createLogger,
-  formatLogError,
   getSortOptions,
-  parseGradientStops,
-  themeColorName,
-  themePresetName,
   type ListTheme,
   type SortKey,
   type TaskGroup,
 } from "@dolatodo/core";
-import {
-  mobileAdapter,
-  resolveAttachmentUri,
-  setPendingAttachmentMeta,
-} from "../adapter/mobileAdapter";
 import { useI18n } from "../hooks/useI18n";
-import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
 import { NameCard } from "./NameCard";
 
@@ -99,27 +79,10 @@ export function ViewMenuSheet({
   const { locale, t } = useI18n();
   const [mode, setMode] = useState<SubMode>(initialMode);
   const [draftName, setDraftName] = useState(title);
-  const [uploadingImage, setUploadingImage] = useState(false);
 
   useEffect(() => {
     if (visible) setMode(initialMode);
   }, [visible, initialMode]);
-
-  const applyThemePreservingEmoji = (
-    next: Omit<ListTheme, "emoji" | "accent"> | undefined,
-  ) => {
-    const emoji = currentTheme?.emoji;
-    const accent = currentTheme?.accent;
-    const merged: ListTheme = {
-      ...(next ?? {}),
-      ...(emoji ? { emoji } : {}),
-      ...(accent ? { accent } : {}),
-    };
-    const hasAny = Boolean(
-      merged.preset || merged.image || merged.color || merged.emoji || merged.accent,
-    );
-    onSelectTheme(hasAny ? merged : undefined);
-  };
 
   const applyListAccent = (nextAccent: string | undefined) => {
     const merged: ListTheme = {
@@ -132,51 +95,6 @@ export function ViewMenuSheet({
     );
     onSelectTheme(hasAny ? merged : undefined);
   };
-
-  const handlePickCustomBackground = async () => {
-    if (uploadingImage) return;
-    try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(t("task.libraryPermTitle"), t("task.libraryPermBody"));
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        quality: 0.9,
-      });
-      if (result.canceled || !result.assets?.[0]) return;
-      const asset = result.assets[0];
-      setUploadingImage(true);
-      setPendingAttachmentMeta(asset.uri, asset.fileName, asset.mimeType);
-      const info = await mobileAdapter.attachmentAdd(asset.uri);
-      applyThemePreservingEmoji({
-        image: {
-          relPath: info.relPath,
-          mime: info.mime,
-          name: info.name,
-          size: info.size,
-        },
-      });
-      if (info.size > 12 * 1024 * 1024) {
-        Alert.alert(t("theme.change"), t("theme.largeImageWarn"));
-      }
-    } catch (err) {
-      createLogger("mobile.theme").warn("Pick custom theme background failed", {
-        error: formatLogError(err),
-      });
-      Alert.alert(
-        t("theme.change"),
-        err instanceof Error ? err.message : String(err),
-      );
-    } finally {
-      setUploadingImage(false);
-    }
-  };
-
-  const hasVisualTheme = Boolean(
-    currentTheme?.color || currentTheme?.preset || currentTheme?.image,
-  );
 
   const canManageList = Boolean(
     isCustomList && listId && listId !== DEFAULT_LIST_ID,
@@ -635,20 +553,9 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 16,
   },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
   sectionTitle: {
     fontSize: 13.5,
     fontWeight: "600",
-  },
-  resetBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
   },
   accentSection: {
     marginBottom: 16,
@@ -671,66 +578,5 @@ const styles = StyleSheet.create({
   accentNoneText: {
     fontSize: 12,
     fontWeight: "500",
-  },
-  swatchRow: {
-    gap: 12,
-    paddingVertical: 4,
-  },
-  swatchItem: {
-    alignItems: "center",
-    width: 48,
-    gap: 5,
-  },
-  colorCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  swatchLabel: {
-    fontSize: 11.5,
-  },
-  wallItem: {
-    alignItems: "center",
-    width: 64,
-    gap: 5,
-  },
-  wallThumbWrap: {
-    width: 60,
-    height: 46,
-    borderRadius: 8,
-    overflow: "hidden",
-    position: "relative",
-  },
-  wallThumb: {
-    width: "100%",
-    height: "100%",
-  },
-  customWallBox: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  wallRemoveBtn: {
-    position: "absolute",
-    top: 3,
-    right: 3,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  wallCheck: {
-    position: "absolute",
-    right: 4,
-    bottom: 4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: "rgba(37, 100, 207, 0.9)",
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

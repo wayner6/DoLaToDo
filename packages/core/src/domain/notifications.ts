@@ -105,18 +105,18 @@ export function selectPendingReminders(
 /**
  * 计算移动端 App 图标角标数量：
  * - `off`: 0
- * - `myday`: 「我的一天」未完成任务数（遵守 `showDueTodayInMyDay`）
+ * - `all`: 全部未完成任务数
  * - `overdue_and_today`: 截止日期为今天、正在进行的跨天任务或已逾期的未完成任务数
  */
 export function computeAppBadgeCount(
   db: DB,
   options?: { mode?: AppBadgeMode; today?: string },
 ): number {
-  const mode = options?.mode ?? db.settings.appBadgeMode ?? "myday";
+  const mode = options?.mode ?? db.settings.appBadgeMode ?? "all";
   if (mode === "off") return 0;
   const today = options?.today ?? todayISO();
   const incomplete = activeTasks(db).filter((task) => !task.completed);
-  if (mode === "myday") {
+  if (mode === "all") {
     return incomplete.length;
   }
   return incomplete.filter(
@@ -142,10 +142,10 @@ export function appBadgeModeLabel(
         undefined,
         locale,
       );
-    case "myday":
+    case "all":
     default:
       return t(
-        short ? "notifications.badgeMyDayShort" : "notifications.badgeMyDay",
+        short ? "notifications.badgeAllShort" : "notifications.badgeAll",
         undefined,
         locale,
       );

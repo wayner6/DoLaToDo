@@ -1,37 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  autoUpdate,
-  flip,
-  offset,
-  safePolygon,
-  shift,
-  useClick,
-  useFloating,
-  useFocus,
-  useHover,
-  useInteractions,
-} from "@floating-ui/react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "../../adapter/api";
+import { useEffect, useRef } from "react";
 import {
   DEFAULT_LIST_ID,
   LIST_ACCENT_COLORS,
-  THEME_COLORS,
   displayListName,
   getSortOptions,
-  themeColorName,
-  themePresetName,
   type ListTheme,
   type SortKey,
   type TaskList,
   type View,
 } from "@dolatodo/core";
 import {
-  THEME_PRESETS,
-  presetUrl,
   smartTheme,
   smartThemeKey,
-  themeFallback,
 } from "../../theme/themes";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
@@ -39,12 +19,8 @@ import {
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CloseIcon,
   EditIcon,
   GripVerticalIcon,
-  PlusIcon,
   SortIcon,
   StarOutlineIcon,
   TrashIcon,
@@ -64,7 +40,6 @@ export function ViewMenu({
   sort,
   canDelete,
   fixed = false,
-  bgUrl,
   onSort,
   onRename,
   onDelete,
@@ -75,7 +50,6 @@ export function ViewMenu({
   sort: SortKey;
   canDelete: boolean;
   fixed?: boolean;
-  bgUrl?: string;
   onSort: (sort: SortKey) => void;
   onRename: () => void;
   onDelete: () => void;
@@ -85,34 +59,7 @@ export function ViewMenu({
   const db = useStore((s) => s.db);
   const setListTheme = useStore((s) => s.setListTheme);
   const setShared = useStore((s) => s.setShared);
-  const [sortOpen, setSortOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const {
-    refs: submenuRefs,
-    floatingStyles,
-    context,
-  } = useFloating({
-    open: sortOpen,
-    onOpenChange: setSortOpen,
-    placement: "left-start",
-    middleware: [
-      offset(12),
-      flip({ padding: 8, fallbackPlacements: ["right-start"] }),
-      shift({ padding: 8 }),
-    ],
-    whileElementsMounted: autoUpdate,
-  });
-  const hover = useHover(context, { handleClose: safePolygon() });
-  const click = useClick(context);
-  const focus = useFocus(context);
-  const { getReferenceProps, getFloatingProps } = useInteractions([
-    hover,
-    click,
-    focus,
-  ]);
-
   const isList = view.type === "list";
   const showListActions = isList && !fixed;
   const fixedIcon =
@@ -134,43 +81,6 @@ export function ViewMenu({
     if (isList && list) setListTheme(list.id, cleaned);
     else if (view.type === "smart") {
       setShared(smartThemeKey(view.id), cleaned ?? null);
-    }
-  };
-
-  const pickImage = async () => {
-    setUploadError(null);
-    setUploading(true);
-    try {
-      const path = await open({
-        multiple: false,
-        directory: false,
-        filters: [
-          {
-            name: t("theme.imageFilter"),
-            extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
-          },
-        ],
-      });
-      if (typeof path !== "string") return;
-      const info = await api.attachmentAdd(path);
-      applyTheme({
-        ...theme,
-        preset: undefined,
-        color: undefined,
-        image: {
-          relPath: info.relPath,
-          mime: info.mime,
-          name: info.name,
-          size: info.size,
-        },
-      });
-      if (info.size > 12 * 1024 * 1024) {
-        setUploadError(t("theme.largeImageWarn"));
-      }
-    } catch (err) {
-      setUploadError(String(err));
-    } finally {
-      setUploading(false);
     }
   };
 

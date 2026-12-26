@@ -107,8 +107,6 @@ const SHARED_SETTING_KEYS = [
   "reminderEnabled",
   "addTasksOnTop",
   "recurrenceCatchUp",
-  "showDueTodayInMyDay",
-  "showOverdueInMyDay",
 ] as const;
 
 function uploadPayload(db: DB): string {

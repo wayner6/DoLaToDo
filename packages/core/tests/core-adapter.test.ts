@@ -5,7 +5,7 @@ import {
   MHT1_HEADER_LEN,
   MHT1_NONCE_LEN,
   MHT1_SALT_LEN,
-  buildMyDayWidgetSnapshot,
+  buildTodoWidgetSnapshot,
   createDB,
   createTask,
   createTodoStore,
@@ -95,8 +95,8 @@ describe("packages/core: MHT1 framing", () => {
   });
 });
 
-describe("packages/core: buildMyDayWidgetSnapshot", () => {
-  it("collects incomplete My Day tasks, overdue count, and respects maxItems", () => {
+describe("packages/core: buildTodoWidgetSnapshot", () => {
+  it("collects incomplete tasks, overdue count, and respects maxItems", () => {
     const db = createDB("dev_widget");
     const today = "2026-11-28";
     db.lists.push({
@@ -110,20 +110,18 @@ describe("packages/core: buildMyDayWidgetSnapshot", () => {
       createTask("dev_widget", {
         listId: "list_work",
         title: "今日主任务",
-        myDay: today,
         importance: "high",
         order: 0,
       }),
       createTask("dev_widget", {
         listId: DEFAULT_LIST_ID,
-        title: "今天截止自动进我的一天",
+        title: "今天截止",
         dueDate: today,
         order: 1,
       }),
       createTask("dev_widget", {
         listId: DEFAULT_LIST_ID,
         title: "已完成不显示",
-        myDay: today,
         completed: true,
         order: 2,
       }),
@@ -135,11 +133,11 @@ describe("packages/core: buildMyDayWidgetSnapshot", () => {
       }),
     );
 
-    const snap = buildMyDayWidgetSnapshot(db, { today, maxItems: 1, now: 12345 });
+    const snap = buildTodoWidgetSnapshot(db, { today, maxItems: 1, now: 12345 });
     expect(snap.version).toBe(1);
     expect(snap.dateISO).toBe(today);
     expect(snap.updatedAt).toBe(12345);
-    expect(snap.myDayCount).toBe(3);
+    expect(snap.openCount).toBe(3);
     expect(snap.overdueCount).toBe(1);
     expect(snap.items).toHaveLength(1);
     expect(snap.items[0].title).toBe("今日主任务");
@@ -162,7 +160,6 @@ describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
     const taskId = store.getState().addTask({
       listId: DEFAULT_LIST_ID,
       title: "跨端测试任务",
-      myDay: true,
     });
     expect(taskId).toBeTruthy();
 
